@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { amt, countdown, dayMonth, dayMonthYear, duration, exact, owed, percent, ratePerDay, shortAddress, withUnit } from "@/lib/format";
-import { contactName } from "@/lib/mock";
+import { contactName } from "@/lib/contacts";
 import { dayOf, ratePerDayRaw, state, streamed, withdrawable, type Stream, type StreamState } from "@/lib/stream";
 import { useNow } from "@/lib/store";
 import { CopyButton } from "./CopyButton";
@@ -32,15 +32,17 @@ interface Props {
 
 /** A party: its contact name if known, the short address, and copy. */
 function Party({ address, label, right }: { address: string; label: string; right?: boolean }) {
-  const name = contactName(address);
+  const name = address ? contactName(address) : "Reading the NFT holder…";
   return (
     <div className={`${s.end} ${right ? s.endRight : ""}`}>
       <span className="ah-label">{label}</span>
       {name && <span className={s.pool}>{name}</span>}
-      <span className={s.who}>
-        <span>{shortAddress(address)}</span>
-        <CopyButton value={address} label="Copy address" />
-      </span>
+      {address && (
+        <span className={s.who}>
+          <span>{shortAddress(address)}</span>
+          <CopyButton value={address} label="Copy address" />
+        </span>
+      )}
     </div>
   );
 }
@@ -75,7 +77,7 @@ export function StreamTicket({ stream: m, draft, busy, actions, now: fixedNow }:
   }
 
   return (
-    <section className={cls} aria-label={`Stream ${m.id}`}>
+    <section className={cls} aria-label={`Stream ${m.name}`}>
       <div className={s.stubTop}>
         <div className={s.route}>
           <Party address={m.sender} label={`From · ${dayMonth(m.start)}`} />
@@ -86,7 +88,7 @@ export function StreamTicket({ stream: m, draft, busy, actions, now: fixedNow }:
             </span>
             <hr />
           </div>
-          <Party address={m.recipient} label={`To · ends ${dayMonth(m.end)}`} right />
+          <Party address={m.recipient} label={`To · NFT holder · ends ${dayMonth(m.end)}`} right />
         </div>
 
         <div className={s.principalRow}>

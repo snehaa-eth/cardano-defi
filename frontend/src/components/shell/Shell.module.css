@@ -145,3 +145,147 @@
   .walletBal { display: none; }
   .walletBtn { min-width: 0; padding-left: var(--ah-s2); }
 }
+.walletIcon { width: 16px; height: 16px; object-fit: contain; }
+.topNet { display: inline-flex; align-items: center; gap: 6px; }
+.netDot { width: 7px; height: 7px; border-radius: 50%; background: var(--ah-on-rail-2); }
+.topNet[data-state="up"] .netDot { background: var(--ah-on-rail); animation: netPulse 2.4s var(--ah-ease) infinite; }
+.topNet[data-state="down"] .netDot { background: transparent; outline: 1.5px solid var(--ah-on-rail-2); outline-offset: -1.5px; }
+.netTip { color: color-mix(in srgb, var(--ah-on-rail-2) 80%, transparent); font-variant-numeric: tabular-nums; }
+@keyframes netPulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .topNet[data-state="up"] .netDot { animation: none; } }
+
+/* ===== Network switch: Preview | Preprod, the selected one live ===== */
+.netSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ah-on-rail) 8%, transparent);
+}
+.netOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 var(--ah-s3);
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ah-on-rail-2);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.netOption:hover:not(:disabled) { color: var(--ah-on-rail); }
+.netOption:disabled { cursor: not-allowed; opacity: 0.5; }
+.netOption[aria-checked="true"] { background: var(--ah-on-rail); color: var(--ah-rail-bg); }
+.netOption[aria-checked="true"] .netDot { background: var(--ah-rail-bg); }
+.netOption[data-state="up"] .netDot { animation: netPulse 2.4s var(--ah-ease) infinite; }
+.netOption[data-state="down"] .netDot { background: transparent; outline: 1.5px solid var(--ah-rail-bg); outline-offset: -1.5px; }
+.netOption[aria-checked="true"] .netTip { color: color-mix(in srgb, var(--ah-rail-bg) 70%, transparent); }
+@media (prefers-reduced-motion: reduce) { .netOption[data-state="up"] .netDot { animation: none; } }
+@media (max-width: 1080px) { .netOption .netTip { display: none; } }
+
+/* ===== Status bar: network mismatch, missing contract, chain errors, the last transaction ===== */
+.statusBar {
+  max-width: calc(var(--ah-max) - 2 * var(--ah-s8));
+  margin: var(--ah-s2) auto 0;
+  padding: 0 var(--ah-s8);
+  display: grid;
+  gap: var(--ah-s2);
+  box-sizing: content-box;
+}
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s4);
+  padding: var(--ah-s2) var(--ah-s4);
+  border-radius: 12px;
+  border: 1.5px solid currentColor;
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-small);
+}
+.status[data-tone="warn"] { border-style: dashed; }
+.status[data-tone="ok"] { border-color: var(--ah-accent); }
+.status code { font-family: var(--ah-font-mono); font-size: 0.92em; }
+.status a { white-space: nowrap; }
+.statusClose {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 var(--ah-s1);
+}
+@media (max-width: 860px) {
+  .statusBar { padding: 0 var(--ah-s2); }
+  .status { flex-wrap: wrap; }
+}
+
+/* ===== Test-USDC faucet: a pill beside the wallet button, its result in a note below ===== */
+.faucetWrap { position: relative; display: inline-flex; }
+.faucetBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  height: 44px;
+  padding: 0 var(--ah-s4) 0 var(--ah-s3);
+  border: 1px solid color-mix(in srgb, var(--ah-on-rail) 28%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ah-on-rail);
+  font-size: var(--ah-size-small);
+  font-weight: var(--ah-weight-strong);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms var(--ah-ease), border-color 160ms var(--ah-ease);
+}
+.faucetBtn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ah-on-rail) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ah-on-rail) 50%, transparent);
+}
+.faucetBtn:focus-visible { outline: 2px solid var(--ah-on-rail); outline-offset: 2px; }
+.faucetBtn:disabled { cursor: progress; opacity: 0.75; }
+.faucetBtn[data-phase="sent"] { border-color: var(--ah-on-rail); }
+.faucetDrop {
+  width: 10px;
+  height: 10px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--ah-on-rail);
+}
+.faucetBtn[aria-busy="true"] .faucetDrop { animation: faucetDrip 1s var(--ah-ease) infinite; }
+@keyframes faucetDrip { 50% { transform: rotate(-45deg) translate(-2px, 2px); opacity: 0.5; } }
+.faucetNote {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: 280px;
+  padding: var(--ah-s2) var(--ah-s3);
+  border-radius: 10px;
+  background: var(--ah-on-rail);
+  color: var(--ah-rail-bg);
+  font-size: var(--ah-size-label);
+  line-height: 1.4;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+.faucetNote[data-phase="error"] { outline: 2px solid #e5484d; outline-offset: -2px; }
+@media (max-width: 860px) {
+  .faucetBtn { padding: 0 var(--ah-s3); }
+}
+@media (max-width: 520px) {
+  .faucetLabel { display: none; }
+  /* Wordmark on its own line, controls on the next, so the wallet button never runs off the edge. */
+  .topEnd { width: 100%; margin-left: 0; flex-wrap: wrap; row-gap: var(--ah-s2); padding-top: var(--ah-s2); }
+}
+@media (prefers-reduced-motion: reduce) { .faucetBtn[aria-busy="true"] .faucetDrop { animation: none; } }

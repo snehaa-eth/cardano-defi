@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Chip, type ChipVariant, TokenChip } from "@/components/ahead/Chip";
 import { ChevronGlyph } from "@/components/ahead/glyphs";
 import { amt, countdown, shortAddress } from "@/lib/format";
-import { contactName } from "@/lib/mock";
+import { contactName } from "@/lib/contacts";
 import { dayOf, state, streamed, withdrawable, type Stream, type StreamState } from "@/lib/stream";
 import s from "./Streams.module.css";
 
@@ -52,7 +52,7 @@ export function StreamRow({ stream: m, me, now }: { stream: Stream; me: string |
       <span className={s.rowName}>
         <span className={s.rowTitle}>{m.name}</span>
         <span className={s.rowWho}>
-          {outgoing ? "To" : "From"} {contactName(other) ?? shortAddress(other)}
+          {outgoing ? "To" : "From"} {other ? (contactName(other) ?? shortAddress(other)) : "·"}
         </span>
       </span>
       <span className={s.rowToken}>

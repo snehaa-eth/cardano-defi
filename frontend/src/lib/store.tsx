@@ -92,6 +92,8 @@ interface Store {
   create: (items: NewStream[], batch?: boolean) => Promise<string[]>;
   /** The server faucet for tUSDM / tUSDCx: on when the frontend has a faucet key. */
   faucet: boolean;
+  /** Whole tokens of each per claim. */
+  faucetAmount: number;
   requestTokens: () => Promise<void>;
 }
 
@@ -144,6 +146,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [lastTx, setLastTx] = useState<LastTx | null>(null);
   const [faucet, setFaucet] = useState(false);
+  const [faucetAmount, setFaucetAmount] = useState(500);
 
   // Values the async paths read at the moment they run, not when they were created.
   const saved = useRef<Saved>({ network: DEFAULT_NETWORK, walletId: null, log: {}, seen: {} });
@@ -257,7 +260,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
     void fetch("/api/faucet", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { enabled: false }))
-      .then((b: { enabled?: boolean }) => setFaucet(Boolean(b.enabled)), () => setFaucet(false));
+      .then(
+        (b: { enabled?: boolean; amount?: number }) => {
+          setFaucet(Boolean(b.enabled));
+          if (typeof b.amount === "number") setFaucetAmount(b.amount);
+        },
+        () => setFaucet(false),
+      );
     // A reload reconnects to the extension silently, if it still grants this site access.
     const id = s.walletId;
     if (id) void alreadyEnabled(id).then((ok) => (ok ? readWallet(id).catch(() => undefined) : undefined));
@@ -460,6 +469,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return ids;
       },
       faucet,
+      faucetAmount,
       requestTokens: async () => {
         if (!wallet) throw new Error("Connect a wallet first.");
         const n = netRef.current;
@@ -481,7 +491,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [ready, network, setNetwork, tip, script, chainError, streams, protocol, wallet, walletNetwork, connecting, walletError, walletOpen, refresh, busy, lastTx, transact, pick, readWallet, persist, faucet]);
+  }, [ready, network, setNetwork, tip, script, chainError, streams, protocol, wallet, walletNetwork, connecting, walletError, walletOpen, refresh, busy, lastTx, transact, pick, readWallet, persist, faucet, faucetAmount]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

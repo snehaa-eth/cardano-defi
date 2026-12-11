@@ -4,9 +4,9 @@ import { amt } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import s from "./Shell.module.css";
 
-/** The navbar's wallet button. Opens the CIP-30 modal (mock): the wallet list, or the account when connected. */
+/** The navbar's wallet button. Opens the CIP-30 modal: the wallet list, or the account when connected. */
 export function ConnectControl() {
-  const { ready, me, balances, openWallet } = useStore();
+  const { ready, me, wallet, balances, openWallet } = useStore();
   if (!ready) return <span className={s.walletBtn} aria-hidden="true" />;
 
   if (!me) {
@@ -19,9 +19,15 @@ export function ConnectControl() {
 
   return (
     <button type="button" className={s.walletBtn} onClick={openWallet} aria-label={`Wallet ${me}. Open the wallet menu.`}>
-      <span className={s.walletBal}>{amt(balances.USDM, "headline")} tUSDM</span>
+      <span className={s.walletBal}>
+        {`${amt(balances.ADA, "headline")} tADA`}
+      </span>
       <span className={s.walletAddr}>
-        <span className={s.walletDot} aria-hidden="true" />
+        {wallet?.icon ? (
+          <img className={s.walletIcon} src={wallet.icon} alt="" />
+        ) : (
+          <span className={s.walletDot} aria-hidden="true" />
+        )}
         {me.slice(0, 10)}…{me.slice(-4)}
       </span>
     </button>

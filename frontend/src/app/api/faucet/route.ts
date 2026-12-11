@@ -4,19 +4,47 @@ import { isNetwork, type Network } from "@/lib/networks";
 import { providerBase } from "@/lib/provider.server";
 
 /**
- * Test tokens for the connected wallet: mints 1,000 tUSDM and 1,000 tUSDCx to it under the pinned test policy, the
+ * Test tokens for the connected wallet: mints 500 tUSDCx and 500 tUSDM to it under the pinned test policy, the
  * one-signature native script of the deploy wallet. Off unless FAUCET_MNEMONIC (that wallet's seed, the off-chain
  * MNEMONIC) is set in frontend/.env.local; it stays on the server. One request per address and network every 10 min.
+ * Requests are sent one at a time, so two at once never spend the same faucet UTxO.
  */
 
-const AMOUNT = 1_000n * 1_000_000n;
+/** Per claim, in base units (6 decimals). */
+const FAUCET_AMOUNT = 500n * 1_000_000n;
+const AMOUNT = FAUCET_AMOUNT;
 const EVERY_MS = 10 * 60_000;
 const last = new Map<string, number>();
 
 const words = () => (process.env.FAUCET_MNEMONIC ?? "").trim().split(/\s+/).filter(Boolean);
 
+/** One faucet transaction at a time: each waits for the previous one to be submitted. */
+let queue: Promise<unknown> = Promise.resolve();
+function serial<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job, job);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+/**
+ * Settles when the last faucet transaction shows up at the provider. The next claim waits for it: built any
+ * earlier, the provider still lists the UTxO the last one spent, and the ledger refuses the second.
+ */
+let settled: Promise<unknown> = Promise.resolve();
+async function landed(provider: { fetchUTxOs(hash: string): Promise<unknown[]> }, txHash: string): Promise<void> {
+  const until = Date.now() + 120_000;
+  while (Date.now() < until) {
+    try {
+      if ((await provider.fetchUTxOs(txHash)).length > 0) return;
+    } catch {
+      // not indexed yet
+    }
+    await new Promise((r) => setTimeout(r, 3_000));
+  }
+}
+
 export function GET() {
-  return Response.json({ enabled: words().length >= 12 });
+  return Response.json({ enabled: words().length >= 12, amount: Number(FAUCET_AMOUNT / 1_000_000n) });
 }
 
 export async function POST(req: NextRequest) {
@@ -36,8 +64,15 @@ export async function POST(req: NextRequest) {
   const base = providerBase(network);
   if (!base) return Response.json({ error: `No chain provider configured for ${network}.` }, { status: 503 });
 
+  // Claim the slot before waiting in the queue, so repeated clicks don't line up twice.
+  last.set(key, Date.now());
+  return serial(() => send(network, address, key, mnemonic, base));
+}
+
+async function send(network: Network, address: string, key: string, mnemonic: string[], base: string): Promise<Response> {
   try {
     const { BlockfrostProvider, deserializeAddress, MeshWallet, mint, output, resolveNativeScriptHash, stringToHex, TxBuilder } = await import("@meshsdk/core");
+    await settled;
     const provider = new BlockfrostProvider(base);
     const wallet = new MeshWallet({ networkId: 0, fetcher: provider, submitter: provider, key: { type: "mnemonic", words: mnemonic } });
     await wallet.init();
@@ -52,9 +87,10 @@ export async function POST(req: NextRequest) {
     const built = await builder.build([mint.native({ script, assets }), output({ address, value })], { payer: wallet });
     await built.sign();
     await built.submit();
-    last.set(key, Date.now());
+    settled = landed(provider, built.txHash);
     return Response.json({ txHash: built.txHash });
   } catch (e) {
+    last.delete(key); // a failed claim doesn't use up the wait
     const msg = e instanceof Error ? e.message : String(e);
     return Response.json({ error: `The faucet couldn't send: ${msg.slice(0, 300)}` }, { status: 502 });
   }

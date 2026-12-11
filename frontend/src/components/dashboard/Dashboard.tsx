@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import btn from "@/components/ahead/Button.module.css";
 import f from "@/components/form/Form.module.css";
 import r from "@/components/region/Region.module.css";
@@ -9,21 +8,30 @@ import { Empty, Loading, Panel } from "@/components/region/Region";
 import { StreamRow } from "@/components/streams/StreamList";
 import s from "@/components/streams/Streams.module.css";
 import { usd } from "@/lib/format";
-import { PROTOCOL } from "@/lib/mock";
+import { NETWORKS } from "@/lib/networks";
 import { useNow, useStore } from "@/lib/store";
-import { finished } from "@/lib/stream";
+import { finished, locked, state, streamed, withdrawable } from "@/lib/stream";
 
 /**
- * Screen 1 · Dashboard. The page's one slab holds the protocol's figures (demo data), with accrued and withdrawable
- * ticking at the protocol's combined rate. Under it, the streams you receive and what you can withdraw now. Two
- * actions only: Create Stream and Batch Payroll.
+ * Screen 1 · Dashboard. The page's one slab holds the protocol's figures on the selected network, read from every
+ * stream UTxO at the script: what is locked, how many are live, what has accrued and can be withdrawn (ticking every
+ * frame from the datums), and the fees the treasury holds. Under it, the streams you receive. Two actions only:
+ * Create Stream and Batch Payroll.
  */
 export function Dashboard() {
-  const { ready, streams, me, feesPaid, openWallet } = useStore();
+  const { ready, streams, protocol, network, me, openWallet } = useStore();
   const now = useNow(100);
-  const [opened, setOpened] = useState<number | null>(null);
-  useEffect(() => setOpened(Date.now() / 1000), []);
-  const grown = now !== null && opened !== null ? (PROTOCOL.ratePerSecond * BigInt(Math.floor((now - opened) * 1000))) / 1000n : 0n;
+  const all = (protocol?.streams ?? []).filter((x) => x.token !== "ADA");
+  const t = now ?? 0;
+  const sum = (fn: (x: (typeof all)[number]) => bigint) => all.reduce((a, x) => a + fn(x), 0n);
+  const lockedNow = sum((x) => locked(x));
+  const active = all.filter((x) => ["scheduled", "cliff", "streaming", "paused"].includes(state(x, t))).length;
+  const accrued = sum((x) => {
+    const owed = streamed(x, t) - x.withdrawn;
+    return owed > 0n ? owed : 0n;
+  });
+  const free = sum((x) => withdrawable(x, t));
+  const loading = protocol === null;
 
   const received = streams.filter((x) => x.recipient === me && now !== null && !finished(x, now));
 
@@ -47,25 +55,25 @@ export function Dashboard() {
       </header>
 
       <section className={f.slab} aria-label="Protocol">
-        <span className={f.slabLabel}>Streamed this month</span>
-        <span className={`${f.slabTotal} ah-display`}>{usd(PROTOCOL.streamedThisMonth + grown)}</span>
+        <span className={f.slabLabel}>Locked in streams · {NETWORKS[network].label}</span>
+        <span className={`${f.slabTotal} ah-display`}>{loading ? "···" : usd(lockedNow)}</span>
         <div className={f.slabPerf} aria-hidden="true" />
         <dl className={`${f.stats} ${f.stats4}`}>
           <div className={f.stat}>
             <dt className={f.slabLabel}>Active streams</dt>
-            <dd className={f.statValue}>{PROTOCOL.activeStreams}</dd>
+            <dd className={f.statValue}>{loading ? "···" : active}</dd>
           </div>
           <div className={f.stat}>
-            <dt className={f.slabLabel}>Live accrued</dt>
-            <dd className={f.statValue}>{usd(PROTOCOL.accrued + grown)}</dd>
+            <dt className={f.slabLabel}>Accrued, unclaimed</dt>
+            <dd className={f.statValue}>{loading ? "···" : usd(accrued, "ledger")}</dd>
           </div>
           <div className={f.stat}>
             <dt className={f.slabLabel}>Withdrawable now</dt>
-            <dd className={f.statValue}>{usd(PROTOCOL.withdrawable + grown)}</dd>
+            <dd className={f.statValue}>{loading ? "···" : usd(free, "ledger")}</dd>
           </div>
           <div className={f.stat}>
             <dt className={f.slabLabel}>Fees collected</dt>
-            <dd className={f.statValue}>{usd(PROTOCOL.fees + feesPaid.USDM + feesPaid.USDCx)}</dd>
+            <dd className={f.statValue}>{loading ? "···" : usd(protocol.fees)}</dd>
           </div>
         </dl>
       </section>

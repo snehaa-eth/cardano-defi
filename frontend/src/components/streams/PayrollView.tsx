@@ -7,50 +7,51 @@ import { Breakdown } from "@/components/modal/Modal";
 import f from "@/components/form/Form.module.css";
 import r from "@/components/region/Region.module.css";
 import { Panel } from "@/components/region/Region";
-import { Select } from "@/components/form/Select";
-import { amt, shortAddress, tryRaw, withUnit } from "@/lib/format";
-import { CONTACTS, ME } from "@/lib/mock";
+import { amt, looksLikeAddress, shortAddress, tryRaw, withUnit } from "@/lib/format";
+import { NETWORKS } from "@/lib/networks";
 import { useStore } from "@/lib/store";
-import { BATCH_FEE, BATCH_MAX, feeOn } from "@/lib/stream";
+import { BATCH_MAX, feeOn, nftLabel } from "@/lib/stream";
 import s from "./Streams.module.css";
 
 const DAY = 86_400;
-const PEOPLE = Object.entries(CONTACTS).filter(([a, c]) => a !== ME && c.role !== "Fees" && c.role !== "Treasury");
 
 interface Line {
   recipient: string;
   amount: string;
 }
 
-/** The five builders, 10,000 USDM a month between them. */
-const START: Line[] = PEOPLE.slice(0, 5).map(([a], i) => ({ recipient: a, amount: ["2500", "2000", "2000", "1500", "2000"][i]! }));
+const EMPTY: Line = { recipient: "", amount: "1000" };
 
 /**
- * Screen 6 · Batch Payroll. Five recipients, one approval: five stream UTxOs and five Stream NFTs in one transaction,
- * each streaming its monthly amount over 30 days. Capped at 5 in v1.
+ * Screen 6 · Batch Payroll. Up to five recipients, one approval: their stream UTxOs and Stream NFTs in one
+ * transaction, each streaming its monthly amount of tUSDM over 30 days from now. Capped at 5 in v1.
  */
 export function PayrollView() {
-  const { me, balances, busy, create, openWallet } = useStore();
-  const [lines, setLines] = useState<Line[]>(START);
+  const { me, balances, busy, create, openWallet, network, script } = useStore();
+  const [lines, setLines] = useState<Line[]>([EMPTY]);
   const [made, setMade] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const set = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const total = lines.reduce((a, l) => a + (tryRaw(l.amount) ?? 0n), 0n);
-  const batchFee = BATCH_FEE * BigInt(lines.length);
   const streamFee = feeOn(total);
 
   const problem =
+    script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
     lines.length === 0 ? "Add at least one recipient." :
+    lines.some((l) => !looksLikeAddress(l.recipient)) ? `Every row needs a ${NETWORKS[network].label} address (addr_test1…).` :
     lines.some((l) => !tryRaw(l.amount)) ? "Every row needs an amount above zero." :
     new Set(lines.map((l) => l.recipient)).size !== lines.length ? "One row per recipient." :
-    total + batchFee > balances.USDM ? "Not enough tUSDM in the wallet." : null;
+    total > balances.USDM ? "Not enough tUSDM in the wallet." : null;
 
   const submit = async () => {
     if (problem) return;
+    setError(null);
+    setMade(null);
     const now = Math.floor(Date.now() / 1000);
     const ids = await create(
       lines.map((l) => ({
-        name: `Payroll · ${CONTACTS[l.recipient]?.name ?? "Builder"}`,
+        name: `Payroll · ${l.recipient === me ? "You" : shortAddress(l.recipient)}`,
         recipient: l.recipient,
         token: "USDM" as const,
         deposit: tryRaw(l.amount)!,
@@ -59,8 +60,11 @@ export function PayrollView() {
         cliff: now,
       })),
       true,
-    );
-    setMade(ids);
+    ).catch((e: unknown) => {
+      setError(e instanceof Error ? e.message : String(e));
+      return null;
+    });
+    if (ids) setMade(ids);
   };
 
   return (
@@ -77,8 +81,8 @@ export function PayrollView() {
             <div className={f.form}>
               <div className={s.payHead} aria-hidden="true">
                 <span />
-                <span className="ah-label">Name</span>
-                <span className="ah-label">Role</span>
+                <span className="ah-label">Recipient address</span>
+                <span />
                 <span className="ah-label">Per month</span>
                 <span />
               </div>
@@ -86,17 +90,15 @@ export function PayrollView() {
                 {lines.map((l, i) => (
                   <div key={i} className={s.payRow}>
                     <span className={s.payN}>{String(i + 1).padStart(2, "0")}</span>
-                    <Select
-                      compact
-                      label={`Recipient ${i + 1}`}
+                    <input
+                      className={`${s.input} ${s.mono}`}
                       value={l.recipient}
-                      onChange={(v) => set(i, { recipient: v })}
-                      options={PEOPLE.map(([a, c]) => {
-                        const taken = lines.some((x, j) => j !== i && x.recipient === a);
-                        return { value: a, label: c.name, sub: taken ? "Already in batch" : shortAddress(a), disabled: taken };
-                      })}
+                      onChange={(e) => set(i, { recipient: e.target.value.trim() })}
+                      placeholder="addr_test1…"
+                      spellCheck={false}
+                      aria-label={`Recipient address ${i + 1}`}
                     />
-                    <span className={s.payRole}>{CONTACTS[l.recipient]?.role ?? "·"}</span>
+                    <span className={s.payRole}>{l.recipient && l.recipient === me ? "You" : ""}</span>
                     <input className={`${s.input} ${s.mono}`} inputMode="decimal" value={l.amount} onChange={(e) => set(i, { amount: e.target.value })} aria-label={`Amount per month ${i + 1}`} />
                     <button type="button" className={s.remove} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} aria-label={`Remove row ${i + 1}`}>
                       <span className="ah-glyph">×</span>
@@ -110,7 +112,7 @@ export function PayrollView() {
                   kind="outline"
                   glyph="+"
                   disabled={lines.length >= BATCH_MAX}
-                  onClick={() => setLines((ls) => [...ls, { recipient: PEOPLE.find(([a]) => !ls.some((l) => l.recipient === a))?.[0] ?? PEOPLE[0]![0], amount: "1000" }])}
+                  onClick={() => setLines((ls) => [...ls, EMPTY])}
                 >
                   {lines.length >= BATCH_MAX ? `${BATCH_MAX} max` : "Add recipient"}
                 </Button>
@@ -124,7 +126,7 @@ export function PayrollView() {
               <div className={s.created}>
                 {made.map((id) => (
                   <Link key={id} href={`/streams/${id}`}>
-                    {id} →
+                    {nftLabel(id)} →
                   </Link>
                 ))}
                 <Link href="/admin">Admin →</Link>
@@ -138,12 +140,18 @@ export function PayrollView() {
             <div className={f.form}>
               <Breakdown
                 rows={[
+                  ["Network", NETWORKS[network].label],
                   ["Streams", String(lines.length)],
-                  ["Batch fee", withUnit(amt(batchFee, "headline"), "USDM")],
-                  ["Stream fee · 1%", withUnit(amt(streamFee, "headline"), "USDM")],
+                  ["Fee · 1%, taken at withdraw", withUnit(amt(streamFee, "headline"), "USDM")],
                   ["Total locked", withUnit(amt(total, "headline"), "USDM")],
                 ]}
               />
+              {error && (
+                <span className={`${f.help} ${f.helpError}`} role="alert">
+                  <span className={f.swatch} aria-hidden="true" />
+                  {error}
+                </span>
+              )}
               {problem && (
                 <span className={`${f.help} ${f.helpError}`} role="alert">
                   <span className={f.swatch} aria-hidden="true" />
@@ -155,8 +163,8 @@ export function PayrollView() {
                   Connect wallet
                 </Button>
               ) : (
-                <Button glyph="→" className={f.wide} busy={busy === "batch"} disabled={Boolean(problem)} onClick={() => void submit()}>
-                  {busy === "batch" ? "Signing…" : `Create ${lines.length} Streams in 1 Tx`}
+                <Button glyph="→" className={f.wide} busy={busy === "batch"} disabled={Boolean(problem) || busy !== null} onClick={() => void submit()}>
+                  {busy === "batch" ? "Sign in wallet, then wait for a block…" : `Create ${lines.length} Streams in 1 Tx`}
                 </Button>
               )}
             </div>

@@ -8,32 +8,30 @@ import { StreamNft } from "@/components/nft/StreamNft";
 import f from "@/components/form/Form.module.css";
 import r from "@/components/region/Region.module.css";
 import { Panel } from "@/components/region/Region";
-import { Select } from "@/components/form/Select";
-import { amt, dayMonthYear, shortAddress, tryRaw, withUnit } from "@/lib/format";
-import { CONTACTS, ME, nftAssetName, NFT_POLICY } from "@/lib/mock";
+import { amt, dayMonthYear, looksLikeAddress, shortAddress, tryRaw, withUnit } from "@/lib/format";
+import { NETWORKS } from "@/lib/networks";
 import { useStore } from "@/lib/store";
-import { feeOn, TOKENS, type Stream, type Token } from "@/lib/stream";
+import { feeOn, STREAM_TOKENS, type Stream } from "@/lib/stream";
 import s from "./Streams.module.css";
 
 const DAY = 86_400;
 const CLIFFS = [0, 7, 30] as const;
-const PEOPLE = Object.entries(CONTACTS).filter(([a, c]) => a !== ME && c.role !== "Fees");
 
 const toInput = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
 /** A date input's day at 00:00 UTC. */
 const fromInput = (v: string) => Math.floor(Date.parse(`${v}T00:00:00Z`) / 1000);
 
 /**
- * Screen 3 · Create Stream. Recipient, token, amount, start and end dates, an optional cliff. The preview shows the
- * rate per day and per second, the total fee (1%, taken at withdraw) and the Stream NFT the recipient will hold.
- * Review and Sign opens the summary; signing locks the deposit and mints the NFT.
+ * Screen 3 · Create Stream. Name, recipient address, token, amount, start and end dates, an optional cliff. The preview
+ * shows the rate per day and per second, the total fee (1%, taken at withdraw) and the Stream NFT the recipient will
+ * hold. Review and Sign opens the summary; signing locks the deposit at the stream script and mints the NFT pair.
  */
 export function CreateView() {
   const router = useRouter();
-  const { me, balances, busy, create, openWallet } = useStore();
-  const [recipient, setRecipient] = useState(PEOPLE[0]![0]);
-  const [pasting, setPasting] = useState(false);
-  const [token, setToken] = useState<Token>("USDM");
+  const { me, balances, busy, create, openWallet, network, script } = useStore();
+  const [title, setTitle] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const [token, setToken] = useState<(typeof STREAM_TOKENS)[number]>("USDM");
   const [amount, setAmount] = useState("1000");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -49,39 +47,42 @@ export function CreateView() {
   }, []);
 
   const raw = tryRaw(amount);
-  const start = startDate ? fromInput(startDate) : 0;
+  // A stream that starts today starts now, not at midnight: otherwise part of it would be accrued on creation.
+  const today = Math.floor(Date.now() / 1000);
+  const start = !startDate ? 0 : startDate === toInput(today) ? today : fromInput(startDate);
   const end = endDate ? fromInput(endDate) : 0;
   const span = end - start;
   const days = Math.round(span / DAY);
   const fee = raw ? feeOn(raw) : 0n;
   const perDay = raw && span > 0 ? (raw * BigInt(DAY)) / BigInt(span) : 0n;
   const perSecond = raw && span > 0 ? raw / BigInt(span) : 0n;
-  const name = `${(CONTACTS[recipient]?.name ?? "Stream")} · ${token} stream`;
+  const name = title.trim() || `${token} stream · ${shortAddress(recipient || "addr_test1…")}`;
 
   const problem =
     !me ? "Connect a wallet to sign." :
+    script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
     raw === null || raw === 0n ? "Enter an amount above zero." :
     raw > balances[token] ? `More than your ${withUnit(amt(balances[token], "headline"), `t${token}`)}.` :
-    !/^addr(_test)?1[0-9a-z]{20,}$/.test(recipient) ? "The recipient must be a Cardano address (addr_test1…)." :
+    !looksLikeAddress(recipient) ? `The recipient must be a ${NETWORKS[network].label} address (addr_test1…).` :
+    new TextEncoder().encode(name).length > 60 ? "Keep the name under 60 bytes." :
     !startDate || !endDate || span <= 0 ? "The end date must be after the start date." :
+    end <= today ? "The end date must be in the future." :
     cliffDays * DAY >= span ? "The cliff must end before the stream does." : null;
 
   const preview: Stream = {
-    id: "S-new",
+    id: "",
     name,
-    sender: me ?? ME,
+    sender: me ?? "",
     recipient,
     token,
     deposit: raw ?? 0n,
-    base: 0n,
     start,
     end,
     cliff: start + cliffDays * DAY,
     withdrawn: 0n,
     pausedAt: null,
     cancelledAt: null,
-    settled: null,
-    nft: { no: 0, policyId: NFT_POLICY, assetName: nftAssetName("S-new"), burned: false },
+    nft: { policyId: script?.hash ?? "", assetName: "", burned: false },
     batch: null,
     events: [],
   };
@@ -116,42 +117,34 @@ export function CreateView() {
                 if (!problem) setReview(true);
               }}
             >
-              <div className={f.field}>
+              <label className={f.field}>
+                <span className="ah-label">Name · on the NFT</span>
+                <input className={s.input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={name} maxLength={60} />
+              </label>
+
+              <label className={f.field}>
                 <span className="ah-label">Recipient</span>
-                <Select
-                  label="Recipient"
-                  value={pasting ? "paste" : recipient}
-                  onChange={(v) => {
-                    if (v === "paste") {
-                      setPasting(true);
-                      setRecipient("");
-                    } else {
-                      setPasting(false);
-                      setRecipient(v);
-                    }
-                  }}
-                  options={[
-                    ...PEOPLE.map(([a, c]) => ({ value: a, label: c.name, sub: `${c.role} · ${shortAddress(a)}` })),
-                    { value: "paste", label: "Other address", sub: "Paste addr_test1…", mark: "+", owed: true },
-                  ]}
+                <input
+                  className={`${s.input} ${s.mono}`}
+                  value={recipient}
+                  onChange={(e) => setRecipient(e.target.value.trim())}
+                  placeholder="addr_test1…"
+                  spellCheck={false}
                 />
-                {pasting && (
-                  <input
-                    className={`${s.input} ${s.mono}`}
-                    value={recipient}
-                    onChange={(e) => setRecipient(e.target.value.trim())}
-                    placeholder="addr_test1…"
-                    aria-label="Recipient address"
-                    spellCheck={false}
-                    autoFocus
-                  />
-                )}
-              </div>
+                <span className={f.fieldFoot}>
+                  <span className={f.help}>Gets the Stream NFT; whoever holds it withdraws.</span>
+                  {me && (
+                    <button type="button" className={f.textAction} onClick={() => setRecipient(me)}>
+                      Send to myself
+                    </button>
+                  )}
+                </span>
+              </label>
 
               <div className={f.field}>
                 <span className="ah-label">Token</span>
                 <div className={f.segment} role="group" aria-label="Token">
-                  {TOKENS.map((t) => (
+                  {STREAM_TOKENS.map((t) => (
                     <Button key={t} size="small" kind={token === t ? "ticket" : "outline"} aria-pressed={token === t} onClick={() => setToken(t)}>
                       {t}
                     </Button>
@@ -235,7 +228,8 @@ export function CreateView() {
         <Modal label="Review" title="Lock and stream" onClose={() => setReview(false)}>
           <Breakdown
             rows={[
-              ["Recipient", CONTACTS[recipient]?.name ?? `${recipient.slice(0, 14)}…`],
+              ["Network", NETWORKS[network].label],
+              ["Recipient", recipient === me ? "You" : shortAddress(recipient)],
               ["Window", `${dayMonthYear(start)} → ${dayMonthYear(end)}`],
               ["Cliff", cliffDays === 0 ? "None" : `${cliffDays} days`],
               ["Rate", `${withUnit(amt(perDay, "headline"), token)} / day`],
@@ -248,8 +242,8 @@ export function CreateView() {
             <Button kind="outline" size="small" onClick={() => setReview(false)}>
               Edit
             </Button>
-            <Button size="small" glyph="→" busy={busy === "create"} onClick={() => void sign()}>
-              {busy === "create" ? "Signing…" : "Sign and lock"}
+            <Button size="small" glyph="→" busy={busy === "create"} disabled={busy !== null} onClick={() => void sign()}>
+              {busy === "create" ? "Sign in wallet, then wait for a block…" : "Sign and lock"}
             </Button>
           </div>
         </Modal>

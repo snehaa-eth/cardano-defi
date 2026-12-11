@@ -75,3 +75,16 @@
 .accountRow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ah-s3); }
 .accountRow > div { display: flex; flex-direction: column; gap: var(--ah-s1); }
 .accountRow dd { margin: 0; font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); }
+
+/* ---- real wallets: the extension's own icon, an install link for missing ones, a busy row while it prompts ---- */
+.walletIcon { width: 40px; height: 40px; padding: 6px; border-radius: var(--ah-r-control); background: var(--ah-surface); object-fit: contain; }
+.walletRow { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: var(--ah-s3); align-items: center; min-height: 56px; padding: var(--ah-s2) var(--ah-s3); border-radius: var(--ah-r-inner); outline: var(--ah-bw) dashed var(--ah-line); outline-offset: calc(var(--ah-bw) * -1); color: var(--ah-ink-3); }
+.walletRow .walletMark { background: transparent; color: var(--ah-ink-3); outline: var(--ah-bw) dashed var(--ah-ink-3); outline-offset: calc(var(--ah-bw) * -1); }
+.install { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); color: var(--ah-ink); }
+.walletBtn[aria-busy="true"] { outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); cursor: progress; }
+.divider { display: flex; align-items: center; gap: var(--ah-s3); color: var(--ah-ink-3); }
+.divider::before,
+.divider::after { content: ""; flex: 1; height: var(--ah-bw); background: repeating-linear-gradient(90deg, var(--ah-line) 0 4px, transparent 4px 8px); }
+.error { display: flex; gap: var(--ah-s2); align-items: flex-start; padding: var(--ah-s3) var(--ah-s4); border-radius: var(--ah-r-inner); outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
+.accountHead { display: flex; align-items: center; gap: var(--ah-s3); }
+.accountHead img { width: 32px; height: 32px; padding: 4px; border-radius: 8px; background: var(--ah-on-slab); object-fit: contain; }

@@ -1,13 +1,14 @@
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
-import { MeshWallet, YaciProvider } from "@meshsdk/core";
+import { deserializeAddress, MeshWallet, stringToHex, YaciProvider } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { GiftCardContract, hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint } from "./contract.js";
 import { resolveNetwork } from "./node.js";
+import { NewStream, StreamContract, testTokenPolicy } from "./stream.js";
 
-// End-to-end integration test: a full mint→lock→redeem round-trip against a
+// End-to-end integration test: a stream Create → Withdraw → Cancel against a
 // real local devnet (Yaci DevKit). It is gated so it runs ONLY when a devnet is
 // available and the on-chain blueprint has been built:
 //
@@ -17,7 +18,7 @@ import { resolveNetwork } from "./node.js";
 //
 // Otherwise it skips, so `just test` stays green with no devnet. This file ends
 // in `.test.ts`, so it is excluded from the library build (tsconfig) and never
-// reaches the importable package — only the unit-tested `contract.ts` does.
+// reaches the importable package — only the library modules do.
 
 for (const path of ["../.env", ".env.local", ".env"]) {
   if (existsSync(path)) loadDotenv({ path, override: false });
@@ -36,7 +37,7 @@ const canRun = indexerUrl !== "" && hasBundledBlueprint();
 const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";
 
 if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
-  describe("GiftCard round-trip on a Yaci devnet", () => {
+  describe("Stream round-trip on a Yaci devnet", () => {
     it("must run under CARDANO_INIT_REQUIRE_DEVNET (devnet is live)", () => {
       throw new Error(
         "Devnet is live but no bundled blueprint — build the on-chain component first.",
@@ -85,60 +86,78 @@ async function confirmed(
   throw new Error(`tx ${txHash} was not confirmed on the devnet in time`);
 }
 
-(canRun ? describe : describe.skip)("GiftCard round-trip on a Yaci devnet", () => {
-  it("mints + locks a gift card, then redeems it", async () => {
+(canRun ? describe : describe.skip)("Stream round-trip on a Yaci devnet", () => {
+  it("creates a stream with its NFT, withdraws as the holder, then cancels", async () => {
     const provider = new YaciProvider(indexerUrl, adminUrl);
 
-    // A fresh throwaway wallet — no seed phrase needed, the devnet faucet funds
-    // it. (brew() returns the mnemonic words; tolerate string or string[].)
-    const brewed = MeshWallet.brew();
-    const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
-    const wallet = new MeshWallet({
-      networkId: 0,
-      fetcher: provider,
-      submitter: provider,
-      key: { type: "mnemonic", words },
-    });
-    await wallet.init();
+    // Fresh throwaway wallets: the signer (sender and recipient) and a
+    // treasury. brew() may return a string or a list of words.
+    const fresh = async () => {
+      const brewed = MeshWallet.brew();
+      const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
+      const w = new MeshWallet({ networkId: 0, fetcher: provider, submitter: provider, key: { type: "mnemonic", words } });
+      await w.init();
+      return { w, words };
+    };
+    const { w: wallet, words } = await fresh();
+    const { w: treasuryWallet } = await fresh();
     const address = await wallet.getChangeAddress();
+    const treasury = await treasuryWallet.getChangeAddress();
 
-    // Fund from the faucet: a small UTxO usable as collateral + a large one to
-    // spend. NOTE: Yaci's topup amount is in ADA, not lovelace. Wait until both
-    // UTxOs are indexed before building a transaction.
-    await provider.addressTopup(address, "10"); // 10 ADA (collateral)
-    await provider.addressTopup(address, "10000"); // 10,000 ADA (funds)
-    await poll(
-      () => provider.fetchAddressUTxOs(address),
-      (utxos) => utxos.length >= 2,
-    );
+    // Fund from the faucet (amounts in ADA): collateral + funds.
+    await provider.addressTopup(address, "10");
+    await provider.addressTopup(address, "10000");
+    await poll(() => provider.fetchAddressUTxOs(address), (utxos) => utxos.length >= 2);
 
     const network = await resolveNetwork(
-      {
-        network: "preview",
-        networkId: 0,
-        provider: { kind: "yaci", url: indexerUrl, adminUrl },
-        mnemonic: words,
-      },
+      { network: "preview", networkId: 0, provider: { kind: "yaci", url: indexerUrl, adminUrl }, mnemonic: words },
       provider,
     );
-    const contract = new GiftCardContract({ provider, network, wallet });
+    const contract = new StreamContract({ provider, network, wallet, treasury });
+    const key = deserializeAddress(address).pubKeyHash;
+    const { policyId } = testTokenPolicy(key);
 
-    // Create: mint a unique token and lock 5 ADA at the redeem script address.
-    const create = await contract.createGiftCard("IntegrationGift", {
-      lovelace: 5_000_000n,
-    });
-    await create.sign();
-    await create.submit();
-    await confirmed(provider, create.txHash);
+    const send = async (built: Awaited<ReturnType<typeof contract.withdraw>>) => {
+      await built.sign();
+      await built.submit();
+      await confirmed(provider, built.txHash);
+      return built.txHash;
+    };
+    const streamAt = async (txHash: string) => (await contract.streamsIn(txHash))[0]!;
+    const now = () => Math.floor(Date.now() / 1000) * 1000;
 
-    const giftUtxo = await contract.getGiftCardUtxo(create.txHash);
-    expect(giftUtxo, "the create tx should produce a gift-card UTxO").toBeDefined();
+    await send(await contract.mintTestTokens(key, { tUSDM: 1_000_000_000n }));
 
-    // Redeem: burn the token and release the locked assets back to the wallet.
-    const redeem = await contract.redeemGiftCard(giftUtxo!);
-    await redeem.sign();
-    await redeem.submit();
-    await confirmed(provider, redeem.txHash);
-    expect(redeem.txHash).toMatch(/^[0-9a-f]{64}$/);
-  }, 180_000);
+    const start = BigInt(now() - 20_000);
+    const s: NewStream = {
+      senderKeyHash: key,
+      recipient: address,
+      tokenPolicy: policyId,
+      tokenName: stringToHex("tUSDM"),
+      amount: 100_000_000n,
+      startTime: start,
+      cliffTime: start,
+      endTime: start + 120_000n,
+    };
+    const { built, ids } = await contract.create([s]);
+    const created = await send(built);
+
+    let su = await streamAt(created);
+    expect(su.stream.nft).toBe(ids[0]);
+    expect(su.stream.amount).toBe(s.amount);
+    const withdrawn = await send(await contract.withdraw(su, now() - 2_000, now() + 60_000));
+
+    su = await streamAt(withdrawn);
+    const cancelled = await send(await contract.cancel(su, now() - 2_000, now() + 60_000));
+    expect(cancelled).toMatch(/^[0-9a-f]{64}$/);
+
+    // The treasury collected the 1% fee in the streamed token.
+    const fees = await poll(
+      () => provider.fetchAddressUTxOs(treasury),
+      (utxos) => utxos.length > 0,
+    );
+    const unit = policyId + stringToHex("tUSDM");
+    const collected = fees.flatMap((f) => f.output.amount).filter((a) => a.unit === unit);
+    expect(collected.length).toBeGreaterThan(0);
+  }, 240_000);
 });

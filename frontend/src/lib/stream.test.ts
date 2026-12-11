@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { amt, percent, toRaw } from "./format.ts";
 import {
   dayOf, feeOn, nftLabel,
-  applyCancel, applyPause, applyRebalance, applyResume, applyWithdraw, state, streamed, withdrawable, type Stream,
+  applyCancel, applyPause, applyResume, applyWithdraw, finished, locked, state, streamed, withdrawable, type Stream,
 } from "./stream.ts";
 
 const DAY = 86_400;
@@ -11,21 +11,19 @@ const T0 = 1_800_000_000;
 
 function stream(over: Partial<Stream> = {}): Stream {
   return {
-    id: "S-T",
+    id: "5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3",
     name: "test",
     sender: "addr_test1sender",
     recipient: "addr_test1recipient",
     token: "USDM",
     deposit: toRaw("3000"),
-    base: 0n,
     start: T0,
     end: T0 + 30 * DAY,
     cliff: T0,
     withdrawn: 0n,
     pausedAt: null,
     cancelledAt: null,
-    settled: null,
-    nft: { no: 42, policyId: "p", assetName: "a", burned: false },
+    nft: { policyId: "p", assetName: "a", burned: false },
     batch: null,
     events: [],
     ...over,
@@ -58,19 +56,25 @@ test("withdraw pays accrued and keeps streaming", () => {
   assert.equal(withdrawable(s, T0 + 10 * DAY - 1), 0n);
 });
 
-test("cancel: recipient keeps earned, sender gets the rest, figures frozen", () => {
+test("cancel: the schedule ends now, the earned share stays claimable, the sender gets the rest", () => {
   const s = applyCancel(applyWithdraw(stream(), T0 + 5 * DAY, "w"), T0 + 10 * DAY, "c");
-  assert.equal(s.withdrawn, toRaw("1000"));
+  // 1,000 vested by day 10, 500 already withdrawn: 500 stays locked for the NFT holder, 2,000 goes back.
+  assert.equal(s.deposit, toRaw("1000"));
+  assert.equal(s.end, T0 + 10 * DAY);
   assert.equal(s.events.at(-1)!.amount, toRaw("2000"));
   assert.equal(state(s, T0 + 20 * DAY), "cancelled");
-  assert.equal(streamed(s, T0 + 20 * DAY), toRaw("1000"));
-  assert.equal(s.nft.burned, true);
+  assert.equal(withdrawable(s, T0 + 20 * DAY), toRaw("500"));
+  assert.equal(locked(s), toRaw("500"));
+  assert.equal(s.nft.burned, false);
+  assert.equal(finished(applyWithdraw(s, T0 + 20 * DAY, "w2"), T0 + 20 * DAY), true);
 });
 
-test("cancel before the cliff refunds the whole deposit", () => {
+test("cancel before the cliff refunds the whole deposit and closes the stream", () => {
   const s = applyCancel(stream({ cliff: T0 + 7 * DAY }), T0 + 3 * DAY, "c");
   assert.equal(s.withdrawn, 0n);
   assert.equal(s.events.at(-1)!.amount, toRaw("3000"));
+  assert.equal(s.nft.burned, true);
+  assert.equal(finished(s, T0 + 3 * DAY), true);
 });
 
 test("pause freezes accrual; resume keeps the rate and pushes the end out", () => {
@@ -78,16 +82,10 @@ test("pause freezes accrual; resume keeps the rate and pushes the end out", () =
   assert.equal(streamed(p, T0 + 15 * DAY), toRaw("1000"));
   const r = applyResume(p, T0 + 15 * DAY, "r");
   assert.equal(r.end, T0 + 35 * DAY);
+  assert.equal(r.start, T0 + 5 * DAY);
   assert.equal(streamed(r, T0 + 15 * DAY), toRaw("1000"));
   assert.equal(streamed(r, T0 + 25 * DAY), toRaw("2000"));
   assert.equal(streamed(r, T0 + 35 * DAY), toRaw("3000"));
-});
-
-test("rebalance keeps what streamed and spreads the rest to the new end", () => {
-  const r = applyRebalance(stream(), T0 + 10 * DAY, T0 + 50 * DAY, "rb");
-  assert.equal(streamed(r, T0 + 10 * DAY), toRaw("1000"));
-  assert.equal(streamed(r, T0 + 30 * DAY), toRaw("2000"));
-  assert.equal(streamed(r, T0 + 50 * DAY), toRaw("3000"));
 });
 
 test("format rounds streamed money down", () => {
@@ -103,7 +101,7 @@ test("spec figures: 1,000 USDM over 30 days, day 11", () => {
   assert.deepEqual(dayOf(s, t), { day: 11, total: 30 });
   assert.equal(amt(feeOn(toRaw("1000")), "headline"), "10.00");
   assert.equal(amt(feeOn(toRaw("342.17")), "headline"), "3.42");
-  assert.equal(nftLabel(42), "#042");
+  assert.equal(nftLabel(stream().id), "#5e899c");
 });
 
 test("withdraw records the 1% fee on the gross payout", () => {

@@ -80,7 +80,7 @@
 .rule { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ah-s3); align-items: center; font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
 .ruleNote { margin-top: var(--ah-s3); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); }
 
-/* ---- a confirm box under the ticket (cancel, rebalance) ---- */
+/* ---- a confirm box under the ticket (cancel) ---- */
 .confirm {
   display: flex; flex-direction: column; gap: var(--ah-s3);
   padding: var(--ah-s4); border-radius: var(--ah-r-inner); background: var(--ah-sunk);

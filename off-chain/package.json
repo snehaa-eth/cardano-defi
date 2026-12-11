@@ -1,7 +1,8 @@
 {
   "name": "my-app-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain stream bindings for Hyperfluid — importable as a library",
+  "license": "MIT",
+  "description": "Off-chain stream bindings for Hyperfluid \u2014 importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

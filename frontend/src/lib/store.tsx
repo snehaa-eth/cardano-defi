@@ -1,255 +1,487 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BALANCES, fakeHash, ME, newTxHash, nftAssetName, NFT_POLICY, seedStreams, type WalletKey } from "./mock";
-import {
-  applyCancel, applyPause, applyRebalance, applyResume, applyWithdraw, BATCH_FEE, feeOn, withdrawable, type Stream, type Token,
-} from "./stream";
+import type { BuiltTx } from "@meshsdk/core";
+import { awaitTx, chainTip, detectWalletNetwork, fetchValidatorCode, type Tip } from "./chain";
+import { registerSelf } from "./contacts";
+import type { StreamContract, StreamUtxo } from "./contract";
+import type { ActionLog, Extra } from "./live";
+import { DEFAULT_NETWORK, isNetwork, NETWORKS, type Network } from "./networks";
+import { feeOn, withdrawable, type Stream, type Token } from "./stream";
+import { alreadyEnabled, connectWallet, type WalletRead, type WalletSession } from "./wallet";
 
 /**
- * The mock chain: streams and the demo wallet, kept in this browser (localStorage) so a reload keeps what was done.
- * Each action applies the same datum transition the validator will check, after a short pretend block wait.
+ * The app's state, read from the chain. Streams are the UTxOs at the stream script on the selected network (Preview or
+ * Preprod), decoded from their datums; the wallet is a CIP-30 extension through MeshJS; every action builds a real
+ * transaction (./contract), has the wallet sign it, submits it through /api/chain and waits for it to land.
+ *
+ * Kept in this browser (localStorage): the selected network and wallet, a log of the transactions made here (so the
+ * ledger can name them), and the last-seen streams of each wallet, so a stream that closed on chain still shows under
+ * Finished.
  */
 
-const KEY = "sluice:demo:v2";
-const BLOCK_MS = 900;
+const KEY = "hyperfluid:live:v1";
+const POLL_MS = 30_000;
+const live = () => import("./live");
 
 export interface NewStream {
   name: string;
   recipient: string;
-  token: Token;
+  token: Exclude<Token, "ADA">;
   deposit: bigint;
   start: number;
   end: number;
   cliff: number;
 }
 
-interface Store {
-  ready: boolean;
+export type ConnectedWallet = Omit<WalletSession, "balances">;
+
+export interface LastTx {
+  hash: string;
+  network: Network;
+  label: string;
+  state: "pending" | "confirmed" | "timeout";
+}
+
+export interface Protocol {
+  /** Every stream at the script on this network, the connected wallet's or not. */
   streams: Stream[];
+  /** The treasury's tUSDM + tUSDCx: fees collected. */
+  fees: bigint;
+}
+
+interface Store {
+  /** The first chain read has finished (or failed). */
+  ready: boolean;
+  network: Network;
+  setNetwork: (n: Network) => void;
+  /** The latest block of the selected network; null when the provider isn't reachable, undefined while reading. */
+  tip: Tip | null | undefined;
+  /** The stream script on this network, once the blueprint is read; null when blueprint/plutus.json is missing. */
+  script: { hash: string; address: string } | null | undefined;
+  chainError: string | null;
+  /** The connected wallet's streams: sent by its key or held through the NFT, plus those it saw close. */
+  streams: Stream[];
+  protocol: Protocol | null;
   /** The connected wallet's address, or null. */
   me: string | null;
-  /** Which CIP-30 wallet is connected. */
-  wallet: WalletKey | null;
+  wallet: ConnectedWallet | null;
+  /** Which testnet the wallet is on, from its UTxOs; null when it can't tell (an empty wallet). */
+  walletNetwork: Network | null;
+  connecting: string | null;
+  walletError: string | null;
   balances: Record<Token, bigint>;
-  /** Fees this wallet has paid the treasury (withdraw 1% + batch fees), per token. */
-  feesPaid: Record<Token, bigint>;
-  /** The connect / account modal. */
   walletOpen: boolean;
   openWallet: () => void;
   closeWallet: () => void;
-  connect: (w: WalletKey) => void;
+  connect: (id: string) => Promise<void>;
   disconnect: () => void;
-  /** The action in flight, by stream ID (or "create" / "batch" / "all"), so its button shows the busy state. */
+  refreshBalances: () => Promise<void>;
+  refresh: () => Promise<void>;
+  /** The action in flight, by stream ID (or "create" / "batch" / "all" / "admin" / "faucet"). */
   busy: string | null;
+  lastTx: LastTx | null;
+  dismissTx: () => void;
   withdraw: (id: string) => Promise<void>;
-  /** Every withdrawable stream in one transaction. */
+  /** Every withdrawable stream in one transaction (up to 5). */
   withdrawAll: (ids: string[]) => Promise<void>;
   cancel: (id: string) => Promise<void>;
-  /** Settings actions. `reason` is recorded on the event (the Settings datum update). */
-  pause: (ids: string[], reason?: string) => Promise<void>;
-  resume: (ids: string[], reason?: string) => Promise<void>;
-  rebalance: (id: string, newEnd: number, reason?: string) => Promise<void>;
+  pause: (ids: string[]) => Promise<void>;
+  resume: (ids: string[]) => Promise<void>;
+  /** Lock the deposits and mint the NFTs; resolves to the new streams' ids once the transaction lands. */
   create: (items: NewStream[], batch?: boolean) => Promise<string[]>;
-  reset: () => void;
+  /** The server faucet for tUSDM / tUSDCx: on when the frontend has a faucet key. */
+  faucet: boolean;
+  requestTokens: () => Promise<void>;
 }
 
 const Ctx = createContext<Store | null>(null);
 
 // bigint survives JSON as a tagged string.
 const replacer = (_: string, v: unknown) => (typeof v === "bigint" ? `${v}n` : v);
-const reviver = (_: string, v: unknown) => (typeof v === "string" && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v);
+const reviver = (_: string, v: unknown) => (typeof v === "string" && /^-?\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v);
 
 interface Saved {
-  streams: Stream[];
-  wallet: WalletKey | null;
-  balances: Record<Token, bigint>;
-  feesPaid: Record<Token, bigint>;
+  network: Network;
+  walletId: string | null;
+  /** Per network: transactions made in this browser. */
+  log: Partial<Record<Network, ActionLog>>;
+  /** Per network and sender key: the streams last seen, so closed ones stay listed. */
+  seen: Partial<Record<Network, Record<string, Stream[]>>>;
 }
 
 const ZERO: Record<Token, bigint> = { USDM: 0n, USDCx: 0n, ADA: 0n };
 
-function load(): Saved | null {
+function load(): Saved {
+  const empty: Saved = { network: DEFAULT_NETWORK, walletId: null, log: {}, seen: {} };
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw, reviver) as Saved) : null;
+    if (!raw) return empty;
+    const s = JSON.parse(raw, reviver) as Partial<Saved>;
+    return { ...empty, ...s, network: isNetwork(s.network) ? s.network : DEFAULT_NETWORK };
   } catch {
-    return null;
+    return empty;
   }
 }
 
-/** Put the admin's reason on the event the action just added. */
-function noted(s: Stream, reason?: string): Stream {
-  const r = reason?.trim();
-  if (!r) return s;
-  const last = s.events[s.events.length - 1]!;
-  return { ...s, events: [...s.events.slice(0, -1), { ...last, note: `${last.note} · ${r}` }] };
-}
-
-const wait = () => new Promise((r) => setTimeout(r, BLOCK_MS));
-const nowS = () => Date.now() / 1000;
+/** Whole seconds, in ms: Preview and Preprod slots are 1 s. */
+const nowMs = () => Math.floor(Date.now() / 1000) * 1000;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [network, setNetworkState] = useState<Network>(DEFAULT_NETWORK);
+  const [tip, setTip] = useState<Tip | null | undefined>(undefined);
+  const [code, setCode] = useState<string | null | undefined>(undefined);
+  const [script, setScript] = useState<Store["script"]>(undefined);
+  const [chainError, setChainError] = useState<string | null>(null);
   const [streams, setStreams] = useState<Stream[]>([]);
-  const [wallet, setWallet] = useState<WalletKey | null>("eternl");
-  const [balances, setBalances] = useState<Record<Token, bigint>>(BALANCES);
-  const [feesPaid, setFeesPaid] = useState<Record<Token, bigint>>(ZERO);
+  const [protocol, setProtocol] = useState<Protocol | null>(null);
+  const [wallet, setWallet] = useState<WalletRead | null>(null);
+  const [walletNetwork, setWalletNetwork] = useState<Network | null>(null);
+  const [connecting, setConnecting] = useState<string | null>(null);
+  const [walletError, setWalletError] = useState<string | null>(null);
   const [walletOpen, setWalletOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  // The latest streams, for actions that resolve after a pretend block wait.
-  const ref = useRef<Stream[]>([]);
-  ref.current = streams;
+  const [lastTx, setLastTx] = useState<LastTx | null>(null);
+  const [faucet, setFaucet] = useState(false);
 
-  // Seeded on the client only: the streams are placed relative to now, which the server can't agree with.
-  useEffect(() => {
-    const saved = load();
-    if (saved) {
-      setStreams(saved.streams);
-      setWallet(saved.wallet);
-      setBalances(saved.balances);
-      setFeesPaid(saved.feesPaid ?? ZERO);
-    } else {
-      setStreams(seedStreams(nowS()));
+  // Values the async paths read at the moment they run, not when they were created.
+  const saved = useRef<Saved>({ network: DEFAULT_NETWORK, walletId: null, log: {}, seen: {} });
+  const netRef = useRef(network);
+  netRef.current = network;
+  const walletRef = useRef(wallet);
+  walletRef.current = wallet;
+  const codeRef = useRef(code);
+  codeRef.current = code;
+  const extras = useRef(new Map<string, Extra>());
+  const utxos = useRef(new Map<string, StreamUtxo>());
+  const reading = useRef(0);
+
+  const persist = useCallback(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(saved.current, replacer));
+    } catch {
+      // Storage can be blocked; the app still works for this visit.
     }
-    setReady(true);
   }, []);
 
-  useEffect(() => {
-    if (!ready) return;
+  /** Read the wallet again (balances, held NFTs, which testnet it is on). */
+  const readWallet = useCallback(async (id: string) => {
+    const read = await connectWallet(id);
+    registerSelf(read.session.address);
+    setWallet(read);
+    const on = await detectWalletNetwork(read.utxoTxs);
+    setWalletNetwork(on);
+    return { read, on };
+  }, []);
+
+  /** Read the streams at the script on the selected network. */
+  const refresh = useCallback(async () => {
+    const n = netRef.current;
+    const compiled = codeRef.current;
+    if (!compiled) return;
+    const run = ++reading.current;
     try {
-      localStorage.setItem(KEY, JSON.stringify({ streams, wallet, balances, feesPaid } satisfies Saved, replacer));
-    } catch {
-      // Storage can be blocked; the demo still works for this visit.
+      const lv = await live();
+      const contract = lv.openContract(n, compiled);
+      setScript({ hash: contract.policyId, address: contract.script.address });
+      const [all, fees] = await Promise.all([contract.streams(), lv.feesCollected(n)]);
+      if (run !== reading.current || n !== netRef.current) return;
+      const w = walletRef.current;
+      const me = w ? { address: w.session.address, keyHash: w.keyHash } : null;
+      const log = saved.current.log[n] ?? {};
+      const held = w ? lv.heldIds(contract.policyId, w.units) : new Set<string>();
+      const mine = all.filter((su) => (me && su.stream.senderKeyHash === me.keyHash) || held.has(su.stream.nft));
+
+      // Per-stream reads (holder, history) only for the wallet's own streams, and only when the stream changed.
+      await Promise.all(
+        mine.map(async (su) => {
+          const k = `${n}:${su.stream.nft}`;
+          if (!lv.extraIsFresh(extras.current.get(k), su)) extras.current.set(k, await lv.readExtra(n, contract, su));
+        }),
+      );
+      // Streams minted by the same transaction are one payroll batch.
+      const createdIn = new Map<string, number>();
+      for (const su of mine) {
+        const first = extras.current.get(`${n}:${su.stream.nft}`)?.history[0]?.txHash;
+        if (first) createdIn.set(first, (createdIn.get(first) ?? 0) + 1);
+      }
+      utxos.current = new Map(all.map((su) => [su.stream.nft, su]));
+      const ui = mine.flatMap((su) => {
+        const extra = extras.current.get(`${n}:${su.stream.nft}`);
+        const first = extra?.history[0]?.txHash;
+        const s = lv.toStream(su, {
+          policyId: contract.policyId,
+          me,
+          held: held.has(su.stream.nft),
+          extra,
+          log,
+          batch: first && (createdIn.get(first) ?? 0) > 1 ? first : null,
+        });
+        return s ? [s] : [];
+      });
+
+      // A stream this wallet saw that is gone from the script closed on chain: keep it, burned, under Finished.
+      let shown = ui;
+      if (me) {
+        const byNet = (saved.current.seen[n] ??= {});
+        const before = byNet[me.keyHash] ?? [];
+        const onChain = new Set(ui.map((s) => s.id));
+        const closed = before.filter((s) => !onChain.has(s.id)).map((s) => ({ ...s, withdrawn: s.deposit, nft: { ...s.nft, burned: true } }));
+        shown = [...ui, ...closed];
+        byNet[me.keyHash] = shown;
+        persist();
+      }
+      setStreams(shown);
+      setProtocol({ streams: all.flatMap((su) => lv.toStream(su, { policyId: contract.policyId, me, log, batch: null }) ?? []), fees });
+      setChainError(null);
+    } catch (e) {
+      if (run === reading.current) setChainError(`Couldn't read the chain: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      if (run === reading.current) setReady(true);
     }
-  }, [ready, streams, wallet, balances, feesPaid]);
+  }, [persist]);
 
-  const credit = (token: Token, delta: bigint) => setBalances((b) => ({ ...b, [token]: b[token] + delta }));
-  const payFee = (token: Token, fee: bigint) => setFeesPaid((f) => ({ ...f, [token]: f[token] + fee }));
+  // Start: the saved network and wallet, the blueprint, the faucet's availability.
+  useEffect(() => {
+    const s = load();
+    saved.current = s;
+    setNetworkState(s.network);
+    netRef.current = s.network;
+    void fetchValidatorCode().then((c) => {
+      setCode(c);
+      if (c === null) {
+        setScript(null);
+        setReady(true);
+      }
+    });
+    void fetch("/api/faucet", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { enabled: false }))
+      .then((b: { enabled?: boolean }) => setFaucet(Boolean(b.enabled)), () => setFaucet(false));
+    // A reload reconnects to the extension silently, if it still grants this site access.
+    const id = s.walletId;
+    if (id) void alreadyEnabled(id).then((ok) => (ok ? readWallet(id).catch(() => undefined) : undefined));
+  }, [readWallet]);
 
-  /** One transaction touching `ids`: each stream goes through `fn`; `after` sees each stream as it was. */
-  const run = useCallback(
-    async (tag: string, ids: string[], fn: (s: Stream, now: number, tx: string) => Stream, after?: (before: Stream, now: number) => void) => {
+  // Read the chain whenever the network, the blueprint or the wallet changes, then every 30 s.
+  const walletKey = wallet ? `${wallet.session.address}:${wallet.units.length}` : "";
+  useEffect(() => {
+    if (!code) return;
+    void refresh();
+    const t = setInterval(() => void refresh(), POLL_MS);
+    return () => clearInterval(t);
+  }, [code, network, walletKey, refresh]);
+
+  // The tip of the selected network, for the navbar.
+  useEffect(() => {
+    let on = true;
+    setTip(undefined);
+    const poll = () => chainTip(network).then((t) => on && setTip(t));
+    void poll();
+    const t = setInterval(poll, 20_000);
+    return () => {
+      on = false;
+      clearInterval(t);
+    };
+  }, [network]);
+
+  const setNetwork = useCallback(
+    (n: Network) => {
+      if (n === netRef.current) return;
+      netRef.current = n;
+      reading.current++;
+      setNetworkState(n);
+      setReady(false);
+      setStreams([]);
+      setProtocol(null);
+      setChainError(null);
+      setLastTx(null);
+      saved.current.network = n;
+      persist();
+    },
+    [persist],
+  );
+
+  /**
+   * Build, sign, submit and wait. `build` gets a contract with the wallet as signer. The ledger log records what each
+   * stream's transaction was, since the chain alone can't name it.
+   */
+  const transact = useCallback(
+    async (tag: string, label: string, build: (c: StreamContract) => Promise<BuiltTx>, entry?: (time: number) => ActionLog[string]) => {
+      const w = walletRef.current;
+      const n = netRef.current;
+      const compiled = codeRef.current;
+      if (!w) throw new Error("Connect a wallet to sign.");
+      if (!compiled) throw new Error("The stream contract isn't built: blueprint/plutus.json is missing.");
+      const wn = await detectWalletNetwork(w.utxoTxs);
+      if (wn && wn !== n) throw new Error(`Your wallet is on ${NETWORKS[wn].label}, the app on ${NETWORKS[n].label}. Switch one so they match.`);
       setBusy(tag);
+      const lv = await live();
       try {
-        await wait();
-        const now = nowS();
-        const tx = newTxHash();
-        const next = new Map<string, Stream>();
-        for (const id of ids) {
-          const before = ref.current.find((s) => s.id === id);
-          if (!before) throw new Error(`No stream ${id}`);
-          next.set(id, fn(before, now, tx));
-          after?.(before, now);
+        const built = await build(lv.openContract(n, compiled, w.signer));
+        await built.sign();
+        await built.submit();
+        const hash = built.txHash;
+        if (entry) {
+          (saved.current.log[n] ??= {})[hash] = entry(Date.now() / 1000);
+          persist();
         }
-        setStreams((all) => all.map((s) => next.get(s.id) ?? s));
+        setLastTx({ hash, network: n, label, state: "pending" });
+        const landed = await awaitTx(n, hash);
+        setLastTx({ hash, network: n, label, state: landed ? "confirmed" : "timeout" });
+        if (landed) {
+          // The indexer serves the new UTxOs a moment after the block.
+          await new Promise((r) => setTimeout(r, 3_000));
+          await readWallet(w.session.id).catch(() => undefined);
+          await refresh();
+        }
+        return hash;
+      } catch (e) {
+        throw new Error(lv.txError(e));
       } finally {
         setBusy(null);
       }
     },
-    [],
+    [persist, readWallet, refresh],
   );
 
+  const pick = useCallback((ids: string[]) => {
+    const list = ids.map((id) => utxos.current.get(id));
+    if (list.some((x) => !x)) throw new Error("That stream changed on chain. Refresh and try again.");
+    return list as StreamUtxo[];
+  }, []);
+
   const value = useMemo<Store>(() => {
-    const receive = (before: Stream, now: number) => {
-      const gross = withdrawable(before, now);
-      const fee = feeOn(gross);
-      credit(before.token, gross - fee);
-      payFee(before.token, fee);
+    const event = (kind: ActionLog[string]["kind"], note: string, amount: bigint | null = null, fee?: bigint) => (time: number): ActionLog[string] => ({ kind, note, amount, fee, time });
+    const withdrawIds = async (tag: string, ids: string[]) => {
+      const from = nowMs() - 60_000;
+      // What accrued by the transaction's earliest moment: what the validator will pay.
+      const due = ids.filter((id) => {
+        const s = streams.find((x) => x.id === id);
+        return s && withdrawable(s, from / 1000) > 0n;
+      }).slice(0, 5);
+      if (due.length === 0) throw new Error("Nothing to withdraw yet.");
+      const gross = due.reduce((t, id) => t + withdrawable(streams.find((x) => x.id === id)!, from / 1000), 0n);
+      await transact(tag, due.length > 1 ? `Withdraw from ${due.length} streams` : "Withdraw", (c) => c.withdraw(pick(due), from, nowMs() + 300_000), event("withdraw", due.length > 1 ? `Withdrawn with ${due.length - 1} other streams · 1% to treasury` : "Accrued paid out · 1% to treasury", due.length === 1 ? gross : null, due.length === 1 ? feeOn(gross) : undefined));
     };
     return {
       ready,
+      network,
+      setNetwork,
+      tip,
+      script,
+      chainError,
       streams,
-      me: wallet ? ME : null,
-      wallet,
-      balances,
-      feesPaid,
+      protocol,
+      me: wallet?.session.address ?? null,
+      wallet: wallet ? (({ balances: _b, ...rest }) => rest)(wallet.session) : null,
+      walletNetwork,
+      connecting,
+      walletError,
+      balances: wallet?.session.balances ?? ZERO,
       walletOpen,
-      openWallet: () => setWalletOpen(true),
+      openWallet: () => {
+        setWalletError(null);
+        setWalletOpen(true);
+      },
       closeWallet: () => setWalletOpen(false),
-      connect: (w) => setWallet(w),
-      disconnect: () => {
-        setWallet(null);
-        setWalletOpen(false);
-      },
-      busy,
-      withdraw: async (id) => {
-        const s = ref.current.find((x) => x.id === id);
-        if (!s || withdrawable(s, nowS()) <= 0n) throw new Error("Nothing to withdraw yet.");
-        await run(id, [id], applyWithdraw, receive);
-      },
-      withdrawAll: async (ids) => {
-        const live = ids.filter((id) => {
-          const s = ref.current.find((x) => x.id === id);
-          return s && withdrawable(s, nowS()) > 0n;
-        });
-        if (live.length === 0) throw new Error("Nothing to withdraw yet.");
-        await run("all", live, applyWithdraw, receive);
-      },
-      cancel: (id) =>
-        run(id, [id], applyCancel, (before, now) => {
-          // You are the sender: the unstreamed rest comes back to you. The recipient's share (less 1%) goes to them.
-          credit(before.token, before.deposit - before.withdrawn - withdrawable(before, now));
-        }),
-      pause: (ids, reason) => run("admin", ids, (s, now, tx) => noted(applyPause(s, now, tx), reason)),
-      resume: (ids, reason) => run("admin", ids, (s, now, tx) => noted(applyResume(s, now, tx), reason)),
-      rebalance: (id, newEnd, reason) => run("admin", [id], (s, now, tx) => noted(applyRebalance(s, now, newEnd, tx), reason)),
-      create: async (items, batch) => {
-        setBusy(batch ? "batch" : "create");
+      connect: async (id) => {
+        setConnecting(id);
+        setWalletError(null);
         try {
-          await wait();
-          const tx = newTxHash();
-          let no = ref.current.reduce((m, s) => Math.max(m, s.nft.no), 0);
-          const made = items.map((it): Stream => {
-            const id = `S-${String(++no).padStart(3, "0")}`;
-            return {
-              id,
-              name: it.name,
-              sender: ME,
+          const { on } = await readWallet(id);
+          saved.current.walletId = id;
+          persist();
+          // Follow the wallet: if it is on the other testnet, switch the app to it.
+          if (on && on !== netRef.current) setNetwork(on);
+          setWalletOpen(false);
+        } catch (e) {
+          setWalletError(e instanceof Error ? e.message : String(e));
+        } finally {
+          setConnecting(null);
+        }
+      },
+      disconnect: () => {
+        registerSelf(null);
+        setWallet(null);
+        setWalletNetwork(null);
+        setWalletOpen(false);
+        saved.current.walletId = null;
+        persist();
+      },
+      refreshBalances: async () => {
+        if (!wallet) return;
+        try {
+          await readWallet(wallet.session.id);
+        } catch (e) {
+          setWalletError(e instanceof Error ? e.message : String(e));
+        }
+      },
+      refresh,
+      busy,
+      lastTx,
+      dismissTx: () => setLastTx(null),
+      withdraw: (id) => withdrawIds(id, [id]),
+      withdrawAll: (ids) => withdrawIds("all", ids),
+      cancel: async (id) => {
+        const t = nowMs();
+        await transact(id, "Cancel", (c) => c.cancel(pick([id])[0]!, t - 60_000, t + 120_000), event("cancel", "Stopped by the sender · unstreamed refunded, earned share stays claimable"));
+      },
+      pause: async (ids) => {
+        const t = nowMs();
+        await transact("admin", ids.length > 1 ? `Pause ${ids.length} streams` : "Pause", (c) => c.pause(pick(ids), t - 60_000, t + 120_000), event("pause", "Accrual frozen"));
+      },
+      resume: async (ids) => {
+        const t = nowMs();
+        await transact("admin", ids.length > 1 ? `Resume ${ids.length} streams` : "Resume", (c) => c.resume(pick(ids), t - 60_000, t + 120_000), event("resume", "Accrual restarts · end moved out by the time paused"));
+      },
+      create: async (items, batch) => {
+        const w = walletRef.current;
+        if (!w) throw new Error("Connect a wallet to sign.");
+        const lv = await live();
+        let ids: string[] = [];
+        await transact(batch ? "batch" : "create", items.length > 1 ? `Create ${items.length} streams` : "Create stream", async (c) => {
+          const made = await c.create(
+            items.map((it) => ({
+              label: it.name.slice(0, 60),
               recipient: it.recipient,
-              token: it.token,
-              deposit: it.deposit,
-              base: 0n,
-              start: it.start,
-              end: it.end,
-              cliff: it.cliff,
-              withdrawn: 0n,
-              pausedAt: null,
-              cancelledAt: null,
-              settled: null,
-              nft: { no, policyId: NFT_POLICY, assetName: nftAssetName(id), burned: false },
-              batch: batch ? tx : null,
-              events: [
-                {
-                  kind: "created",
-                  time: nowS(),
-                  amount: it.deposit,
-                  fee: batch ? BATCH_FEE : undefined,
-                  txHash: batch ? tx : fakeHash(`${tx}:${id}`),
-                  note: batch ? "Created in a payroll batch · Stream NFT minted" : "Deposit locked · Stream NFT minted",
-                },
-              ],
-            };
+              senderKeyHash: w.keyHash,
+              tokenPolicy: lv.TOKEN_UNITS[it.token].policy,
+              tokenName: lv.TOKEN_UNITS[it.token].name,
+              amount: it.deposit,
+              startTime: BigInt(it.start) * 1000n,
+              cliffTime: BigInt(it.cliff) * 1000n,
+              endTime: BigInt(it.end) * 1000n,
+            })),
+          );
+          ids = made.ids;
+          return made.built;
+        }, event("created", items.length > 1 ? `Created in a payroll batch of ${items.length} · Stream NFTs minted` : "Deposit locked · Stream NFT minted"));
+        return ids;
+      },
+      faucet,
+      requestTokens: async () => {
+        if (!wallet) throw new Error("Connect a wallet first.");
+        const n = netRef.current;
+        setBusy("faucet");
+        try {
+          const res = await fetch("/api/faucet", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ network: n, address: wallet.session.address }),
           });
-          setStreams((all) => [...made, ...all]);
-          for (const it of items) credit(it.token, -it.deposit);
-          if (batch) {
-            credit("USDM", -BATCH_FEE * BigInt(items.length));
-            payFee("USDM", BATCH_FEE * BigInt(items.length));
-          }
-          return made.map((m) => m.id);
+          const body = (await res.json()) as { txHash?: string; error?: string };
+          if (!res.ok || !body.txHash) throw new Error(body.error ?? "The faucet didn't answer.");
+          setLastTx({ hash: body.txHash, network: n, label: "Test tokens", state: "pending" });
+          const landed = await awaitTx(n, body.txHash);
+          setLastTx({ hash: body.txHash, network: n, label: "Test tokens", state: landed ? "confirmed" : "timeout" });
+          if (landed) await readWallet(wallet.session.id).catch(() => undefined);
         } finally {
           setBusy(null);
         }
       },
-      reset: () => {
-        setStreams(seedStreams(nowS()));
-        setBalances(BALANCES);
-        setFeesPaid(ZERO);
-        setWallet("eternl");
-      },
     };
-  }, [ready, streams, wallet, balances, feesPaid, walletOpen, busy, run]);
+  }, [ready, network, setNetwork, tip, script, chainError, streams, protocol, wallet, walletNetwork, connecting, walletError, walletOpen, refresh, busy, lastTx, transact, pick, readWallet, persist, faucet]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,3 +1,3 @@
-/** The product name, in one place. A working name: change it here and the rail, titles and copy follow. */
-export const BRAND = "Sluice";
+/** The product name, in one place: the navbar, page titles and copy follow it. */
+export const BRAND = "Hyperfluid";
 export const TAGLINE = "Token streams on Cardano";

@@ -79,6 +79,9 @@ export function shortAddress(a: string): string {
   return a.length <= 20 ? a : `${a.slice(0, 12)}…${a.slice(-4)}`;
 }
 
+/** A testnet bech32 address, by shape (bech32 has no 1, b, i or o after the separator); the transaction build checks the rest. */
+export const looksLikeAddress = (a: string) => /^addr_test1[02-9ac-hj-np-z]{50,}$/.test(a);
+
 /** A transaction or policy hash: `9f3a…c21e`. */
 export function shortHash(h: string): string {
   const l = h.toLowerCase();
@@ -127,5 +130,5 @@ export function countdown(seconds: number): string {
 /** A per-day rate (raw units per day) as people read it: `200.00`. */
 export const ratePerDay = (perDayRaw: bigint) => amt(perDayRaw, "headline");
 
-/** A stablecoin aggregate in dollars, rounded down: `$6,842.17`. USDM and USDCx count 1:1 in the demo. */
+/** A stablecoin aggregate in dollars, rounded down: `$6,842.17`. tUSDM and tUSDCx count 1:1. */
 export const usd = (raw: bigint, place: Place = "headline") => `$${amt(raw, place)}`;

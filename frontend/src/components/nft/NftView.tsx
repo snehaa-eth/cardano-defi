@@ -8,7 +8,7 @@ import { Empty, Loading, Panel } from "@/components/region/Region";
 import s from "@/components/streams/Streams.module.css";
 import { STATE_CHIP } from "@/components/streams/StreamList";
 import { amt, dayMonthYear, shortAddress, withUnit } from "@/lib/format";
-import { contactName } from "@/lib/mock";
+import { contactName } from "@/lib/contacts";
 import { useNow, useStore } from "@/lib/store";
 import { nftLabel, state, type Stream } from "@/lib/stream";
 import n from "./StreamNft.module.css";
@@ -17,7 +17,7 @@ import { StreamNft } from "./StreamNft";
 /**
  * Screen 7 · Stream NFT. The receipt as the wallet shows it, beside its CIP-68 metadata: the reference token (100)
  * carries the datum, the user token (222) sits with the recipient. Burned when the stream finishes or is cancelled.
- * Transfer is Phase 2 (whoever holds it becomes the recipient, so future salary can be sold), disabled here.
+ * Transfer needs no app: send the (222) token from the wallet and its new holder withdraws.
  */
 export function NftView({ id }: { id: string }) {
   const { ready, streams } = useStore();
@@ -28,7 +28,7 @@ export function NftView({ id }: { id: string }) {
     return (
       <main className={r.page}>
         <Panel title="Stream NFT not found">
-          <Empty action={<Link href="/streams">My streams →</Link>}>There is no stream {id} in this demo.</Empty>
+          <Empty action={<Link href="/streams">My streams →</Link>}>No stream {nftLabel(id)} for this wallet on this network.</Empty>
         </Panel>
       </main>
     );
@@ -39,15 +39,16 @@ export function NftView({ id }: { id: string }) {
 function View({ m, now }: { m: Stream; now: number | null }) {
   const st = now === null ? null : state(m, now);
   const [variant, label] = m.nft.burned ? (["blocked", "Burned"] as const) : st ? STATE_CHIP[st] : (["resting", "···"] as const);
-  const ref = `000643b0${m.nft.assetName.slice(8)}`;
+  // CIP-68 (100) reference token: label 000643b0 + the stream id.
+  const ref = `000643b0${m.id}`;
   const kv: [string, string][] = [
-    ["name", `Stream NFT ${nftLabel(m.nft.no)}`],
+    ["name", m.name],
     ["amount", withUnit(amt(m.deposit, "headline"), m.token)],
     ["start", dayMonthYear(m.start)],
     ["end", dayMonthYear(m.end)],
     ["cliff", m.cliff > m.start ? dayMonthYear(m.cliff) : "None"],
     ["sender", contactName(m.sender) ?? shortAddress(m.sender)],
-    ["owner", m.nft.burned ? "None, burned" : `${contactName(m.recipient) ?? ""} ${shortAddress(m.recipient)}`.trim()],
+    ["owner", m.nft.burned ? "None, burned" : m.recipient ? `${contactName(m.recipient) ?? ""} ${shortAddress(m.recipient)}`.trim() : "·"],
     ["status", m.nft.burned ? "Burned" : label],
     ["policy", `${m.nft.policyId.slice(0, 10)}…${m.nft.policyId.slice(-6)}`],
     ["(222) user", m.nft.assetName],
@@ -60,7 +61,7 @@ function View({ m, now }: { m: Stream; now: number | null }) {
           <span className="ah-label">
             <Link href={`/streams/${m.id}`}>← {m.name}</Link>
           </span>
-          <h1 className={`${r.title} ah-display`}>Stream NFT {nftLabel(m.nft.no)}</h1>
+          <h1 className={`${r.title} ah-display`}>Stream NFT {nftLabel(m.id)}</h1>
         </div>
         <div className={s.headEnd}>
           <Chip variant={variant}>{label}</Chip>
@@ -84,8 +85,8 @@ function View({ m, now }: { m: Stream; now: number | null }) {
             </dl>
           </Panel>
           <div className={n.actions}>
-            <Button kind="outline" disabled title="Whoever holds the NFT becomes the recipient">
-              Transfer · Phase 2, sell future salary
+            <Button kind="outline" disabled title="Send the (222) token from your wallet: whoever holds it becomes the recipient">
+              Transfer · send the NFT from your wallet
             </Button>
             <Link href={`/streams/${m.id}`}>View stream →</Link>
           </div>

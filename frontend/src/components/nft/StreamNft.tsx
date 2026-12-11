@@ -2,7 +2,7 @@
 
 import { TokenChip } from "@/components/ahead/Chip";
 import { amt, dayMonthYear } from "@/lib/format";
-import { contactName } from "@/lib/mock";
+import { contactName } from "@/lib/contacts";
 import { hashBits, nftLabel, state, streamed, type Stream } from "@/lib/stream";
 import s from "./StreamNft.module.css";
 
@@ -18,19 +18,19 @@ export function StreamNft({ stream: m, now, small, preview }: { stream: Stream; 
   const done = now === null || preview ? 0n : streamed(m, now);
   const on = m.deposit > 0n ? Number((done * 10n) / m.deposit) : 0;
   const frozen = st === "paused" || st === "cancelled";
-  const owner = contactName(m.recipient) ?? "Recipient";
-  const from = contactName(m.sender) ?? "Sender";
-  // Unminted, there is no tx yet: the policy and asset name fill the 64 hex digits instead of zero padding.
-  const bits = hashBits(m.events[0]?.txHash ?? m.nft.policyId + m.nft.assetName);
+  const owner = (m.recipient && contactName(m.recipient)) || "Holder";
+  const from = (m.sender && contactName(m.sender)) || "Sender";
+  // Unminted, there is no tx yet: the policy and the id fill the 64 hex digits instead of zero padding.
+  const bits = hashBits(m.events[0]?.txHash ?? (m.nft.policyId + m.id).padEnd(64, "0"));
   const cls = [s.card, small && s.small, m.nft.burned && s.burned].filter(Boolean).join(" ");
   return (
-    <figure className={cls} aria-label={`Stream NFT ${nftLabel(m.nft.no)}`}>
+    <figure className={cls} aria-label={`Stream NFT ${preview ? "preview" : nftLabel(m.id)}`}>
       <div className={s.top}>
         <div className={s.row}>
           <span className={s.label}>Stream NFT · CIP-68</span>
           <TokenChip token={m.token} />
         </div>
-        <span className={`${s.no} ah-display`}>{preview ? "#NEW" : nftLabel(m.nft.no)}</span>
+        <span className={`${s.no} ah-display`}>{preview ? "#NEW" : nftLabel(m.id)}</span>
         <span className={`${s.amount} ah-display`}>
           {amt(m.deposit, "headline")}
           <span className={s.unit}>{m.token}</span>

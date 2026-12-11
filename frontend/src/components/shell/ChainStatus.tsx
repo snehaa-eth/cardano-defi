@@ -8,7 +8,8 @@ import s from "./Shell.module.css";
  * The network switch: Preview and Preprod, the selected one with a live dot while its provider answers and the tip
  * block beside it. Switching re-reads every stream from that chain; the wallet must be on the same testnet to sign.
  */
-export function ChainStatus() {
+/** `compact` leaves the block height to the tooltip, for narrow places like the sidebar. */
+export function ChainStatus({ compact = false }: { compact?: boolean }) {
   const { network, setNetwork, tip, busy } = useStore();
   const state = tip === undefined ? "wait" : tip ? "up" : "down";
   return (
@@ -36,7 +37,7 @@ export function ChainStatus() {
           >
             {on && <span className={s.netDot} aria-hidden="true" />}
             {NETWORKS[n].label}
-            {on && tip && <span className={s.netTip}>#{tip.height.toLocaleString()}</span>}
+            {on && tip && !compact && <span className={s.netTip}>#{tip.height.toLocaleString()}</span>}
           </button>
         );
       })}

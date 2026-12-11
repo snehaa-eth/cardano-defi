@@ -2,11 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Martian_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
-import { Rail } from "@/components/shell/Rail";
-import shell from "@/components/shell/Shell.module.css";
-import { themeBootScript } from "@/components/shell/ThemeSwitch";
 import { BRAND } from "@/lib/brand";
-import { Providers } from "./providers";
 import "./globals.css";
 
 // Variable fonts with the width axis: expanded Archivo for display, semi-condensed Martian Mono for ledger lines.
@@ -35,18 +31,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // suppressHydrationWarning: the boot script may set data-theme on <html> before React hydrates.
-    <html lang="en" className={`${archivo.variable} ${archivoArrows.variable} ${martian.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
-      </head>
-      <body>
-        <Providers>
-          <Rail />
-          <div className={shell.main}>{children}
-          </div>
-        </Providers>
-      </body>
+    // Light only: the app follows the landing page's look, which has no dark mode.
+    <html lang="en" data-theme="light" className={`${archivo.variable} ${archivoArrows.variable} ${martian.variable}`}>
+      {/* The landing page (route group (landing)) and the app (route group (app), with its navbar) set their own frame. */}
+      <body>{children}</body>
     </html>
   );
 }

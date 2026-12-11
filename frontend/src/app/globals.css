@@ -171,12 +171,14 @@ body::after {
   -webkit-mask: var(--mark) 0 -16px / 96px 96px;
           mask: var(--mark) 0 -16px / 96px 96px;
 }
-a { color: var(--ah-ink); }
-a:hover { color: var(--ah-ink-2); }
-:focus-visible { outline: 2px solid var(--ah-ink); outline-offset: 2px; }
+/* The app's element defaults. `:not(:where(.accord-landing *))` leaves the landing page (Accord's styles) alone and
+   adds no specificity, so these weigh exactly what a bare element selector does. */
+a:not(:where(.accord-landing *)) { color: var(--ah-ink); }
+a:not(:where(.accord-landing *)):hover { color: var(--ah-ink-2); }
+:focus-visible:not(:where(.accord-landing *)) { outline: 2px solid var(--ah-ink); outline-offset: 2px; }
 code { font-family: var(--ah-font-mono); font-size: 0.9em; }
-h1, h2, h3 { font-family: var(--ah-font-sans); text-wrap: balance; margin: 0; }
-p { margin: 0; }
+:is(h1, h2, h3):not(:where(.accord-landing *)) { font-family: var(--ah-font-sans); text-wrap: balance; margin: 0; }
+p:not(:where(.accord-landing *)) { margin: 0; }
 
 /* Ahead type primitives, shared by every component. */
 .ah-label {

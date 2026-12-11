@@ -1,0 +1,147 @@
+/* Hyperfluid's liquid motion, shared by the landing page and the app: the logo's tank sloshing and filling, and
+   the flowing waves with rising bubbles. Imported by HyperfluidMark and LiquidWaves themselves, so it comes along
+   wherever they render. Decorative only; reduced-motion settings still everything. */
+
+/* ----- Logo mark: sloshing level, two flowing waves, a falling drop and its ripple ----- */
+.hf-liquid-mark__wave { animation: hfMarkWave 2.4s linear infinite; }
+.hf-liquid-mark__wave--back { animation-duration: 3.6s; animation-direction: reverse; }
+.hf-liquid-mark__level { animation: hfMarkLevel 3.2s ease-in-out infinite alternate; }
+.hf-liquid-mark__drop,
+.hf-liquid-mark__ripple,
+.hf-liquid-mark__bubble { transform-box: fill-box; transform-origin: 50% 50%; }
+.hf-liquid-mark__drop { animation: hfMarkDrop 3.2s cubic-bezier(0.55, 0, 0.75, 0.4) infinite; }
+.hf-liquid-mark__ripple { opacity: 0; animation: hfMarkRipple 3.2s ease-out infinite; }
+.hf-liquid-mark__bubble { opacity: 0; animation: hfMarkBubble 2.8s ease-in infinite; }
+.hf-liquid-mark__bubble--2 { animation-delay: 1.4s; animation-duration: 3.4s; }
+
+@keyframes hfMarkWave { from { transform: translateX(0); } to { transform: translateX(36px); } }
+@keyframes hfMarkLevel { from { transform: translateY(1.5px); } to { transform: translateY(-2.5px); } }
+@keyframes hfMarkDrop {
+  0%   { transform: translateY(-8px) scale(0.6); opacity: 0; }
+  14%  { transform: translateY(0) scale(1); opacity: 1; }
+  34%  { transform: translateY(0) scale(1); opacity: 1; }
+  54%  { transform: translateY(24px) scale(0.92, 1.12); opacity: 1; }
+  58%  { transform: translateY(28px) scale(0.5); opacity: 0; }
+  100% { transform: translateY(28px) scale(0.5); opacity: 0; }
+}
+@keyframes hfMarkRipple {
+  0%, 55% { transform: scale(0.3); opacity: 0; }
+  60%     { transform: scale(0.5); opacity: 1; }
+  88%     { transform: scale(1.35); opacity: 0; }
+  100%    { transform: scale(1.35); opacity: 0; }
+}
+@keyframes hfMarkBubble {
+  0%   { transform: translateY(0) scale(0.6); opacity: 0; }
+  20%  { opacity: 0.9; }
+  85%  { transform: translateY(-20px) scale(1); opacity: 0.8; }
+  100% { transform: translateY(-24px) scale(1.2); opacity: 0; }
+}
+
+/* ----- Flowing waves and rising bubbles (hero bottom, and a band above the footer) ----- */
+.accord-hf-waves {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: clamp(90px, 15vh, 150px);
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.accord-hf-waves__layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-repeat: repeat-x;
+  animation: accordHfWaveFlow linear infinite;
+}
+.accord-hf-waves__layer--1 {
+  height: 100%;
+  opacity: 0.55;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='100' viewBox='0 0 480 100' preserveAspectRatio='none'%3E%3Cpath d='M0 30 Q60 6 120 30 T240 30 T360 30 T480 30 V100 H0Z' fill='%239DC4F5'/%3E%3C/svg%3E");
+  background-size: 640px 100%;
+  --hf-wave-shift: -640px;
+  animation-duration: 19s;
+}
+.accord-hf-waves__layer--2 {
+  height: 74%;
+  opacity: 0.6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='100' viewBox='0 0 480 100' preserveAspectRatio='none'%3E%3Cpath d='M0 30 Q60 8 120 30 T240 30 T360 30 T480 30 V100 H0Z' fill='%23C8EBCF'/%3E%3C/svg%3E");
+  background-size: 520px 100%;
+  --hf-wave-shift: 520px;
+  animation-duration: 13s;
+}
+.accord-hf-waves__layer--3 {
+  height: 34%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='100' viewBox='0 0 480 100' preserveAspectRatio='none'%3E%3Cpath d='M0 28 Q60 6 120 28 T240 28 T360 28 T480 28 V100 H0Z' fill='%2305C92F'/%3E%3Cpath d='M0 28 Q60 6 120 28 T240 28 T360 28 T480 28' fill='none' stroke='%230f0f0f' stroke-width='3'/%3E%3C/svg%3E");
+  background-size: 420px 100%;
+  --hf-wave-shift: -420px;
+  animation-duration: 8s;
+}
+@keyframes accordHfWaveFlow {
+  from { background-position: 0 0; }
+  to   { background-position: var(--hf-wave-shift) 0; }
+}
+
+.accord-hf-waves__bubble {
+  position: absolute;
+  bottom: 18%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #0f0f0f;
+  background: #ffffff;
+  opacity: 0;
+  animation: accordHfBubble 7s ease-in infinite;
+}
+.accord-hf-waves__bubble--0 { left: 7%;  width: 12px; height: 12px; animation-delay: 0s; }
+.accord-hf-waves__bubble--1 { left: 16%; width: 20px; height: 20px; background: #FBE74E; animation-delay: 2.4s; animation-duration: 8.5s; }
+.accord-hf-waves__bubble--2 { left: 27%; width: 10px; height: 10px; background: #9DC4F5; animation-delay: 4.6s; }
+.accord-hf-waves__bubble--3 { left: 72%; width: 16px; height: 16px; background: #FFCADC; animation-delay: 1.2s; animation-duration: 7.8s; }
+.accord-hf-waves__bubble--4 { left: 84%; width: 11px; height: 11px; animation-delay: 3.6s; }
+.accord-hf-waves__bubble--5 { left: 93%; width: 18px; height: 18px; background: #C8EBCF; animation-delay: 5.4s; animation-duration: 9s; }
+@keyframes accordHfBubble {
+  0%   { transform: translate3d(0, 0, 0) scale(0.4); opacity: 0; }
+  12%  { opacity: 1; }
+  35%  { transform: translate3d(10px, -12vh, 0) scale(0.9); }
+  65%  { transform: translate3d(-8px, -24vh, 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(6px, -36vh, 0) scale(1.15); opacity: 0; }
+}
+
+/* The band above the footer: three ribbons of water flowing past each other. */
+.accord-hf-waves--band {
+  position: relative;
+  height: clamp(80px, 11vw, 120px);
+  overflow: hidden;
+}
+.accord-hf-waves--band .accord-hf-waves__bubble { display: none; }
+.accord-hf-waves--band .accord-hf-waves__layer { top: 0; height: 100%; }
+.accord-hf-waves--band .accord-hf-waves__layer--1 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='100' viewBox='0 0 480 100' preserveAspectRatio='none'%3E%3Cpath d='M0 22 Q60 6 120 22 T240 22 T360 22 T480 22 V62 Q420 78 360 62 T240 62 T120 62 T0 62Z' fill='%239DC4F5'/%3E%3C/svg%3E");
+}
+.accord-hf-waves--band .accord-hf-waves__layer--2 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='100' viewBox='0 0 480 100' preserveAspectRatio='none'%3E%3Cpath d='M0 40 Q60 26 120 40 T240 40 T360 40 T480 40 V76 Q420 90 360 76 T240 76 T120 76 T0 76Z' fill='%23FBE74E'/%3E%3C/svg%3E");
+  opacity: 0.7;
+}
+.accord-hf-waves--band .accord-hf-waves__layer--3 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='100' viewBox='0 0 480 100' preserveAspectRatio='none'%3E%3Cpath d='M0 50 Q60 36 120 50 T240 50 T360 50 T480 50 V70 Q420 84 360 70 T240 70 T120 70 T0 70Z' fill='%2305C92F'/%3E%3Cpath d='M0 50 Q60 36 120 50 T240 50 T360 50 T480 50 M0 70 Q60 56 120 70 T240 70 T360 70 T480 70' fill='none' stroke='%230f0f0f' stroke-width='3'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hf-liquid-mark *, .accord-hf-waves * { animation: none !important; }
+  .hf-liquid-mark__drop { opacity: 1; }
+}
+
+/* The app sidebar's foot: a shallow pool behind the network switch, two bubbles rising out of it. */
+.accord-hf-waves--side { height: 150px; z-index: 0; overflow: hidden; }
+.accord-hf-waves--side .accord-hf-waves__layer--1 { opacity: 0.45; }
+.accord-hf-waves--side .accord-hf-waves__layer--2 { opacity: 0.55; height: 70%; }
+.accord-hf-waves--side .accord-hf-waves__layer--3 { height: 40%; opacity: 0.9; }
+.accord-hf-waves--side .accord-hf-waves__bubble { bottom: 30%; }
+.accord-hf-waves--side .accord-hf-waves__bubble--1,
+.accord-hf-waves--side .accord-hf-waves__bubble--2,
+.accord-hf-waves--side .accord-hf-waves__bubble--4,
+.accord-hf-waves--side .accord-hf-waves__bubble--5 { display: none; }
+.accord-hf-waves--side .accord-hf-waves__bubble--0 { left: 22%; }
+.accord-hf-waves--side .accord-hf-waves__bubble--3 { left: 74%; }

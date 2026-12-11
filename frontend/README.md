@@ -27,7 +27,8 @@ transaction, so nothing has to be deployed before a network is used.
 
 | Route | What it shows |
 |---|---|
-| `/` | 1 · Dashboard: locked in streams, active streams, accrued, withdrawable now, fees in the treasury (all on chain) |
+| `/` | Landing page: what Hyperfluid is, how a stream works, use cases and security. Layout and motion adapted from [Accord](https://github.com/Temitope15/Accord) (MIT, see `src/app/(landing)/NOTICE.md`) |
+| `/dashboard` | 1 · Dashboard: locked in streams, active streams, accrued, withdrawable now, fees in the treasury (all on chain) |
 | (modal) | 2 · Wallet: CIP-30 picker, address, which testnet it is on, ₳ tADA and every test stablecoin, test tokens |
 | `/create` | 3 · Create stream: name, recipient address, token, amount, dates, cliff 0/7/30, rate + fee + NFT preview |
 | `/streams/[id]` | 4 · Stream detail: live accrued, fee on withdraw, role-gated Withdraw / Pause / Cancel, on-chain ledger |

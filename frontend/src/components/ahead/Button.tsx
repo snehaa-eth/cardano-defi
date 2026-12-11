@@ -8,11 +8,11 @@ interface Props extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"
   size?: "default" | "small";
   /** A single glyph in the stub left of the dashed rule: `→` or `+`. */
   glyph?: "→" | "+";
-  /** Waiting for a block: the label is the pending copy and a dither swatch replaces the glyph. Never a spinner. */
+  /** Waiting for a block: the label is the pending copy and a small spinner replaces the glyph. */
   busy?: boolean;
 }
 
-/** Ahead's button: a notched slab (ticket) or a notched outline. Never a pill, never lime. */
+/** The app's button, in the landing page's style: a black pill (ticket, primary) or a grey pill (outline, secondary). */
 export function Button({ children, kind = "ticket", size = "default", glyph, busy, disabled, className, ...rest }: Props) {
   const off = disabled && !busy;
   const cls = [s.button, kind === "outline" && s.outline, size === "small" && s.small, off && s.disabled, busy && s.busy, className]

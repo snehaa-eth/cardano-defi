@@ -252,7 +252,7 @@ just clean    # remove build artifacts
 **Run the app**
 
 ```bash
-just -f frontend/Justfile dev    # http://localhost:3000
+just -f frontend/Justfile dev    # http://localhost:3000 (landing page; the app is at /dashboard)
 ```
 
 Connect a CIP-30 wallet (Eternl, Lace, …) that is on Preview or Preprod. Get test ada from the

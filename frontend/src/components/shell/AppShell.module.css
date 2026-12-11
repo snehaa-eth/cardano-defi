@@ -1,0 +1,241 @@
+/* ===== The app frame, in the landing page's look =====
+   White ground, near-black ink, the landing's pastels and its green, its system font stack, 2px black outlines and
+   pill shapes. The design tokens are re-set here, so every component inside picks up the look without its own CSS
+   changing. Light only. */
+.frame {
+  /* ground and panels */
+  --ah-ground: #ffffff;
+  --ah-surface: #f3f4f0;
+  --ah-sunk: #e8eae4;
+  --ah-slab: #0f0f0f;
+  --ah-on-slab: #ffffff;
+  --ah-on-slab-2: #a9ada6;
+  --ah-rail-bg: #ffffff;
+  --ah-on-rail: #0f0f0f;
+  --ah-on-rail-2: #6e726e;
+  /* ink */
+  --ah-ink: #0f0f0f;
+  --ah-ink-2: #4b4f4b;
+  --ah-ink-3: #6e726e;
+  --ah-line: #dcdfd8;
+  /* accent: the landing's green */
+  --ah-accent: #05c92f;
+  --ah-on-accent: #0f0f0f;
+  --ah-accent-edge: #0f0f0f;
+  /* type: the landing's stacks, no width axis */
+  --ah-font-sans: "Segoe UI Variable Text", "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  /* one family everywhere, like the landing: labels and figures too (tabular figures keep columns aligned) */
+  --ah-font-mono: var(--ah-font-sans);
+  --ah-wdth-display: 100;
+  --ah-wdth-body: 100;
+  --ah-wdth-mono: 100;
+  --ah-weight-display: 650;
+  --ah-weight-head: 600;
+  /* shape */
+  --ah-r-panel: 24px;
+  --ah-r-inner: 14px;
+
+  color-scheme: light;
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr);
+  min-height: 100vh;
+  background: #ffffff;
+  color: var(--ah-ink);
+  font-family: var(--ah-font-sans);
+  font-variation-settings: normal;
+  -webkit-font-smoothing: antialiased;
+}
+.frame ::selection { background: #05c92f; color: #0f0f0f; }
+/* The landing's display type: medium-heavy and tightly tracked. */
+.frame :global(:is(h1, h2, h3)),
+.frame :global(.ah-display) { letter-spacing: -0.035em; }
+.frame :global(.ah-label) { letter-spacing: 0.04em; }
+
+/* ----- Sidebar ----- */
+.side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s8);
+  padding: var(--ah-s6) var(--ah-s4) 0;
+  background: #ffffff;
+  border-right: 1px solid #eceee9;
+  overflow: hidden;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--ah-s2);
+  color: #0f0f0f;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  animation: hfShellRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.brand:hover { color: #0f0f0f; }
+
+.nav { position: relative; display: flex; flex-direction: column; gap: var(--ah-s6); }
+.navGroup { position: static; display: flex; flex-direction: column; gap: 6px; }
+.navGroup + .navGroup { padding-top: var(--ah-s4); border-top: 2px dashed var(--ah-line); }
+/* The gliding pill: green with a black outline, it follows the pointer and settles back on the current page. */
+.navPill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: #05c92f;
+  pointer-events: none;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), width 0.3s ease, height 0.3s ease, opacity 0.25s ease;
+}
+.navLink {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+  height: 46px;
+  padding: 0 var(--ah-s4);
+  border-radius: 999px;
+  color: #4b4f4b;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  animation: hfShellRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+.navGroup:first-child .navLink:nth-child(1) { animation-delay: 0.04s; }
+.navGroup:first-child .navLink:nth-child(2) { animation-delay: 0.08s; }
+.navGroup:first-child .navLink:nth-child(3) { animation-delay: 0.12s; }
+.navGroup:first-child .navLink:nth-child(4) { animation-delay: 0.16s; }
+.navGroup + .navGroup .navLink { animation-delay: 0.2s; }
+.navLink:hover { color: #0f0f0f; }
+.navLink:active { transform: scale(0.97); }
+.navLink[aria-current="page"] { color: #0f0f0f; font-weight: 700; }
+.navLink svg { transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.navLink:hover svg { transform: rotate(-8deg) scale(1.12); }
+
+.sideFoot {
+  position: relative;
+  margin: auto calc(-1 * var(--ah-s4)) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s3);
+  padding: var(--ah-s4) var(--ah-s4) var(--ah-s6);
+}
+.sideFoot > :not(:first-child) { position: relative; z-index: 1; }
+.sideFoot > div:nth-child(2) { display: flex; width: 100%; background: #eef0ec; border-radius: 999px; padding: 4px; }
+.sideFoot > div:nth-child(2) > button { flex: 1; justify-content: center; border-radius: 999px; }
+.netNote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ah-s2);
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.9);
+  font-size: 14px;
+  line-height: 18px;
+}
+.netNote b { display: block; font-weight: 700; letter-spacing: -0.01em; }
+.netNote small { display: block; color: #6e726e; font-size: 12px; }
+.netNoteDot {
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: #05c92f;
+  box-shadow: 0 0 0 3px rgb(5 201 47 / 0.22);
+  flex: 0 0 auto;
+  animation: hfShellPulse 2.2s ease-in-out infinite;
+}
+
+/* ----- Top bar and the page column ----- */
+.column { min-width: 0; display: flex; flex-direction: column; }
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s4);
+  min-height: 76px;
+  padding: var(--ah-s3) clamp(1.25rem, 3vw, 2.5rem);
+  background: rgb(255 255 255 / 0.86);
+  backdrop-filter: blur(12px);
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px;
+  border-radius: 999px;
+  background: #eef0ec;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.crumbs a,
+.crumbs [aria-current="page"] { padding: 6px 12px; border-radius: 999px; text-decoration: none; }
+.crumbs a { color: #4b4f4b; transition: background 0.2s ease, color 0.2s ease; }
+.crumbs a:hover { background: #ffffff; color: #0f0f0f; }
+.crumbs svg { color: #a9ada6; flex: 0 0 auto; }
+.crumbs [aria-current="page"] { background: #0f0f0f; color: #ffffff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.topActions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+
+.content { flex: 1; min-width: 0; padding-bottom: var(--ah-s8); }
+.content > * { margin-inline: auto; }
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ah-s4);
+  margin: 0 clamp(1.25rem, 3vw, 2.5rem);
+  padding: var(--ah-s4) 0 var(--ah-s6);
+  color: #6e726e;
+  font-size: 13px;
+}
+
+/* ----- Page entrance: the landing's rise, replayed on every route (see app/(app)/template.tsx) ----- */
+.enter { animation: hfShellRise 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes hfShellRise { from { opacity: 0; transform: translate3d(0, 26px, 0); } to { opacity: 1; transform: none; } }
+@keyframes hfShellPulse { 50% { box-shadow: 0 0 0 6px rgb(5 201 47 / 0.12); } }
+
+/* ----- Narrow: the sidebar becomes a bar on top, its links a scrolling row ----- */
+@media (max-width: 900px) {
+  .frame { grid-template-columns: minmax(0, 1fr); }
+  .side {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ah-s3);
+    padding: var(--ah-s3) var(--ah-s4);
+    border-right: 0;
+    border-bottom: 1px solid #eceee9;
+  }
+  .nav { order: 3; width: 100%; flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .navGroup { flex-direction: row; gap: 6px; }
+  .navGroup + .navGroup { padding: 0 0 0 6px; border-top: 0; border-left: 2px dashed var(--ah-line); }
+  .navLink { height: 40px; padding: 0 14px; white-space: nowrap; }
+  .sideFoot { margin: 0 0 0 auto; padding: 0; flex-direction: row; align-items: center; }
+  .sideFoot > div:nth-child(2) { width: auto; }
+  .sideFoot > :first-child,
+  .netNote { display: none; }
+  .topbar { padding: var(--ah-s2) var(--ah-s4); flex-wrap: wrap; position: static; }
+  .foot { margin: 0 var(--ah-s4); flex-direction: column; gap: var(--ah-s1); }
+}
+@media (max-width: 520px) {
+  .crumbs { max-width: 100%; }
+  .topActions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+}

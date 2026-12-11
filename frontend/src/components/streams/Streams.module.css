@@ -1,0 +1,151 @@
+/* ===== Streams: the list, the detail side panels, the forms. Built from the system's tokens only. ===== */
+
+.lede { max-width: 64ch; color: var(--ah-ink-2); }
+.headEnd { display: inline-flex; align-items: center; gap: var(--ah-s2); flex-wrap: wrap; }
+.linkButton { text-decoration: none; }
+.linkButton:hover { color: inherit; }
+
+/* ---- the list: one ledger row per stream ---- */
+.list { display: flex; flex-direction: column; }
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 152px minmax(128px, 1fr) 128px 152px 16px;
+  gap: var(--ah-s4);
+  align-items: center;
+  min-height: 64px;
+  padding: var(--ah-s2);
+  border-radius: var(--ah-r-control);
+  color: var(--ah-ink);
+  text-decoration: none;
+  background: var(--ah-perf) bottom / 100% var(--ah-bw) no-repeat;
+}
+.row:last-child { background: none; }
+.row:hover { background-color: var(--ah-sunk); color: var(--ah-ink); }
+.rowName { display: flex; flex-direction: column; min-width: 0; }
+.rowTitle { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowWho { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-label); line-height: var(--ah-lh-label); color: var(--ah-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowAmount {
+  font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-small); line-height: var(--ah-lh-small); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap;
+}
+.rowOf { display: block; font-weight: var(--ah-weight-body); font-size: var(--ah-size-label); line-height: var(--ah-lh-label); color: var(--ah-ink-2); }
+.rowState { display: flex; justify-content: flex-end; }
+.rowToken { display: flex; align-items: center; justify-content: flex-end; gap: var(--ah-s2); }
+.rowDay { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; white-space: nowrap; }
+.rowChevron { display: flex; color: var(--ah-ink-2); transform: rotate(-90deg); }
+
+/* A thin stream bar: lime for streamed, dither for accrued behind a cliff, hatch for frozen, dashed for still to come. */
+.bar { display: flex; height: 12px; border-radius: var(--ah-r-chip); overflow: hidden; outline: var(--ah-bw) dashed var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
+.barFill { flex: 0 0 auto; background: var(--ah-accent); border-right: var(--ah-bw) solid var(--ah-accent-edge); }
+.barFill[data-mode="cliff"] { background: var(--ah-tex-dither), var(--ah-surface); border-right-color: var(--ah-ink); }
+.barRest { flex: 1 1 auto; }
+.barRest[data-mode="paused"],
+.barRest[data-mode="cancelled"] { background: var(--ah-tex-hatch), var(--ah-sunk); }
+
+@media (max-width: 959.98px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name token" "day day" "amount state";
+    gap: var(--ah-s2) var(--ah-s3);
+    padding: var(--ah-s3) var(--ah-s2);
+  }
+  .rowName { grid-area: name; }
+  .rowAmount { grid-area: amount; text-align: left; }
+  .rowToken .rowAmount { text-align: right; }
+  .rowDay { grid-area: day; }
+  .rowToken { grid-area: token; }
+  .rowState { grid-area: state; }
+  .rowChevron { display: none; }
+}
+
+/* ---- key/value rows: datum fields, NFT metadata, settings ---- */
+.kv { display: flex; flex-direction: column; margin: 0; }
+.kvRow {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: var(--ah-s3);
+  align-items: baseline;
+  padding: var(--ah-s2) 0;
+  background: var(--ah-perf) bottom / 100% var(--ah-bw) no-repeat;
+}
+.kvRow:last-child { background: none; }
+.kvRow dd {
+  margin: 0; min-width: 0; overflow-wrap: anywhere;
+  font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-label); line-height: var(--ah-lh-label);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the rules: what the validator lets each party do ---- */
+.rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ah-s2); }
+.rule { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ah-s3); align-items: center; font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
+.ruleNote { margin-top: var(--ah-s3); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); }
+
+/* ---- a confirm box under the ticket (cancel, rebalance) ---- */
+.confirm {
+  display: flex; flex-direction: column; gap: var(--ah-s3);
+  padding: var(--ah-s4); border-radius: var(--ah-r-inner); background: var(--ah-sunk);
+}
+.confirmSplit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ah-s4); }
+.confirmItem { display: flex; flex-direction: column; gap: var(--ah-s1); }
+.confirmValue { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong); font-variant-numeric: tabular-nums; }
+.confirmWide { flex: 1 1 100%; }
+.confirmActions { display: flex; gap: var(--ah-s3); justify-content: flex-end; flex-wrap: wrap; }
+
+/* ---- forms: text inputs and selects in the amount box's well ---- */
+.input {
+  height: var(--ah-control-h);
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--ah-s4);
+  border: 0;
+  border-radius: var(--ah-r-inner);
+  background: var(--ah-sunk);
+  color: var(--ah-ink);
+  font: inherit;
+  font-size: var(--ah-size-small);
+}
+.input.mono { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-label); }
+.input:focus-visible { outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
+.input::placeholder { color: var(--ah-ink-3); }
+.fieldRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ah-s4); }
+
+/* ---- payroll: one line per recipient ---- */
+.payRows { display: flex; flex-direction: column; gap: var(--ah-s2); }
+.payRow,
+.payHead { display: grid; grid-template-columns: 24px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 32px; gap: var(--ah-s2); align-items: center; }
+.payRole { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); padding-left: var(--ah-s2); }
+.payN { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-label); color: var(--ah-ink-3); }
+.remove {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: var(--ah-r-control); background: transparent; color: var(--ah-ink-2); cursor: pointer; font: inherit;
+}
+.remove:hover { background: var(--ah-sunk); color: var(--ah-ink); }
+.remove:disabled { color: var(--ah-ink-3); cursor: not-allowed; background: transparent; }
+.totals { display: flex; flex-wrap: wrap; gap: var(--ah-s2) var(--ah-s6); padding-top: var(--ah-s4); background: var(--ah-perf) top / 100% var(--ah-bw) no-repeat; }
+.created { display: flex; flex-wrap: wrap; gap: var(--ah-s2) var(--ah-s4); }
+@media (max-width: 959.98px) {
+  .payRow { grid-template-columns: 24px minmax(0, 1fr) 32px; }
+  .payHead { display: none; }
+  .payRow > :nth-child(3),
+  .payRow > :nth-child(4) { grid-column: 2; }
+  .fieldRow, .confirmSplit { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- settings: one card per stream you send ---- */
+.settingsList { display: flex; flex-direction: column; gap: var(--ah-s4); }
+.settingsCard { display: flex; flex-direction: column; gap: var(--ah-s3); padding: var(--ah-s4); border-radius: var(--ah-r-inner); background: var(--ah-sunk); }
+.settingsHead { display: flex; justify-content: space-between; align-items: center; gap: var(--ah-s3); flex-wrap: wrap; }
+.settingsName { font-weight: var(--ah-weight-strong); color: var(--ah-ink); }
+.settingsStats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ah-s3); margin: 0; }
+.settingsStats > div { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
+.settingsStats dd { margin: 0; font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); font-variant-numeric: tabular-nums; }
+.settingsActions { display: flex; gap: var(--ah-s2); flex-wrap: wrap; align-items: center; }
+.dateInput { height: var(--ah-control-h-sm); width: auto; }
+@media (max-width: 479.98px) { .settingsStats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* The NFT card as a link to its own screen. */
+.nftLink { display: block; color: inherit; text-decoration: none; }
+.nftLink:hover { color: inherit; }
+.nftLink:focus-visible { outline-offset: 4px; }
+
+.textarea { height: auto; min-height: 72px; padding: var(--ah-s3) var(--ah-s4); resize: vertical; line-height: var(--ah-lh-small); }

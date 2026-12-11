@@ -1,0 +1,79 @@
+/* ===== The Stream NFT: the CIP-68 receipt drawn as an inverted ticket. Slab colours, notched at the perforation. ===== */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 440px;
+  min-height: 0;
+  margin: 0 auto;
+  color: var(--ah-on-slab);
+  /* Type below is sized to the card's own width (cqi), so it fits whatever column it sits in. */
+  container-type: inline-size;
+}
+.top,
+.bottom { background: var(--ah-slab); display: flex; flex-direction: column; min-width: 0; }
+.top {
+  flex: 1 1 auto;
+  gap: var(--ah-s3);
+  padding: var(--ah-s6);
+  border-radius: var(--ah-r-panel) var(--ah-r-panel) 0 0;
+  -webkit-mask:
+    radial-gradient(circle 12px at 0 100%, transparent 11.5px, #000 12px) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 100%, transparent 11.5px, #000 12px) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 12px at 0 100%, transparent 11.5px, #000 12px) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 100%, transparent 11.5px, #000 12px) right / 51% 100% no-repeat;
+}
+.perf { height: var(--ah-bw); background: var(--ah-slab); }
+.perf > i { display: block; height: var(--ah-bw); margin: 0 28px; background: repeating-linear-gradient(90deg, var(--ah-on-slab-2) 0 4px, transparent 4px 8px); }
+.bottom {
+  gap: var(--ah-s3);
+  padding: var(--ah-s4) var(--ah-s6) var(--ah-s6);
+  border-radius: 0 0 var(--ah-r-panel) var(--ah-r-panel);
+  -webkit-mask:
+    radial-gradient(circle 12px at 0 0, transparent 11.5px, #000 12px) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 0, transparent 11.5px, #000 12px) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 12px at 0 0, transparent 11.5px, #000 12px) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 0, transparent 11.5px, #000 12px) right / 51% 100% no-repeat;
+}
+.label {
+  font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-label); line-height: var(--ah-lh-label);
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--ah-on-slab-2);
+}
+.row { display: flex; justify-content: space-between; align-items: center; gap: var(--ah-s3); }
+.no { font-size: clamp(48px, 24cqi, 104px); line-height: 0.92; letter-spacing: -0.02em; white-space: nowrap; }
+.amount { font-size: clamp(22px, 8.5cqi, 36px); line-height: 1.15; }
+.unit { font-size: var(--ah-size-body); font-weight: var(--ah-weight-strong); font-variation-settings: "wdth" var(--ah-wdth-body); margin-left: var(--ah-s2); }
+.route { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
+.spacer { flex: 1 1 auto; min-height: var(--ah-s4); }
+/* Ten cells: the meter in miniature. Lime is streamed to the recipient, as everywhere. */
+.cells { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: var(--ah-s1); }
+.cell { height: 16px; border: var(--ah-bw) dashed var(--ah-on-slab-2); border-radius: var(--ah-r-cell); }
+.cellOn { border-style: solid; border-color: var(--ah-accent); background: var(--ah-accent); }
+.cellFrozen { border-style: solid; background: repeating-linear-gradient(45deg, var(--ah-on-slab-2) 0 1.5px, transparent 1.5px 6px); }
+.bars { display: block; width: 100%; height: 28px; color: var(--ah-on-slab-2); }
+
+/* Burned: the whole card is hatched over and stamped. */
+.burned .top,
+.burned .bottom { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--ah-on-slab-2) 35%, transparent) 0 1.5px, transparent 1.5px 8px), var(--ah-slab); }
+.stamp {
+  align-self: flex-start;
+  display: inline-flex; align-items: center; height: 24px; padding: 0 var(--ah-s2);
+  border: var(--ah-bw) solid var(--ah-on-slab); border-radius: var(--ah-r-chip);
+  font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-label); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+}
+.stampLive { background: var(--ah-accent); border-color: var(--ah-accent); color: var(--ah-on-accent); }
+
+/* In a side panel (create preview, stream detail): the card takes the panel's full width, a little tighter inside. */
+.small { max-width: none; }
+.small .top { padding: 20px; gap: var(--ah-s2); }
+.small .bottom { padding: var(--ah-s3) 20px 20px; }
+.small .spacer { min-height: var(--ah-s6); }
+
+/* The NFT screen: the card centred on a sunk well, like a wallet's NFT view. */
+.stage { align-items: center; justify-content: center; padding: var(--ah-s8); border-radius: var(--ah-r-panel); background: var(--ah-tex-dither), var(--ah-sunk); }
+.stage > .card { max-width: 440px; }
+.actions { display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s3); flex-wrap: wrap; margin-top: var(--ah-s4); }

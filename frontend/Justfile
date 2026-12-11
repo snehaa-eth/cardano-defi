@@ -1,0 +1,25 @@
+# Frontend component (Next.js) — streaming tokens dApp, mock overview
+# Part of my-app
+#
+# Today every screen runs on mock data (src/lib/mock.ts, src/lib/store.tsx): no wallet, no chain,
+# no blueprint. When the stream validator lands, this component reads blueprint/plutus.json and
+# the root .env like every other consumer, and falls back gracefully when either is missing.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+# Typecheck and produce the production build in .next/.
+build: _install
+    @npm run --silent typecheck
+    @npm run --silent build
+
+# The stream maths (accrual, cliff, withdraw, cancel, pause, resume, rebalance).
+test: _install
+    @npm run --silent test
+
+# The dev server on http://localhost:3000.
+dev: _install
+    npm run dev
+
+clean:
+    rm -rf .next node_modules next-env.d.ts tsconfig.tsbuildinfo

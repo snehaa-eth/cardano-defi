@@ -1,0 +1,147 @@
+/* ===== App frame: a sticky top navbar, pages centred under it ===== */
+.main { min-width: 0; }
+.main > * { margin-inline: auto; }
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: var(--ah-s3) var(--ah-s8) 0;
+}
+.topInner {
+  max-width: calc(var(--ah-max) - 2 * var(--ah-s8));
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s6);
+  height: 60px;
+  padding: 0 var(--ah-s2) 0 var(--ah-s6);
+  border-radius: 16px;
+  background: var(--ah-rail-bg);
+  color: var(--ah-on-rail);
+}
+.top :focus-visible { outline-color: var(--ah-on-rail); }
+
+.topWordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  color: var(--ah-on-rail);
+  text-decoration: none;
+  font-weight: var(--ah-weight-display);
+  font-variation-settings: "wdth" var(--ah-wdth-display);
+  font-size: 20px;
+  line-height: 24px;
+  flex: 0 0 auto;
+}
+.topWordmark:hover { color: var(--ah-on-rail); }
+/* The mark: a lime bar half full, the one accent in the frame. */
+.topMark {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: linear-gradient(to top, var(--ah-accent) 55%, transparent 55%);
+  outline: 1.5px solid var(--ah-on-rail);
+  outline-offset: -1.5px;
+}
+
+.topNav { display: flex; align-items: center; gap: var(--ah-s1); min-width: 0; }
+.topLink {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 var(--ah-s3);
+  border-radius: 10px;
+  color: var(--ah-on-rail-2);
+  text-decoration: none;
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-small);
+  white-space: nowrap;
+  transition: color var(--ah-fast) var(--ah-ease), background var(--ah-fast) var(--ah-ease);
+}
+.topLink:hover { color: var(--ah-on-rail); }
+.topLink[aria-current="page"] { background: var(--ah-on-rail); color: var(--ah-rail-bg); }
+
+.topEnd { margin-left: auto; display: flex; align-items: center; gap: var(--ah-s2); flex: 0 0 auto; }
+.topNet {
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ah-on-rail-2);
+  padding: 0 var(--ah-s2);
+}
+.topTheme {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ah-on-rail-2);
+  cursor: pointer;
+}
+.topTheme:hover { color: var(--ah-on-rail); background: color-mix(in srgb, var(--ah-on-rail) 10%, transparent); }
+
+.walletBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s3);
+  min-width: 120px;
+  height: 44px;
+  padding: 0 var(--ah-s2) 0 var(--ah-s4);
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ah-on-rail) 10%, transparent);
+  color: var(--ah-on-rail);
+  font: inherit;
+  cursor: pointer;
+}
+.walletBtn:hover { background: color-mix(in srgb, var(--ah-on-rail) 16%, transparent); }
+.walletConnect {
+  justify-content: center;
+  padding: 0 var(--ah-s4);
+  background: var(--ah-on-rail);
+  color: var(--ah-rail-bg);
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-small);
+}
+.walletConnect:hover { background: var(--ah-on-rail); opacity: 0.9; }
+.walletBal,
+.walletAddr {
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  white-space: nowrap;
+}
+.walletAddr {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--ah-s3);
+  border-radius: 8px;
+  background: var(--ah-rail-bg);
+}
+.walletDot { width: 7px; height: 7px; border-radius: 50%; background: var(--ah-accent); }
+
+@media (max-width: 1080px) {
+  .topNet { display: none; }
+}
+@media (max-width: 860px) {
+  .top { padding: var(--ah-s2) var(--ah-s2) 0; }
+  .topInner { flex-wrap: wrap; height: auto; row-gap: 0; padding: var(--ah-s2) var(--ah-s2) var(--ah-s2) var(--ah-s4); }
+  .topEnd { order: 2; }
+  .topNav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; padding-top: var(--ah-s2); }
+  .topNav::-webkit-scrollbar { display: none; }
+  .walletBal { display: none; }
+  .walletBtn { min-width: 0; padding-left: var(--ah-s2); }
+}

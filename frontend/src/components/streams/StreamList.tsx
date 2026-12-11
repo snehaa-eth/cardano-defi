@@ -1,0 +1,78 @@
+"use client";
+
+import Link from "next/link";
+import { Chip, type ChipVariant, TokenChip } from "@/components/ahead/Chip";
+import { ChevronGlyph } from "@/components/ahead/glyphs";
+import { amt, countdown, shortAddress } from "@/lib/format";
+import { contactName } from "@/lib/mock";
+import { dayOf, state, streamed, withdrawable, type Stream, type StreamState } from "@/lib/stream";
+import s from "./Streams.module.css";
+
+export const STATE_CHIP: Record<StreamState, [ChipVariant, string]> = {
+  scheduled: ["owed", "Scheduled"],
+  cliff: ["pending", "Cliff"],
+  streaming: ["resting", "Streaming"],
+  paused: ["blocked", "Paused"],
+  done: ["repaid", "Streamed"],
+  cancelled: ["blocked", "Cancelled"],
+};
+
+/** The thin bar: streamed share of the deposit, in the meter's states. */
+export function StreamBar({ stream, now }: { stream: Stream; now: number }) {
+  const st = state(stream, now);
+  const done = streamed(stream, now);
+  const share = stream.deposit > 0n ? Number((done * 10_000n) / stream.deposit) / 100 : 0;
+  return (
+    <div className={s.bar} aria-hidden="true">
+      {share > 0 && <span className={s.barFill} data-mode={st} style={{ width: `${share}%` }} />}
+      <span className={s.barRest} data-mode={st} />
+    </div>
+  );
+}
+
+/** The status column: the stream's state when it isn't simply running, otherwise where it stands against its cliff. */
+export function CliffStatus({ stream: m, now }: { stream: Stream; now: number }) {
+  const st = state(m, now);
+  if (st === "cliff") return <Chip variant="pending">Cliff in {countdown(m.cliff - now)}</Chip>;
+  if (st !== "streaming") {
+    const [v, l] = STATE_CHIP[st];
+    return <Chip variant={v}>{l}</Chip>;
+  }
+  return m.cliff > m.start ? <Chip>Cliff passed</Chip> : <Chip>No cliff</Chip>;
+}
+
+/** One stream as a ledger row: name and counterparty, amount, Day X of Y with its bar, claimable now, cliff status. */
+export function StreamRow({ stream: m, me, now }: { stream: Stream; me: string | null; now: number }) {
+  const outgoing = m.sender === me;
+  const other = outgoing ? m.recipient : m.sender;
+  const { day, total } = dayOf(m, now);
+  const claim = withdrawable(m, now);
+  return (
+    <Link href={`/streams/${m.id}`} className={s.row}>
+      <span className={s.rowName}>
+        <span className={s.rowTitle}>{m.name}</span>
+        <span className={s.rowWho}>
+          {outgoing ? "To" : "From"} {contactName(other) ?? shortAddress(other)}
+        </span>
+      </span>
+      <span className={s.rowToken}>
+        <span className={s.rowAmount}>{amt(m.deposit, "headline")}</span>
+        <TokenChip token={m.token} />
+      </span>
+      <span className={s.rowDay}>
+        <span className="ah-label">{day === 0 ? "Not started" : `Day ${day}/${total}`}</span>
+        <StreamBar stream={m} now={now} />
+      </span>
+      <span className={s.rowAmount}>
+        {amt(claim, "headline")}
+        <span className={s.rowOf}>claimable</span>
+      </span>
+      <span className={s.rowState}>
+        <CliffStatus stream={m} now={now} />
+      </span>
+      <span className={s.rowChevron} aria-hidden="true">
+        <ChevronGlyph />
+      </span>
+    </Link>
+  );
+}

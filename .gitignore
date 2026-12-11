@@ -4,7 +4,7 @@ build/
 dist/
 # Generated code (e.g. blueprint bundled into the off-chain library)
 *.generated.ts
-
+.env
 # Dependencies
 node_modules/
 
@@ -23,3 +23,7 @@ off-chain/.env
 # OS
 .DS_Store
 Thumbs.db
+# Next.js
+.next/
+next-env.d.ts
+*.tsbuildinfo

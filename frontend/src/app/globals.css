@@ -1,0 +1,197 @@
+/*
+ * Design tokens (the Ahead ledger system, reused as-is for the streaming app).
+ *
+ * Rules:
+ *   - Never hardcode a colour, size, radius, font or duration that exists here.
+ *   - Never add a token in a component file. Add it here or don't add it.
+ *   - Both modes live in ONE declaration per token via light-dark(). Components never
+ *     check the mode. The page follows the OS setting; [data-theme] on <html> overrides it.
+ *   - --ah-accent means one thing only: money streamed to a recipient (earned).
+ *
+ * Measured contrast (WCAG 2.x):
+ *   ink on ground        light 15.1 : 1   dark 15.2 : 1
+ *   ink-2 on ground      light  6.5 : 1   dark  8.0 : 1
+ *   ink-3 on any surface light >= 4.7 : 1  dark >= 4.6 : 1  (labels and meta only)
+ *   on-accent on accent  14.1 : 1 both modes
+ *   accent vs ground     light  1.07 : 1  -> lime fills ALWAYS carry --ah-accent-edge in light mode
+ *                        dark  14.5 : 1
+ *   on-slab on slab      light 15.1 : 1   dark 15.2 : 1
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- colour: ground and surfaces (no white anywhere, ever) ---- */
+  --ah-ground:       light-dark(#EFE9DD, #13120E); /* page: warm paper / warm charcoal        */
+  --ah-surface:      light-dark(#F6F2E9, #1C1A15); /* raised panel                            */
+  --ah-sunk:         light-dark(#E4DCCC, #0D0C09); /* wells, table bands, hover               */
+  --ah-slab:         light-dark(#17150F, #EDE7DA); /* inverted panel: ink in light, paper in dark */
+  --ah-on-slab:      light-dark(#EFE9DD, #13120E);
+  --ah-on-slab-2:    light-dark(#ADA697, #575146);
+  --ah-rail-bg:      light-dark(#17150F, #0D0C09); /* nav rail: ink in light, deepest charcoal in dark (a cream rail glares) */
+  --ah-on-rail:      light-dark(#EFE9DD, #EDE7DA);
+  --ah-on-rail-2:    light-dark(#ADA697, #8A8374);
+
+  /* ---- colour: ink ---- */
+  --ah-ink:          light-dark(#17150F, #EDE7DA); /* text, borders, focus ring              */
+  --ah-ink-2:        light-dark(#575146, #B0A999); /* secondary text                        */
+  --ah-ink-3:        light-dark(#655E51, #8A8374); /* labels, meta, placeholders            */
+  --ah-line:         light-dark(#CBC1AD, #33302A); /* decorative rules only, never meaningful */
+
+  /* ---- colour: the one accent ---- */
+  --ah-accent:       #C6F24E;                      /* streamed to the recipient. Nothing else. */
+  --ah-on-accent:    #17150F;                      /* text on lime, both modes               */
+  --ah-accent-edge:  light-dark(#17150F, #C6F24E); /* outline on every lime fill             */
+
+  /* ---- colour: ledger inks. One per token (A = USDM, B = USDCx, C = ADA), like the coloured inks of a ledger.
+     They mark which asset a stream carries and nothing else: never money (that is lime's alone). Text on a fill
+     is --ah-on-tier. */
+  --ah-tier-a:       light-dark(#2348A8, #8FB0F5); /* cobalt */
+  --ah-tier-b:       light-dark(#A4530F, #F2A65A); /* ochre  */
+  --ah-tier-c:       light-dark(#7B3A9B, #CDA2EA); /* plum   */
+  --ah-on-tier:      light-dark(#F6F2E9, #13120E);
+  /* ---- colour: the refusal ink. A ledger's red: it marks an action the validator would refuse and nothing
+     else. Text on it is --ah-on-tier (6.8:1 light, 7.9:1 dark). Never on money, buttons or links. */
+  --ah-decline:      light-dark(#A11D3B, #F4879C); /* crimson */
+
+  /* ---- type ----
+   The fallback INSIDE var() is required: an undefined var() with no fallback makes the whole
+   font-family invalid and the browser drops to Times. next/font defines --font-archivo and
+   --font-martian in layout.tsx with axes: ["wdth"]. --font-archivo-arrows comes first: Google serves Archivo
+   without → and ←, so layout.tsx loads them from a local cut of the same font, limited by unicode-range to
+   those two characters. */
+  --ah-font-sans: var(--font-archivo-arrows, "Archivo Arrows"), var(--font-archivo, "Archivo"), "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --ah-font-mono: var(--font-martian, "Martian Mono"), "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --ah-wdth-display: 118;   /* Archivo expanded: big numbers and page titles only */
+  --ah-wdth-body: 100;
+  --ah-wdth-mono: 87.5;     /* Martian Mono semi-condensed: ledger lines, labels, hashes */
+
+  --ah-size-label: 12px;    --ah-lh-label: 16px;   /* mono, uppercase, tracking 0.06em */
+  --ah-size-small: 14px;    --ah-lh-small: 20px;
+  --ah-size-body: 16px;     --ah-lh-body: 24px;
+  --ah-size-h3: 20px;       --ah-lh-h3: 28px;
+  --ah-size-h2: 24px;       --ah-lh-h2: 32px;
+  --ah-size-h1: 32px;       --ah-lh-h1: 40px;
+  --ah-size-num-m: 48px;    --ah-lh-num-m: 48px;   /* display numbers */
+  --ah-size-num-l: 64px;    --ah-lh-num-l: 64px;
+
+  --ah-weight-body: 400;
+  --ah-weight-strong: 600;
+  --ah-weight-head: 700;
+  --ah-weight-display: 800;
+
+  /* ---- space: every dimension is a multiple of 4 ---- */
+  --ah-s1: 4px;  --ah-s2: 8px;  --ah-s3: 12px; --ah-s4: 16px;
+  --ah-s6: 24px; --ah-s8: 32px; --ah-s12: 48px; --ah-s16: 64px;
+
+  /* ---- shape ---- */
+  --ah-r-panel: 20px;
+  --ah-r-inner: 12px;
+  --ah-r-control: 8px;
+  --ah-r-chip: 4px;
+  --ah-r-cell: 4px;
+  --ah-bw: 1.5px;            /* the only border width in the system */
+  --ah-notch: 12px;          /* button notch diameter */
+  --ah-notch-ticket: 24px;   /* Advance Ticket perforation notch diameter */
+  --ah-shadow: none;         /* there are no shadows. This token exists so nobody adds one. */
+
+  /* ---- layout ---- */
+  --ah-max: 1440px;
+  --ah-max-wide: 1600px;  /* the landing page */
+  --ah-rail: 88px;
+  --ah-control-h: 48px;
+  --ah-control-h-sm: 36px;
+
+  /* ---- motion ---- */
+  --ah-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ah-fast: 120ms;
+  --ah-step: 240ms;          /* one meter cell filling */
+
+  /* ---- textures: the ledger states (see SKILL.md, "The four ledger states") ---- */
+  /* Pending: 1px dots on a 4px grid. */
+  --ah-tex-dither: radial-gradient(color-mix(in srgb, var(--ah-ink) 38%, transparent) 1px, transparent 1.2px) 0 0 / 4px 4px;
+  /* Blocked: 45-degree hatch, 1.5px line, 8px period. */
+  --ah-tex-hatch: repeating-linear-gradient(45deg,
+                    color-mix(in srgb, var(--ah-ink) 55%, transparent) 0 1.5px,
+                    transparent 1.5px 8px);
+  /* Perforation: horizontal dashed rule, 4px dash, 4px gap. Used as a background on a 1.5px-tall element. */
+  --ah-perf: repeating-linear-gradient(90deg, var(--ah-ink) 0 4px, transparent 4px 8px);
+  --ah-perf-v: repeating-linear-gradient(180deg, var(--ah-ink) 0 4px, transparent 4px 8px);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ah-fast: 0ms; --ah-step: 0ms; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--ah-ground);
+  color: var(--ah-ink);
+  font-family: var(--ah-font-sans);
+  font-size: var(--ah-size-body);
+  line-height: var(--ah-lh-body);
+  font-variation-settings: "wdth" var(--ah-wdth-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- the ground: ledger paper. Ruled lines every 32px and a + register mark every 96px, in --ah-line
+   (decorative, carries no meaning). Drawn as masks so the colour follows the theme. Fixed, so the paper stays
+   put while the pages move over it. Panels sit on --ah-surface, so the ruling never runs behind their text. */
+/* Anything carrying data-tier picks up that tier's ink as --tier. */
+[data-tier="A"] { --tier: var(--ah-tier-a); }
+[data-tier="B"] { --tier: var(--ah-tier-b); }
+[data-tier="C"] { --tier: var(--ah-tier-c); }
+
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--ah-line);
+}
+body::before {
+  opacity: 0.22;
+  -webkit-mask: linear-gradient(#000 0 1.5px, transparent 1.5px) 0 0 / 100% 32px;
+          mask: linear-gradient(#000 0 1.5px, transparent 1.5px) 0 0 / 100% 32px;
+}
+body::after {
+  opacity: 0.4;
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath d='M48 42v12M42 48h12' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E");
+  -webkit-mask: var(--mark) 0 -16px / 96px 96px;
+          mask: var(--mark) 0 -16px / 96px 96px;
+}
+a { color: var(--ah-ink); }
+a:hover { color: var(--ah-ink-2); }
+:focus-visible { outline: 2px solid var(--ah-ink); outline-offset: 2px; }
+code { font-family: var(--ah-font-mono); font-size: 0.9em; }
+h1, h2, h3 { font-family: var(--ah-font-sans); text-wrap: balance; margin: 0; }
+p { margin: 0; }
+
+/* Ahead type primitives, shared by every component. */
+.ah-label {
+  font-family: var(--ah-font-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ah-ink-3);
+}
+/* An address or hash inside a label keeps its own case. */
+.ah-label .ah-case { text-transform: none; letter-spacing: 0; }
+.ah-mono { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-variant-numeric: tabular-nums; }
+.ah-display {
+  font-weight: var(--ah-weight-display);
+  font-variation-settings: "wdth" var(--ah-wdth-display);
+  font-variant-numeric: tabular-nums;
+}
+/* Glyphs (→ ← ↗ + − × ✓ ·) are set in Archivo, never left to a fallback or emoji font. */
+.ah-glyph { font-family: var(--ah-font-sans); font-variant-emoji: text; font-variation-settings: "wdth" var(--ah-wdth-body); }
+.ah-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

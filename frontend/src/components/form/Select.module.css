@@ -1,0 +1,128 @@
+/* ===== The picker. Ink-outlined like every control; no shadow (see --ah-shadow), the list lifts by its outline. ===== */
+.root { position: relative; width: 100%; min-width: 0; }
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--ah-s2) var(--ah-s4) var(--ah-s2) var(--ah-s2);
+  border: 0;
+  border-radius: var(--ah-r-inner);
+  outline: var(--ah-bw) solid transparent;
+  outline-offset: calc(var(--ah-bw) * -1);
+  background: var(--ah-sunk);
+  color: var(--ah-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: outline-color var(--ah-fast) var(--ah-ease), background var(--ah-fast) var(--ah-ease);
+}
+.trigger:hover { outline-color: var(--ah-ink-3); }
+.trigger:focus-visible,
+.root[data-open] .trigger { outline-color: var(--ah-ink); }
+.compact .trigger { min-height: 48px; padding-block: var(--ah-s1); }
+
+.chevron {
+  display: inline-flex;
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--ah-ink-2);
+  transition: transform var(--ah-fast) var(--ah-ease);
+}
+.root[data-open] .chevron { transform: rotate(180deg); color: var(--ah-ink); }
+.placeholder { padding-left: var(--ah-s2); color: var(--ah-ink-3); font-size: var(--ah-size-small); }
+
+/* ----- one option, in the trigger and the list alike ----- */
+.row { display: flex; align-items: center; gap: var(--ah-s3); min-width: 0; flex: 1 1 auto; }
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--ah-ink);
+  color: var(--ah-ground);
+  font-weight: var(--ah-weight-display);
+  font-variation-settings: "wdth" var(--ah-wdth-display);
+  font-size: 14px;
+  line-height: 1;
+}
+.compact .mark { width: 30px; height: 30px; border-radius: 8px; font-size: 12px; }
+.markOwed { background: transparent; color: var(--ah-ink); outline: var(--ah-bw) dashed var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
+.text { display: flex; flex-direction: column; min-width: 0; }
+.label {
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sub {
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  color: var(--ah-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.end { margin-left: auto; padding-left: var(--ah-s2); flex: 0 0 auto; display: inline-flex; gap: var(--ah-s1); }
+
+/* ----- the list ----- */
+.list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 240px;
+  max-height: 420px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--ah-s2);
+  list-style: none;
+  background: var(--ah-surface);
+  border: var(--ah-bw) solid var(--ah-ink);
+  border-radius: var(--ah-r-inner);
+  outline: none;
+  transform-origin: top center;
+  animation: drop 140ms var(--ah-ease);
+  scrollbar-width: thin;
+}
+.up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom center; }
+@keyframes drop {
+  from { opacity: 0; transform: translateY(-4px) scaleY(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.up { animation-name: rise; }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(4px) scaleY(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .list { animation: none; } .chevron { transition: none; } }
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+  padding: var(--ah-s2);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background var(--ah-fast) var(--ah-ease);
+}
+.option + .option { margin-top: 2px; }
+.option[data-active] { background: var(--ah-sunk); }
+/* The chosen option inverts, the way the active nav link does. */
+.option[aria-selected="true"] { background: var(--ah-ink); color: var(--ah-ground); }
+.option[aria-selected="true"] .mark { background: var(--ah-ground); color: var(--ah-ink); }
+.option[aria-selected="true"] .markOwed { background: transparent; color: var(--ah-ground); outline-color: var(--ah-ground); }
+.option[aria-selected="true"] .sub { color: color-mix(in srgb, var(--ah-ground) 70%, transparent); }
+.option[aria-disabled="true"] { cursor: not-allowed; opacity: 0.45; }
+.option[aria-disabled="true"][data-active] { background: transparent; }
+.check { display: inline-flex; width: 16px; flex: 0 0 auto; justify-content: center; }

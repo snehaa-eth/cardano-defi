@@ -1,7 +1,7 @@
 {
   "name": "my-app-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard bindings for my-app — importable as a library",
+  "description": "Off-chain stream bindings for Hyperfluid — importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "@meshsdk/core": "2.0.1",
+    "@noble/hashes": "1.8.2",
     "dotenv": "^16.4.0"
   },
   "devDependencies": {

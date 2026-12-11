@@ -1,0 +1,28 @@
+{
+  "network": "preprod",
+  "validator": "stream.stream (spend + mint)",
+  "scriptHash": "5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3",
+  "nftPolicyId": "5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3",
+  "scriptAddress": "addr_test1wp0gn8zpzgfvavahyjds05cujc89dvxvc4r7t9fgtlpqfuc4rkaul",
+  "treasury": "addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl",
+  "feeBps": 100,
+  "testTokens": {
+    "policyId": "d0e8da5e2bf496457281e83925b573a861d29d08be8a7dd6bc788b7d",
+    "tUSDM": "745553444d",
+    "tUSDCx": "745553444378"
+  },
+  "smokeTest": {
+    "create": "0f2620897491d66856c62e69b95431b35299829d0264760be67d46239fb98a58",
+    "withdraw": "06ac43c24e6a543787367f40bc2188d51f3c3e1827781c5cefb2d2509bb33c69",
+    "pause": "6b5ff72dbe775ff267a289ec4f3e062fd59f79114e810ffe17176639ef20a546",
+    "resume": "003a6924095d2226cef5f47c2f02472010b8fa3249ba19e1f92791cd6bfeafb6",
+    "cancel": "c04c5f8fabb3e8297015ee7b1ae9fd17cc5db74db1f413d19703fa6e864b48d1",
+    "transfer": "d385e3bf8b2d0b1aca4ca73816c411ed285001d0a067b965f712fc4db4793fbb",
+    "holderWithdraw": "dc37ddc9b8db20384161201e11f54db490daa2b6d9ae734fdb8c15b2ac6f0200",
+    "batchCreate": "43e6801944df96f56241c45deb0cbeecd2853475a41044cb517888be6a3e3051",
+    "batchCancel0": "13c3a86458bc04a3a2286ade88afaf7668e42ca2eb117d60a168229a8b694556",
+    "batchCancel1": "62aebb9c3f1b0d8f1ee7bb203bbcd4e1b69f957569d214865b5ec518007c53a0",
+    "batchCancel2": "233b1ddae9ce2b9d5ae54b094949f142548d832f61666723a193a33b7111957f"
+  },
+  "deployedAt": "2026-12-11T13:55:18.596Z"
+}

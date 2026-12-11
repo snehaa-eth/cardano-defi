@@ -1,4 +1,4 @@
-# Off-chain component (MeshJS) — GiftCard
+# Off-chain component (MeshJS) — Hyperfluid stream
 # Part of my-app
 #
 # @meshsdk/core is pinned exactly in package.json. Since 1.9.2, MeshWallet
@@ -27,16 +27,16 @@ test: _install
 dev: _install
     npm run start
 
-# Create a gift card: mint a token and lock <lovelace> at the script address.
-# Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
-# .env.example.
-create token lovelace: _install
-    npx tsx src/cli.ts create {{token}} {{lovelace}}
-
-# Redeem the gift card produced by the create transaction <txhash>.
-redeem txhash: _install
-    npx tsx src/cli.ts redeem {{txhash}}
-
 clean:
     @rm -rf node_modules dist
+
+# Deploy the stream validator and run the on-chain smoke test
+# (Create, Withdraw, Pause, Resume, Cancel) on CARDANO_NETWORK. Writes
+# deployments/<network>.json. Needs MNEMONIC, TREASURY_ADDRESS, a Demeter key.
+deploy-stream: _install
+    npm run --silent bundle-blueprint
+    npx tsx src/deploy-stream.ts
+
+# Cancel every stream the signer sent (leftovers of an interrupted smoke test).
+sweep-streams: _install
+    npx tsx src/deploy-stream.ts sweep

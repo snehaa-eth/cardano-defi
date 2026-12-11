@@ -7,7 +7,8 @@ import { registerSelf } from "./contacts";
 import type { StreamContract, StreamUtxo } from "./contract";
 import type { ActionLog, Extra } from "./live";
 import { DEFAULT_NETWORK, isNetwork, NETWORKS, type Network } from "./networks";
-import { feeOn, withdrawable, type Stream, type Token } from "./stream";
+import { feeOn, withdrawable, type Stream, type StreamToken, type Token } from "./stream";
+import { zeroBalances } from "./tokens";
 import { alreadyEnabled, connectWallet, type WalletRead, type WalletSession } from "./wallet";
 
 /**
@@ -27,7 +28,7 @@ const live = () => import("./live");
 export interface NewStream {
   name: string;
   recipient: string;
-  token: Exclude<Token, "ADA">;
+  token: StreamToken;
   deposit: bigint;
   start: number;
   end: number;
@@ -46,7 +47,7 @@ export interface LastTx {
 export interface Protocol {
   /** Every stream at the script on this network, the connected wallet's or not. */
   streams: Stream[];
-  /** The treasury's tUSDM + tUSDCx: fees collected. */
+  /** The treasury's test stablecoins, counted 1:1: fees collected. */
   fees: bigint;
 }
 
@@ -90,7 +91,7 @@ interface Store {
   resume: (ids: string[]) => Promise<void>;
   /** Lock the deposits and mint the NFTs; resolves to the new streams' ids once the transaction lands. */
   create: (items: NewStream[], batch?: boolean) => Promise<string[]>;
-  /** The server faucet for tUSDM / tUSDCx: on when the frontend has a faucet key. */
+  /** The server faucet for the test stablecoins: on when the frontend has a faucet key. */
   faucet: boolean;
   /** Whole tokens of each per claim. */
   faucetAmount: number;
@@ -112,7 +113,7 @@ interface Saved {
   seen: Partial<Record<Network, Record<string, Stream[]>>>;
 }
 
-const ZERO: Record<Token, bigint> = { USDM: 0n, USDCx: 0n, ADA: 0n };
+const ZERO: Record<Token, bigint> = zeroBalances();
 
 function load(): Saved {
   const empty: Saved = { network: DEFAULT_NETWORK, walletId: null, log: {}, seen: {} };
@@ -455,8 +456,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               label: it.name.slice(0, 60),
               recipient: it.recipient,
               senderKeyHash: w.keyHash,
-              tokenPolicy: lv.TOKEN_UNITS[it.token].policy,
-              tokenName: lv.TOKEN_UNITS[it.token].name,
+              tokenPolicy: lv.tokenUnit(it.token).policy,
+              tokenName: lv.tokenUnit(it.token).name,
               amount: it.deposit,
               startTime: BigInt(it.start) * 1000n,
               cliffTime: BigInt(it.cliff) * 1000n,

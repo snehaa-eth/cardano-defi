@@ -2,6 +2,7 @@
 
 import { amt } from "@/lib/format";
 import { useStore } from "@/lib/store";
+import { ADA_SIGN } from "@/lib/tokens";
 import s from "./Shell.module.css";
 
 /** The navbar's wallet button. Opens the CIP-30 modal: the wallet list, or the account when connected. */
@@ -19,8 +20,8 @@ export function ConnectControl() {
 
   return (
     <button type="button" className={s.walletBtn} onClick={openWallet} aria-label={`Wallet ${me}. Open the wallet menu.`}>
-      <span className={s.walletBal}>
-        {`${amt(balances.ADA, "headline")} tADA`}
+      <span className={s.walletBal} title="Test ada (tADA)">
+        {`${ADA_SIGN} ${amt(balances.ADA, "headline")}`}
       </span>
       <span className={s.walletAddr}>
         {wallet?.icon ? (

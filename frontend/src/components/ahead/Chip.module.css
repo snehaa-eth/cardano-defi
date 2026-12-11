@@ -51,3 +51,7 @@
 
 /* A token ticker keeps its own case: USDCx, not USDCX. */
 .keepCase { text-transform: none; letter-spacing: 0.02em; }
+
+/* A token chip leads with the token's mark. */
+.withIcon { align-items: center; padding-left: 6px; }
+.withIcon .text { padding-left: 4px; }

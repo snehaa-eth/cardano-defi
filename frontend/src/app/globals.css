@@ -43,12 +43,14 @@
   --ah-on-accent:    #17150F;                      /* text on lime, both modes               */
   --ah-accent-edge:  light-dark(#17150F, #C6F24E); /* outline on every lime fill             */
 
-  /* ---- colour: ledger inks. One per token (A = USDM, B = USDCx, C = ADA), like the coloured inks of a ledger.
+  /* ---- colour: ledger inks. One per token (A = USDM, B = USDCx, C = ADA, D = DJED, E = iUSD; lib/tokens.ts), like the coloured inks of a ledger.
      They mark which asset a stream carries and nothing else: never money (that is lime's alone). Text on a fill
      is --ah-on-tier. */
   --ah-tier-a:       light-dark(#2348A8, #8FB0F5); /* cobalt */
   --ah-tier-b:       light-dark(#A4530F, #F2A65A); /* ochre  */
   --ah-tier-c:       light-dark(#7B3A9B, #CDA2EA); /* plum   */
+  --ah-tier-d:       light-dark(#0F6B5F, #6FD3C4); /* teal   */
+  --ah-tier-e:       light-dark(#3E5869, #A3C0D0); /* slate  */
   --ah-on-tier:      light-dark(#F6F2E9, #13120E);
   /* ---- colour: the refusal ink. A ledger's red: it marks an action the validator would refuse and nothing
      else. Text on it is --ah-on-tier (6.8:1 light, 7.9:1 dark). Never on money, buttons or links. */
@@ -146,6 +148,8 @@ body {
 [data-tier="A"] { --tier: var(--ah-tier-a); }
 [data-tier="B"] { --tier: var(--ah-tier-b); }
 [data-tier="C"] { --tier: var(--ah-tier-c); }
+[data-tier="D"] { --tier: var(--ah-tier-d); }
+[data-tier="E"] { --tier: var(--ah-tier-e); }
 
 body::before,
 body::after {
@@ -195,3 +199,16 @@ p { margin: 0; }
 /* Glyphs (→ ← ↗ + − × ✓ ·) are set in Archivo, never left to a fallback or emoji font. */
 .ah-glyph { font-family: var(--ah-font-sans); font-variant-emoji: text; font-variation-settings: "wdth" var(--ah-wdth-body); }
 .ah-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ===== Motion =====
+   Entrances rise a few pixels and fade in, staggered by --ah-stagger. Everything that moves is listed in the
+   component that owns it; this switch stills all of it for people who ask the OS for less motion. */
+:root { --ah-enter: 420ms; --ah-stagger: 55ms; --ah-spring: cubic-bezier(0.34, 1.56, 0.64, 1); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

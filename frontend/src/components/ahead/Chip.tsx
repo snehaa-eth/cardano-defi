@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { TOKEN_INFO, type Token } from "@/lib/tokens";
+import { TokenIcon } from "./TokenIcon";
 import s from "./Chip.module.css";
 
 /** The four ledger states, plus resting for plain facts. Repaid is the only lime chip. */
@@ -33,13 +35,11 @@ export function DeclinedChip({ children }: { children?: ReactNode }) {
   );
 }
 
-/** The ledger inks, reassigned: each v1 token gets one, so a stream's asset reads at a glance. Never money, never lime. */
-const TOKEN_INK: Record<string, string> = { USDM: "A", USDCx: "B", ADA: "C" };
-
-/** A stream's token, filled in its ink. */
-export function TokenChip({ token }: { token: string }) {
+/** A stream's token, filled in its ledger ink (./tokens) with its mark, so the asset reads at a glance. Never lime. */
+export function TokenChip({ token }: { token: Token }) {
   return (
-    <span className={`${s.chip} ${s.tier}`} data-tier={TOKEN_INK[token] ?? "A"}>
+    <span className={`${s.chip} ${s.tier} ${s.withIcon}`} data-tier={TOKEN_INFO[token].ink} title={TOKEN_INFO[token].name}>
+      <TokenIcon token={token} size={14} bare />
       <span className={`${s.text} ${s.keepCase}`}>{token}</span>
     </span>
   );

@@ -1,7 +1,7 @@
 /**
  * Every amount, percentage, address, hash and time on screen goes through here. Nothing else formats an amount.
  *
- * Amounts are raw token units (6 decimals for every v1 token: USDM, USDCx and ADA's lovelace) as bigints.
+ * Amounts are raw token units (6 decimals for every token in ./tokens, and for ADA's lovelace) as bigints.
  *   - money streamed, withdrawable or held rounds DOWN
  *   - money still owed to a recipient rounds UP
  * so the screen never shows more paid out, or less still to come, than the datum records. Tooltips show the exact value.

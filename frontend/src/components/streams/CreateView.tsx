@@ -6,12 +6,15 @@ import { Button } from "@/components/ahead/Button";
 import { Breakdown, Modal, modalStyles as ms } from "@/components/modal/Modal";
 import { StreamNft } from "@/components/nft/StreamNft";
 import f from "@/components/form/Form.module.css";
+import { TokenPicker } from "@/components/form/TokenPicker";
+import { TokenIcon } from "@/components/ahead/TokenIcon";
 import r from "@/components/region/Region.module.css";
 import { Panel } from "@/components/region/Region";
 import { amt, dayMonthYear, looksLikeAddress, shortAddress, tryRaw, withUnit } from "@/lib/format";
 import { NETWORKS } from "@/lib/networks";
 import { useStore } from "@/lib/store";
-import { feeOn, STREAM_TOKENS, type Stream } from "@/lib/stream";
+import { feeOn, type Stream, type StreamToken } from "@/lib/stream";
+import { testTicker } from "@/lib/tokens";
 import s from "./Streams.module.css";
 
 const DAY = 86_400;
@@ -31,7 +34,7 @@ export function CreateView() {
   const { me, balances, busy, create, openWallet, network, script } = useStore();
   const [title, setTitle] = useState("");
   const [recipient, setRecipient] = useState("");
-  const [token, setToken] = useState<(typeof STREAM_TOKENS)[number]>("USDM");
+  const [token, setToken] = useState<StreamToken>("USDCx");
   const [amount, setAmount] = useState("1000");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -62,7 +65,7 @@ export function CreateView() {
     !me ? "Connect a wallet to sign." :
     script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
     raw === null || raw === 0n ? "Enter an amount above zero." :
-    raw > balances[token] ? `More than your ${withUnit(amt(balances[token], "headline"), `t${token}`)}.` :
+    raw > balances[token] ? `More than your ${withUnit(amt(balances[token], "headline"), testTicker(token))}.` :
     !looksLikeAddress(recipient) ? `The recipient must be a ${NETWORKS[network].label} address (addr_test1…).` :
     new TextEncoder().encode(name).length > 60 ? "Keep the name under 60 bytes." :
     !startDate || !endDate || span <= 0 ? "The end date must be after the start date." :
@@ -143,23 +146,20 @@ export function CreateView() {
 
               <div className={f.field}>
                 <span className="ah-label">Token</span>
-                <div className={f.segment} role="group" aria-label="Token">
-                  {STREAM_TOKENS.map((t) => (
-                    <Button key={t} size="small" kind={token === t ? "ticket" : "outline"} aria-pressed={token === t} onClick={() => setToken(t)}>
-                      {t}
-                    </Button>
-                  ))}
-                </div>
+                <TokenPicker value={token} onChange={setToken} balances={me ? balances : undefined} />
               </div>
 
               <label className={f.field}>
                 <span className="ah-label">Amount</span>
                 <span className={f.amountBox}>
                   <input className={f.amountInput} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-                  <span className={f.amountUnit}>{token}</span>
+                  <span className={`${f.amountUnit} ${f.amountUnitIcon}`}>
+                    <TokenIcon token={token} size={18} />
+                    {token}
+                  </span>
                 </span>
                 <span className={f.fieldFoot}>
-                  <span className={f.help}>Balance {withUnit(amt(balances[token], "headline"), `t${token}`)}</span>
+                  <span className={f.help}>Balance {withUnit(amt(balances[token], "headline"), testTicker(token))}</span>
                   <button type="button" className={f.textAction} onClick={() => setAmount(amt(balances[token], "headline").replace(/,/g, ""))}>
                     Max
                   </button>

@@ -77,3 +77,28 @@
 .stage { align-items: center; justify-content: center; padding: var(--ah-s8); border-radius: var(--ah-r-panel); background: var(--ah-tex-dither), var(--ah-sunk); }
 .stage > .card { max-width: 440px; }
 .actions { display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s3); flex-wrap: wrap; margin-top: var(--ah-s4); }
+
+/* ===== Motion: the card lifts under the pointer and a sheen crosses it; its cells light up in order. ===== */
+.card { transition: transform 320ms var(--ah-spring); }
+.card:hover { transform: translateY(-4px) rotate(-0.6deg); }
+.top { position: relative; overflow: hidden; }
+.top::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--ah-on-slab) 12%, transparent) 50%, transparent 65%);
+  transform: translateX(-110%);
+}
+.card:hover .top::after { transform: translateX(110%); transition: transform 900ms var(--ah-ease); }
+.cellOn { animation: cellLight 320ms var(--ah-spring) both; }
+.cell:nth-child(2) { animation-delay: 40ms; }
+.cell:nth-child(3) { animation-delay: 80ms; }
+.cell:nth-child(4) { animation-delay: 120ms; }
+.cell:nth-child(5) { animation-delay: 160ms; }
+.cell:nth-child(6) { animation-delay: 200ms; }
+.cell:nth-child(7) { animation-delay: 240ms; }
+.cell:nth-child(8) { animation-delay: 280ms; }
+.cell:nth-child(9) { animation-delay: 320ms; }
+.cell:nth-child(10) { animation-delay: 360ms; }
+@keyframes cellLight { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }

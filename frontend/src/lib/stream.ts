@@ -9,13 +9,9 @@
  * paused, so the rate never changes.
  */
 
-export const TOKENS = ["USDM", "USDCx", "ADA"] as const;
-export type Token = (typeof TOKENS)[number];
-/**
- * What a stream can carry. Ada is not offered: the validator counts every lovelace in the UTxO as streamed funds, so
- * the ledger's minimum ada would be paid out and a near-empty continuation would fall below that minimum.
- */
-export const STREAM_TOKENS = ["USDM", "USDCx"] as const satisfies readonly Token[];
+// The token list lives in ./tokens. Types only here, so this module keeps no runtime imports (node --test runs it as is).
+export type { StreamToken, Token } from "./tokens";
+import type { Token } from "./tokens";
 
 /** The datum, plus its NFT and a display name. Times are unix seconds, amounts raw 6-decimal units. */
 export interface Stream {

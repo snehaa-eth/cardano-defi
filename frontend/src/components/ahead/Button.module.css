@@ -75,3 +75,12 @@
   line-height: var(--ah-lh-small);
 }
 .small .label { padding: 0 var(--ah-s4); }
+
+/* ===== Motion: buttons rise a pixel under the pointer, press down on click; the glyph leans forward. ===== */
+.button { transition: background-color var(--ah-fast) var(--ah-ease), transform 160ms var(--ah-ease); }
+.button:hover:not(:disabled) { transform: translateY(-1px); }
+.button:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
+.stub { transition: padding-left 200ms var(--ah-spring); }
+.button:hover:not(:disabled) .stub { padding-left: 8px; }
+.busy .swatch { animation: dither 900ms steps(4) infinite; }
+@keyframes dither { to { background-position: 4px 0; } }

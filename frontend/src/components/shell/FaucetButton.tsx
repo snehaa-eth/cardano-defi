@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
+import { STREAM_TOKENS, TOKEN_INFO } from "@/lib/tokens";
 import s from "./Shell.module.css";
 
 type Phase = "idle" | "sending" | "sent" | "error";
 
 /**
- * The navbar's test-token faucet: sends the connected wallet test USDC (tUSDCx), plus as much tUSDM, so anyone can try
+ * The navbar's test-token faucet: sends the connected wallet 500 of every test stablecoin (lib/tokens), so anyone can try
  * a stream. Shown only when the server has a faucet key. Without a wallet it opens the wallet picker first. The
  * server allows one claim per address and network every 10 minutes.
  */
@@ -39,14 +40,14 @@ export function FaucetButton() {
     try {
       await requestTokens();
       setPhase("sent");
-      setMessage(`${faucetAmount} tUSDCx and ${faucetAmount} tUSDM are in your wallet.`);
+      setMessage(`${faucetAmount} each of ${STREAM_TOKENS.map((t) => TOKEN_INFO[t].testName).join(", ")} are in your wallet.`);
     } catch (e) {
       setPhase("error");
       setMessage(e instanceof Error ? e.message : String(e));
     }
   };
 
-  const label = sending ? "Sending…" : phase === "sent" ? "Received ✓" : `Get ${faucetAmount} USDC`;
+  const label = sending ? "Sending…" : phase === "sent" ? "Received ✓" : `Get ${faucetAmount} stables`;
 
   return (
     <span className={s.faucetWrap}>
@@ -57,7 +58,7 @@ export function FaucetButton() {
         onClick={claim}
         disabled={sending}
         aria-busy={sending}
-        title={me ? `Claim ${faucetAmount} test USDC (and ${faucetAmount} tUSDM) to try streaming` : "Connect a wallet to claim test USDC"}
+        title={me ? `Claim ${faucetAmount} of each test stablecoin (${STREAM_TOKENS.join(", ")}) to try streaming` : "Connect a wallet to claim test stablecoins"}
       >
         <span className={s.faucetDrop} aria-hidden="true" />
         <span className={s.faucetLabel}>{label}</span>

@@ -1,29 +1,18 @@
 "use client";
 
 import { BlockfrostProvider, deserializeAddress, pubKeyAddress, serializeAddressObj, type TxWallet } from "@meshsdk/core";
-import { chainBase, chainGet, STREAM_PARAMS, TEST_TOKEN_POLICY } from "./chain";
+import { chainBase, chainGet, STREAM_PARAMS } from "./chain";
 import { metadataName, refName, StreamContract, userName, type StreamUtxo } from "./contract";
 import type { Network } from "./networks";
-import type { Stream, StreamEvent, Token } from "./stream";
+import type { Stream, StreamEvent } from "./stream";
+import { STREAM_TOKENS, TOKEN_INFO, tokenOf, tokenUnit, unitString } from "./tokens";
 
 /**
  * The chain side of the store: everything that needs MeshJS, loaded on demand (the store imports this module
  * dynamically), so the server render and the first paint never pull Mesh in.
  */
 
-const hex = (s: string) => Array.from(new TextEncoder().encode(s), (b) => b.toString(16).padStart(2, "0")).join("");
-
-/** The streamable test tokens, by asset name under the pinned test policy. */
-export const TOKEN_UNITS: Record<Exclude<Token, "ADA">, { policy: string; name: string }> = {
-  USDM: { policy: TEST_TOKEN_POLICY, name: hex("tUSDM") },
-  USDCx: { policy: TEST_TOKEN_POLICY, name: hex("tUSDCx") },
-};
-
-export function tokenOf(policy: string, name: string): Token | null {
-  if (policy === "" && name === "") return "ADA";
-  for (const [t, u] of Object.entries(TOKEN_UNITS)) if (u.policy === policy && u.name === name) return t as Token;
-  return null;
-}
+export { tokenOf, tokenUnit };
 
 /** A read-only (no wallet) or signing contract for `network`, its provider going through /api/chain/<network>. */
 export function openContract(network: Network, compiledCode: string, wallet?: TxWallet): StreamContract {
@@ -123,7 +112,7 @@ export function heldIds(policyId: string, units: string[]): Set<string> {
 /** The treasury's stablecoin holdings: the fees the protocol has collected (less anything moved out). */
 export async function feesCollected(network: Network): Promise<bigint> {
   const info = await chainGet<{ amount: { unit: string; quantity: string }[] }>(network, `addresses/${STREAM_PARAMS.treasury}`);
-  const units = Object.values(TOKEN_UNITS).map((u) => u.policy + u.name);
+  const units = STREAM_TOKENS.filter((t) => TOKEN_INFO[t].stable).map(unitString);
   return (info?.amount ?? []).filter((a) => units.includes(a.unit)).reduce((t, a) => t + BigInt(a.quantity), 0n);
 }
 

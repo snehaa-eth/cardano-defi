@@ -10,7 +10,8 @@ import r from "@/components/region/Region.module.css";
 import { Empty, Loading, Notice, Panel } from "@/components/region/Region";
 import { amt, withUnit } from "@/lib/format";
 import { useNow, useStore } from "@/lib/store";
-import { feeOn, finished, TOKENS, withdrawable, type Stream, type Token } from "@/lib/stream";
+import { feeOn, finished, withdrawable, type Stream, type Token } from "@/lib/stream";
+import { TOKENS } from "@/lib/tokens";
 import { StreamRow } from "./StreamList";
 import s from "./Streams.module.css";
 

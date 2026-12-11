@@ -34,6 +34,11 @@ function Cells(p: Props & { cells: number; groups: number; className: string }) 
   const per = p.cells / p.groups;
   const live = p.mode === "streaming" || p.mode === "cliff";
   const caretAt = live && shown > 0 && shown < p.cells ? shown - 1 : -1;
+  // While streaming, the next cell fills in step with the money: its share of one cell, 0 to 1.
+  const filling =
+    p.mode === "streaming" && shown < p.cells && p.deposit > 0n
+      ? Number(((p.streamed * BigInt(p.cells) - p.deposit * BigInt(shown)) * 1000n) / p.deposit) / 1000
+      : 0;
 
   const cell = (n: number) => {
     const done = n < shown;
@@ -43,10 +48,12 @@ function Cells(p: Props & { cells: number; groups: number; className: string }) 
       done && p.mode === "cliff" && s.cellPending,
       !done && (p.mode === "paused" || p.mode === "cancelled") && s.cellBlocked,
       n === caretAt && s.caret,
+      n === shown && filling > 0 && s.cellFilling,
     ]
       .filter(Boolean)
       .join(" ");
-    return <div key={n} className={cls} />;
+    const style = n === shown && filling > 0 ? ({ "--fill": `${Math.min(1, filling) * 100}%` } as React.CSSProperties) : undefined;
+    return <div key={n} className={cls} style={style} />;
   };
 
   const marks = p.groups === 4 ? ["0", "25%", "50%", "75%"] : ["0", "50%"];

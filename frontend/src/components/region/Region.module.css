@@ -312,3 +312,12 @@
 /* The shop's own counts, once, above the rungs (each rung then shows only what it needs). */
 .ladderHave { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); margin-bottom: var(--ah-s3); }
 .ladderHave strong { color: var(--ah-ink); font-variant-numeric: tabular-nums; }
+
+/* ===== Motion: the page header, then each panel, rise into place in reading order. ===== */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.head { animation: rise var(--ah-enter) var(--ah-ease) both; }
+.panel { animation: rise var(--ah-enter) var(--ah-ease) both; animation-delay: calc(var(--ah-stagger) * 2); }
+.col > .panel:nth-child(2) { animation-delay: calc(var(--ah-stagger) * 4); }
+.col > .panel:nth-child(3) { animation-delay: calc(var(--ah-stagger) * 6); }
+.col + .col > .panel:nth-child(1) { animation-delay: calc(var(--ah-stagger) * 3); }
+.col + .col > .panel:nth-child(2) { animation-delay: calc(var(--ah-stagger) * 5); }

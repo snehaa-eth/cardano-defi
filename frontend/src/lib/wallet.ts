@@ -1,7 +1,7 @@
 "use client";
 
 import type { TxWallet } from "@meshsdk/core";
-import { TEST_TOKEN_POLICY } from "./chain";
+import { tokenOf, zeroBalances } from "./tokens";
 import type { Token } from "./stream";
 
 /**
@@ -72,28 +72,13 @@ export async function alreadyEnabled(id: string): Promise<boolean> {
   }
 }
 
-// Stablecoin asset names. The test names (tUSDM, tUSDCx) count only under the pinned test-token policy, so a look-alike
-// token minted by anyone else is not shown as a balance.
-const NAMES: Record<Exclude<Token, "ADA">, string[]> = {
-  USDM: ["USDM"],
-  USDCx: ["USDCx", "USDC"],
-};
-const TEST_NAMES: Record<Exclude<Token, "ADA">, string> = { USDM: "tUSDM", USDCx: "tUSDCx" };
-const hexOf = (s: string) => Array.from(new TextEncoder().encode(s), (b) => b.toString(16).padStart(2, "0")).join("");
-
+// Balances by token. Only the exact units of ./tokens count: a look-alike asset name under someone else's policy is
+// not shown as a stablecoin balance.
 function balancesFrom(assets: { unit: string; quantity: string }[]): Record<Token, bigint> {
-  const out: Record<Token, bigint> = { USDM: 0n, USDCx: 0n, ADA: 0n };
+  const out = zeroBalances();
   for (const a of assets) {
-    if (a.unit === "lovelace") {
-      out.ADA += BigInt(a.quantity);
-      continue;
-    }
-    const policy = a.unit.slice(0, 56).toLowerCase();
-    const name = a.unit.slice(56).toLowerCase();
-    for (const t of ["USDM", "USDCx"] as const) {
-      const isTest = policy === TEST_TOKEN_POLICY && hexOf(TEST_NAMES[t]) === name;
-      if (isTest || NAMES[t].some((n) => hexOf(n).toLowerCase() === name)) out[t] += BigInt(a.quantity);
-    }
+    const t = a.unit === "lovelace" ? "ADA" : tokenOf(a.unit.slice(0, 56), a.unit.slice(56));
+    if (t) out[t] += BigInt(a.quantity);
   }
   return out;
 }

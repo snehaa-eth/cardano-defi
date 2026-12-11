@@ -1,10 +1,12 @@
 import type { NextRequest } from "next/server";
 import { TEST_TOKEN_POLICY } from "@/lib/chain";
+import { STREAM_TOKENS, TOKEN_INFO } from "@/lib/tokens";
 import { isNetwork, type Network } from "@/lib/networks";
 import { providerBase } from "@/lib/provider.server";
 
 /**
- * Test tokens for the connected wallet: mints 500 tUSDCx and 500 tUSDM to it under the pinned test policy, the
+ * Test tokens for the connected wallet: mints 500 of every test stablecoin in lib/tokens (tUSDM, tUSDCx, tDJED,
+ * tiUSD) to it in one transaction, under the pinned test policy, the
  * one-signature native script of the deploy wallet. Off unless FAUCET_MNEMONIC (that wallet's seed, the off-chain
  * MNEMONIC) is set in frontend/.env.local; it stays on the server. One request per address and network every 10 min.
  * Requests are sent one at a time, so two at once never spend the same faucet UTxO.
@@ -44,7 +46,11 @@ async function landed(provider: { fetchUTxOs(hash: string): Promise<unknown[]> }
 }
 
 export function GET() {
-  return Response.json({ enabled: words().length >= 12, amount: Number(FAUCET_AMOUNT / 1_000_000n) });
+  return Response.json({
+    enabled: words().length >= 12,
+    amount: Number(FAUCET_AMOUNT / 1_000_000n),
+    tokens: STREAM_TOKENS.map((t) => TOKEN_INFO[t].testName),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -81,7 +87,7 @@ async function send(network: Network, address: string, key: string, mnemonic: st
     if (resolveNativeScriptHash(script) !== TEST_TOKEN_POLICY) {
       return Response.json({ error: "FAUCET_MNEMONIC is not the key of the test-token policy." }, { status: 503 });
     }
-    const assets = { [stringToHex("tUSDM")]: AMOUNT, [stringToHex("tUSDCx")]: AMOUNT };
+    const assets = Object.fromEntries(STREAM_TOKENS.map((t) => [stringToHex(TOKEN_INFO[t].testName), AMOUNT]));
     const value = Object.fromEntries(Object.entries(assets).map(([name, q]) => [TEST_TOKEN_POLICY + name, q]));
     const builder = new TxBuilder({ network, provider });
     const built = await builder.build([mint.native({ script, assets }), output({ address, value })], { payer: wallet });

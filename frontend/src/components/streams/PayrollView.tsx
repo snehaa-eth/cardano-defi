@@ -5,12 +5,14 @@ import { useState } from "react";
 import { Button } from "@/components/ahead/Button";
 import { Breakdown } from "@/components/modal/Modal";
 import f from "@/components/form/Form.module.css";
+import { TokenPicker } from "@/components/form/TokenPicker";
 import r from "@/components/region/Region.module.css";
 import { Panel } from "@/components/region/Region";
 import { amt, looksLikeAddress, shortAddress, tryRaw, withUnit } from "@/lib/format";
 import { NETWORKS } from "@/lib/networks";
 import { useStore } from "@/lib/store";
-import { BATCH_MAX, feeOn, nftLabel } from "@/lib/stream";
+import { BATCH_MAX, feeOn, nftLabel, type StreamToken } from "@/lib/stream";
+import { testTicker } from "@/lib/tokens";
 import s from "./Streams.module.css";
 
 const DAY = 86_400;
@@ -24,11 +26,12 @@ const EMPTY: Line = { recipient: "", amount: "1000" };
 
 /**
  * Screen 6 · Batch Payroll. Up to five recipients, one approval: their stream UTxOs and Stream NFTs in one
- * transaction, each streaming its monthly amount of tUSDM over 30 days from now. Capped at 5 in v1.
+ * transaction, each streaming its monthly amount of the chosen stablecoin over 30 days from now. Capped at 5 in v1.
  */
 export function PayrollView() {
   const { me, balances, busy, create, openWallet, network, script } = useStore();
   const [lines, setLines] = useState<Line[]>([EMPTY]);
+  const [token, setToken] = useState<StreamToken>("USDCx");
   const [made, setMade] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,7 +45,7 @@ export function PayrollView() {
     lines.some((l) => !looksLikeAddress(l.recipient)) ? `Every row needs a ${NETWORKS[network].label} address (addr_test1…).` :
     lines.some((l) => !tryRaw(l.amount)) ? "Every row needs an amount above zero." :
     new Set(lines.map((l) => l.recipient)).size !== lines.length ? "One row per recipient." :
-    total > balances.USDM ? "Not enough tUSDM in the wallet." : null;
+    total > balances[token] ? `Not enough ${testTicker(token)} in the wallet.` : null;
 
   const submit = async () => {
     if (problem) return;
@@ -53,7 +56,7 @@ export function PayrollView() {
       lines.map((l) => ({
         name: `Payroll · ${l.recipient === me ? "You" : shortAddress(l.recipient)}`,
         recipient: l.recipient,
-        token: "USDM" as const,
+        token,
         deposit: tryRaw(l.amount)!,
         start: now,
         end: now + 30 * DAY,
@@ -77,8 +80,12 @@ export function PayrollView() {
 
       <div className={r.cols}>
         <div className={r.col}>
-          <Panel index="01" title="Recipients" right={`${lines.length}/${BATCH_MAX} · USDM · 30d`}>
+          <Panel index="01" title="Recipients" right={`${lines.length}/${BATCH_MAX} · ${token} · 30d`}>
             <div className={f.form}>
+              <div className={f.field}>
+                <span className="ah-label">Token · every stream in the batch</span>
+                <TokenPicker value={token} onChange={setToken} balances={me ? balances : undefined} />
+              </div>
               <div className={s.payHead} aria-hidden="true">
                 <span />
                 <span className="ah-label">Recipient address</span>
@@ -142,8 +149,8 @@ export function PayrollView() {
                 rows={[
                   ["Network", NETWORKS[network].label],
                   ["Streams", String(lines.length)],
-                  ["Fee · 1%, taken at withdraw", withUnit(amt(streamFee, "headline"), "USDM")],
-                  ["Total locked", withUnit(amt(total, "headline"), "USDM")],
+                  ["Fee · 1%, taken at withdraw", withUnit(amt(streamFee, "headline"), token)],
+                  ["Total locked", withUnit(amt(total, "headline"), token)],
                 ]}
               />
               {error && (

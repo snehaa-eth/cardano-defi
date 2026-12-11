@@ -74,6 +74,11 @@
 .accountBig { font-size: var(--ah-size-h1); line-height: var(--ah-lh-h1); }
 .accountRow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ah-s3); }
 .accountRow > div { display: flex; flex-direction: column; gap: var(--ah-s1); }
+.accountAda { display: inline-flex; align-items: center; gap: var(--ah-s2); }
+.accountTokens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ah-s3); margin: 0; }
+.accountTokens > div { display: flex; flex-direction: column; gap: var(--ah-s1); }
+.accountTokens dt { display: inline-flex; align-items: center; gap: 6px; text-transform: none; }
+.accountTokens dd { margin: 0; font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); }
 .accountRow dd { margin: 0; font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); }
 
 /* ---- real wallets: the extension's own icon, an install link for missing ones, a busy row while it prompts ---- */
@@ -88,3 +93,9 @@
 .error { display: flex; gap: var(--ah-s2); align-items: flex-start; padding: var(--ah-s3) var(--ah-s4); border-radius: var(--ah-r-inner); outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
 .accountHead { display: flex; align-items: center; gap: var(--ah-s3); }
 .accountHead img { width: 32px; height: 32px; padding: 4px; border-radius: 8px; background: var(--ah-on-slab); object-fit: contain; }
+
+/* ===== Motion: the ground dims, then the panel rises and settles. ===== */
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes settle { from { opacity: 0; transform: translateY(16px) scale(0.97); } to { opacity: 1; transform: none; } }
+.backdrop { animation: fade 180ms var(--ah-ease) both; }
+.backdrop > .panel { animation: settle 280ms var(--ah-spring) both; }

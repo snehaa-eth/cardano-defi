@@ -289,3 +289,11 @@
   .topEnd { width: 100%; margin-left: 0; flex-wrap: wrap; row-gap: var(--ah-s2); padding-top: var(--ah-s2); }
 }
 @media (prefers-reduced-motion: reduce) { .faucetBtn[aria-busy="true"] .faucetDrop { animation: none; } }
+
+/* ===== Motion: a claimed faucet pops; its drop bounces. ===== */
+.faucetBtn[data-phase="sent"] { animation: claimed 520ms var(--ah-spring); }
+.faucetBtn[data-phase="sent"] .faucetDrop { animation: dropBounce 700ms var(--ah-spring); }
+.faucetNote { animation: noteIn 240ms var(--ah-ease) both; }
+@keyframes claimed { 40% { transform: scale(1.06); } 100% { transform: none; } }
+@keyframes dropBounce { 0%, 100% { transform: rotate(-45deg); } 30% { transform: translateY(-5px) rotate(-45deg); } 60% { transform: translateY(1px) rotate(-45deg); } }
+@keyframes noteIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

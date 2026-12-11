@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ahead/Button";
 import { CopyButton } from "@/components/ahead/CopyButton";
+import { TokenIcon } from "@/components/ahead/TokenIcon";
 import { amt, shortAddress } from "@/lib/format";
 import { addressUrl, NETWORKS } from "@/lib/networks";
 import { useStore } from "@/lib/store";
+import { ADA_SIGN, STREAM_TOKENS, TOKEN_INFO } from "@/lib/tokens";
 import { detectWallets, KNOWN_WALLETS, type DetectedWallet } from "@/lib/wallet";
 import { Modal, modalStyles as s } from "./Modal";
 
@@ -53,21 +55,21 @@ export function WalletModal() {
           <span className={s.accountAddr}>
             {shortAddress(me)} <CopyButton value={me} label="Copy address" />
           </span>
-          <span className={s.accountLabel}>tADA balance</span>
-          <span className={`${s.accountBig} ah-display`}>{amt(balances.ADA, "headline")}</span>
-          <dl className={s.accountRow}>
-            <div>
-              <dt className={s.accountLabel}>Wallet network</dt>
-              <dd>{on}</dd>
-            </div>
-            <div>
-              <dt className={s.accountLabel}>tUSDM</dt>
-              <dd>{amt(balances.USDM, "headline")}</dd>
-            </div>
-            <div>
-              <dt className={s.accountLabel}>tUSDCx</dt>
-              <dd>{amt(balances.USDCx, "headline")}</dd>
-            </div>
+          <span className={s.accountLabel}>tADA balance · {on}</span>
+          <span className={`${s.accountBig} ${s.accountAda} ah-display`}>
+            <TokenIcon token="ADA" size={28} label="ada" />
+            {ADA_SIGN} {amt(balances.ADA, "headline")}
+          </span>
+          <dl className={s.accountTokens}>
+            {STREAM_TOKENS.map((t) => (
+              <div key={t}>
+                <dt className={s.accountLabel}>
+                  <TokenIcon token={t} size={16} />
+                  {TOKEN_INFO[t].testName}
+                </dt>
+                <dd>{amt(balances[t], "headline")}</dd>
+              </div>
+            ))}
           </dl>
         </div>
         {empty && (

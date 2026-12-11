@@ -8,7 +8,7 @@ withdraws. Every stream is an NFT: whoever holds it receives the stream, so a st
 ![Plutus](https://img.shields.io/badge/Plutus-V3-blue)
 ![Networks](https://img.shields.io/badge/live%20on-Preview%20%7C%20Preprod-orange)
 
-- **Per-second streaming** of tUSDM or tUSDCx, with an optional cliff.
+- **Per-second streaming** of any of four test stablecoins (tUSDM, tUSDCx, tDJED, tiUSD), with an optional cliff.
 - **Stream NFTs** (CIP-68). The holder of the user token is the recipient, so sending it hands over the rest of the
   stream.
 - **Withdraw any time** the accrued amount. A 1% protocol fee goes to the treasury.
@@ -47,9 +47,11 @@ address are the same on each.
 | Stream script address | `addr_test1wp0gn8zpzgfvavahyjds05cujc89dvxvc4r7t9fgtlpqfuc4rkaul` |
 | Treasury (receives the fee) | `addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl` |
 | Protocol fee | 100 bps (1%) of every withdrawal |
-| Test token policy (tUSDM, tUSDCx) | `d0e8da5e2bf496457281e83925b573a861d29d08be8a7dd6bc788b7d` |
+| Test token policy (tUSDM, tUSDCx, tDJED, tiUSD) | `d0e8da5e2bf496457281e83925b573a861d29d08be8a7dd6bc788b7d` |
 | tUSDM asset name (hex) | `745553444d` |
 | tUSDCx asset name (hex) | `745553444378` |
+| tDJED asset name (hex) | `74444a4544` |
+| tiUSD asset name (hex) | `7469555344` |
 | Unparameterized validator | `stream.stream` in [`blueprint/plutus.json`](blueprint/plutus.json) |
 
 Explorers:
@@ -254,8 +256,10 @@ just -f frontend/Justfile dev    # http://localhost:3000
 ```
 
 Connect a CIP-30 wallet (Eternl, Lace, …) that is on Preview or Preprod. Get test ada from the
-[Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet), and use "Get test tokens" in the wallet
-modal for tUSDM and tUSDCx (this needs `FAUCET_MNEMONIC` set, see [Configuration](#configuration)).
+[Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet), then press "Get 500 stables" in the navbar
+for 500 each of tUSDM, tUSDCx, tDJED and tiUSD (this needs `FAUCET_MNEMONIC` set, see [Configuration](#configuration)).
+The token list is `frontend/src/lib/tokens.ts`: adding a stablecoin there adds it to the faucet, the pickers and the
+balances. The contract needs no change, because each stream's datum names its own token.
 
 ---
 

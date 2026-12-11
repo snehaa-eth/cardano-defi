@@ -266,3 +266,25 @@ a.caption:hover { color: var(--ah-ink); }
   .terms { gap: var(--ah-s6); }
   .principalValue { font-size: var(--ah-size-num-m); line-height: var(--ah-lh-num-m); }
 }
+
+/* ===== Motion: the meter is alive while money streams. ===== */
+/* The cell being earned right now fills from the left, in lime, as the seconds accrue. */
+.cellFilling {
+  border-style: solid;
+  background: linear-gradient(90deg, var(--ah-accent) var(--fill, 0%), transparent var(--fill, 0%));
+}
+.cellFilling::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ah-accent) 45%, transparent), transparent) 0 0 / 50% 100% no-repeat;
+  animation: flow 1.8s linear infinite;
+}
+@keyframes flow { from { background-position: -100% 0; } to { background-position: 200% 0; } }
+/* Lime cells snap in with a small overshoot when they fill. */
+.cellRepaid { animation: cellIn var(--ah-step) var(--ah-spring) both; }
+@keyframes cellIn { from { transform: scaleY(0.6); opacity: 0.4; } to { transform: none; opacity: 1; } }
+/* The caret bobs under the newest streamed cell. */
+.caret::after { animation: bob 1.6s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translate(-50%, 3px); } }

@@ -28,16 +28,16 @@ transaction, so nothing has to be deployed before a network is used.
 | Route | What it shows |
 |---|---|
 | `/` | 1 · Dashboard: locked in streams, active streams, accrued, withdrawable now, fees in the treasury (all on chain) |
-| (modal) | 2 · Wallet: CIP-30 picker, address, which testnet it is on, tADA / tUSDM / tUSDCx, test tokens |
+| (modal) | 2 · Wallet: CIP-30 picker, address, which testnet it is on, ₳ tADA and every test stablecoin, test tokens |
 | `/create` | 3 · Create stream: name, recipient address, token, amount, dates, cliff 0/7/30, rate + fee + NFT preview |
 | `/streams/[id]` | 4 · Stream detail: live accrued, fee on withdraw, role-gated Withdraw / Pause / Cancel, on-chain ledger |
 | `/streams` | 5 · My streams: Received / Sent / Finished, claimable now, cliff status, Withdraw All (up to 5 in one tx) |
-| `/payroll` | 6 · Batch payroll: up to 5 addresses, tUSDM over 30 days, one transaction |
+| `/payroll` | 6 · Batch payroll: up to 5 addresses, one chosen stablecoin over 30 days, one transaction |
 | `/streams/[id]/nft` | 7 · Stream NFT: CIP-68 card and metadata; transfer by sending the (222) token from the wallet |
 | `/admin` | 8 · Admin: pause or resume one stream or a whole batch, in one transaction |
 
-Fees: 1% of each withdrawal to the treasury, shown before signing. Streams carry tUSDM or tUSDCx (the pinned test
-policy); ada is not streamable, because the validator would count the UTxO's minimum ada as streamed funds.
+Fees: 1% of each withdrawal to the treasury, shown before signing. Streams carry tUSDM, tUSDCx, tDJED or tiUSD (the
+pinned test policy, listed in `src/lib/tokens.ts`); ada is not streamable, because the validator would count the UTxO's minimum ada as streamed funds.
 
 A stream shows to its sender (by payment key) and to whoever holds its NFT. A stream that closes on chain (last
 withdrawal, or cancel with nothing owed) stays under Finished from this browser's memory.

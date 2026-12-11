@@ -11,6 +11,8 @@
     "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
+    "@meshsdk/core": "2.0.1",
+    "@noble/hashes": "1.8.2",
     "next": "16.4.5",
     "react": "19.2.0",
     "react-dom": "19.2.0"

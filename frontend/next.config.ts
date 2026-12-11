@@ -1,5 +1,15 @@
+import path from "node:path";
+import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
 
-const config: NextConfig = {};
+// The repo's shared ../.env is the connection seam (AGENTS.md, Golden rule 3): read CARDANO_NETWORK from it. Secrets
+// (DEMETER_API_KEY) live in this folder's gitignored .env.local and stay on the server.
+loadEnvConfig(path.resolve(process.cwd(), ".."));
+
+const network = (process.env.CARDANO_NETWORK || "preview").toLowerCase();
+
+const config: NextConfig = {
+  env: { NEXT_PUBLIC_CARDANO_NETWORK: network },
+};
 
 export default config;

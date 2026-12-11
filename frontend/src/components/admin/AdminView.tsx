@@ -11,33 +11,31 @@ import r from "@/components/region/Region.module.css";
 import { Empty, Loading, Notice, Panel } from "@/components/region/Region";
 import { StreamBar } from "@/components/streams/StreamList";
 import s from "@/components/streams/Streams.module.css";
-import { amt, dayMonthYear, ratePerDay, withUnit } from "@/lib/format";
-import { contactName } from "@/lib/mock";
+import { amt, dayMonthYear, shortAddress, withUnit } from "@/lib/format";
+import { contactName } from "@/lib/contacts";
 import { Select, type SelectOption } from "@/components/form/Select";
 import { useNow, useStore } from "@/lib/store";
-import { finished, nftLabel, ratePerDayRaw, state, streamed, withdrawable, type Stream } from "@/lib/stream";
+import { finished, nftLabel, state, streamed, type Stream } from "@/lib/stream";
 
-type Action = "pause" | "resume" | "rebalance" | "clawback";
+type Action = "pause" | "resume";
 const ACTIONS: [Action, string][] = [
   ["pause", "Pause"],
   ["resume", "Resume"],
-  ["rebalance", "Rebalance"],
-  ["clawback", "Clawback · DAO vote"],
 ];
 const DAY = 86_400;
-const toInput = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
 
 /**
- * Screen 8 · Admin. Pause, resume, rebalance, or propose a clawback, on one stream or a whole payroll batch. Each is a
- * Settings datum update signed by the sender (the DAO in phase 2). Shows what freezes and what is refundable first.
+ * Screen 8 · Admin. Pause or resume one stream or a whole payroll batch, in one transaction signed by the sender's
+ * key: the validator's Pause and Resume. Shows what freezes, and how far the end moves out, first. (Cancel is on the
+ * stream's own screen.)
  */
 export function AdminView() {
   const params = useSearchParams();
-  const { ready, streams, me, busy, pause, resume, rebalance, openWallet } = useStore();
+  const { ready, streams, me, busy, pause, resume, openWallet } = useStore();
   const now = useNow(100);
   const t = now ?? 0;
 
-  const mine = streams.filter((x) => x.sender === me && !finished(x, t) && x.cancelledAt === null && state(x, t) !== "done");
+  const mine = streams.filter((x) => x.sender === me && !finished(x, t) && x.cancelledAt === null && (state(x, t) !== "done" || x.pausedAt !== null));
   const batches = [...new Set(mine.map((x) => x.batch).filter((b): b is string => b !== null))];
   const options: SelectOption[] = [
     ...batches.map((b) => {
@@ -46,8 +44,8 @@ export function AdminView() {
     }),
     ...mine.map((x) => ({
       value: x.id,
-      label: contactName(x.recipient) ?? x.name,
-      sub: `${nftLabel(x.nft.no)} · ${x.batch ? "Payroll" : x.name}`,
+      label: x.name,
+      sub: `${nftLabel(x.id)} · to ${x.recipient ? (contactName(x.recipient) ?? shortAddress(x.recipient)) : "·"}`,
       end: (
         <>
           <TokenChip token={x.token} />
@@ -59,8 +57,6 @@ export function AdminView() {
 
   const [target, setTarget] = useState("");
   const [action, setAction] = useState<Action>("pause");
-  const [reason, setReason] = useState("");
-  const [end, setEnd] = useState("");
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -75,10 +71,6 @@ export function AdminView() {
   }, [ready, params]);
 
   const picked: Stream[] = target.startsWith("batch:") ? mine.filter((x) => x.batch === target.slice(6)) : mine.filter((x) => x.id === target);
-  const one = picked.length === 1 ? picked[0]! : null;
-  useEffect(() => {
-    if (one) setEnd(toInput(one.end + 7 * DAY));
-  }, [one?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const running = picked.filter((x) => x.pausedAt === null);
   const paused = picked.filter((x) => x.pausedAt !== null);
@@ -86,35 +78,21 @@ export function AdminView() {
   const frozenSince = paused.reduce<number | null>((a, x) => (x.pausedAt !== null && (a === null || x.pausedAt < a) ? x.pausedAt : a), null);
   const sum = (fn: (x: Stream) => bigint, list = picked) => list.reduce((a, x) => a + fn(x), 0n);
   const u = (x: bigint) => withUnit(amt(x, "headline"), token);
-  const newEnd = end ? Math.floor(Date.parse(`${end}T00:00:00Z`) / 1000) + 12 * 3600 : 0;
 
   const blocked =
     !me ? "Connect the sender's wallet." :
     picked.length === 0 ? "Pick a stream." :
     action === "pause" && running.length === 0 ? "Everything picked is already paused." :
     action === "resume" && paused.length === 0 ? "Nothing picked is paused." :
-    action === "rebalance" && !one ? "Rebalance one stream at a time." :
-    action === "rebalance" && one?.pausedAt !== null ? "Resume the stream before rebalancing." :
-    action === "rebalance" && newEnd <= t ? "Pick a new end date in the future." :
-    (action === "pause" || action === "clawback") && reason.trim() === "" ? "Add a reason." : null;
+    busy !== null && busy !== "admin" ? "Another transaction is on its way." : null;
 
   const sign = () => {
     setError(null);
     setDone(null);
     const ids = (action === "resume" ? paused : running).map((x) => x.id);
-    const p =
-      action === "pause" ? pause(ids, reason) :
-      action === "resume" ? resume(ids, reason) :
-      action === "rebalance" ? rebalance(one!.id, newEnd, reason) :
-      Promise.resolve();
-    p.then(() => {
-      setDone(
-        action === "clawback"
-          ? `Clawback proposal opened (mock). When 2 of 3 DAO signers approve, it executes as a cancel: the recipient keeps what was earned, the rest returns to the treasury.`
-          : `${ACTIONS.find(([k]) => k === action)![1]} signed for ${ids.length} ${ids.length === 1 ? "stream" : "streams"}.`,
-      );
-      setReason("");
-    }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    (action === "pause" ? pause(ids) : resume(ids))
+      .then(() => setDone(`${ACTIONS.find(([k]) => k === action)![1]} confirmed on chain for ${ids.length} ${ids.length === 1 ? "stream" : "streams"}.`))
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
 
   let rows: [string, string][] = [];
@@ -123,7 +101,7 @@ export function AdminView() {
       rows = [
         ["Streams", String(running.length)],
         ["Accrued frozen at", u(sum((x) => streamed(x, now), running))],
-                ["Unstreamed · refundable", u(sum((x) => x.deposit - streamed(x, now), running))],
+                ["Unstreamed · refundable on cancel", u(sum((x) => x.deposit - streamed(x, now), running))],
       ];
     else if (action === "resume")
       rows = [
@@ -132,27 +110,9 @@ export function AdminView() {
         ["Accrued, held", u(sum((x) => streamed(x, now), paused))],
         ["End moves out", frozenSince !== null ? `${Math.max(0, Math.round((now - frozenSince) / DAY))} days` : "·"],
       ];
-    else if (action === "rebalance" && one) {
-      const left = one.deposit - streamed(one, now);
-      const span = newEnd - Math.max(now, one.start);
-      rows = [
-        ["Current rate", `${ratePerDay(ratePerDayRaw(one, now))} / day`],
-        ["Streamed, kept", u(streamed(one, now))],
-        ["Left to stream", u(left)],
-        ["New rate", span > 0 ? `${ratePerDay((left * BigInt(DAY)) / BigInt(span))} / day` : "·"],
-      ];
-    } else if (action === "clawback")
-      rows = [
-        ["DAO vote", "0 of 3"],
-        ["Recipient keeps", u(sum((x) => withdrawable(x, now)))],
-        ["Back to treasury", u(sum((x) => x.deposit - streamed(x, now)))],
-              ];
   }
 
-  const cta =
-    busy === "admin" ? "Signing…" :
-    action === "clawback" ? "Propose clawback" :
-    `Sign ${ACTIONS.find(([k]) => k === action)![1]}`;
+  const cta = busy === "admin" ? "Sign in wallet, then wait for a block…" : `Sign ${ACTIONS.find(([k]) => k === action)![1]}`;
 
   return (
     <main className={r.page}>
@@ -160,7 +120,7 @@ export function AdminView() {
         <div className={r.headText}>
           <h1 className={`${r.title} ah-display`}>Admin</h1>
         </div>
-        <Chip variant="owed">Sender or DAO only</Chip>
+        <Chip variant="owed">Sender only</Chip>
       </header>
 
       <div className={r.cols}>
@@ -198,24 +158,6 @@ export function AdminView() {
                   </div>
                 </div>
 
-                {action === "rebalance" && (
-                  <label className={f.field}>
-                    <span className="ah-label">New end date</span>
-                    <input type="date" className={s.input} value={end} min={toInput(t + DAY)} onChange={(e) => setEnd(e.target.value)} />
-                  </label>
-                )}
-
-                <label className={f.field}>
-                  <span className="ah-label">Reason {action === "pause" || action === "clawback" ? "" : "· optional"}</span>
-                  <textarea
-                    className={`${s.input} ${s.textarea}`}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    maxLength={140}
-                    placeholder={action === "clawback" ? "Milestone missed for six weeks" : "Builder on leave until January"}
-                  />
-                </label>
-
                 {rows.length > 0 && <Breakdown rows={rows} />}
 
                 {blocked && (
@@ -244,7 +186,7 @@ export function AdminView() {
                   <div key={x.id} className={s.settingsCard}>
                     <div className={s.settingsHead}>
                       <Link href={`/streams/${x.id}`} className={s.settingsName}>
-                        {contactName(x.recipient) ?? x.name}
+                        {x.name}
                       </Link>
                       <span className={s.headEnd}>
                         <TokenChip token={x.token} />

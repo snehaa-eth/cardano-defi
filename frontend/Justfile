@@ -1,9 +1,9 @@
-# Frontend component (Next.js) — streaming tokens dApp, mock overview
+# Frontend component (Next.js) — streaming tokens dApp on Preview and Preprod
 # Part of my-app
 #
-# Today every screen runs on mock data (src/lib/mock.ts, src/lib/store.tsx): no wallet, no chain,
-# no blueprint. When the stream validator lands, this component reads blueprint/plutus.json and
-# the root .env like every other consumer, and falls back gracefully when either is missing.
+# Streams are read from the chain and every action is a signed transaction. The app reads
+# blueprint/plutus.json (the stream validator) and the root .env (CARDANO_NETWORK, the default
+# network) like every other consumer, and falls back gracefully when either is missing.
 
 _install:
     @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
@@ -13,7 +13,7 @@ build: _install
     @npm run --silent typecheck
     @npm run --silent build
 
-# The stream maths (accrual, cliff, withdraw, cancel, pause, resume, rebalance).
+# The stream maths (accrual, cliff, withdraw, cancel, pause, resume).
 test: _install
     @npm run --silent test
 

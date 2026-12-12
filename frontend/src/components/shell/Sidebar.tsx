@@ -23,6 +23,7 @@ const NAV: { href: string; label: string; icon: ReactNode }[][] = [
     { href: "/dashboard", label: "Dashboard", icon: I(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11h14V9" /></>) },
     { href: "/streams", label: "Streams", icon: I(<><path d="M3 8c3-3 6 3 9 0s6 3 9 0" /><path d="M3 14c3-3 6 3 9 0s6 3 9 0" /></>) },
     { href: "/create", label: "Create", icon: I(<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>) },
+    { href: "/templates", label: "Templates", icon: I(<><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><path d="M17.5 14v7M14 17.5h7" /></>) },
     { href: "/payroll", label: "Payroll", icon: I(<><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14c2 .8 3 3 3 6" /></>) },
   ],
   [{ href: "/admin", label: "Admin", icon: I(<><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></>) }],

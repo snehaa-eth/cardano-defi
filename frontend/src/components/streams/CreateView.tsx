@@ -1,6 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ahead/Button";
 import { Breakdown, Modal, modalStyles as ms } from "@/components/modal/Modal";
@@ -14,11 +15,14 @@ import { amt, dayMonthYear, looksLikeAddress, shortAddress, tryRaw, withUnit } f
 import { NETWORKS } from "@/lib/networks";
 import { useStore } from "@/lib/store";
 import { feeOn, type Stream, type StreamToken } from "@/lib/stream";
+import { type StreamTemplate, spanLabel, templateById, TEMPLATES } from "@/lib/templates";
 import { testTicker } from "@/lib/tokens";
 import s from "./Streams.module.css";
 
 const DAY = 86_400;
-const CLIFFS = [0, 7, 30] as const;
+const CLIFFS = [0, 7, 30];
+/** "None", "7d", "6mo", "1y". */
+const cliffLabel = (d: number) => (d === 0 ? "None" : d >= 365 && d % 365 === 0 ? `${d / 365}y` : d >= 90 ? `${Math.round(d / 30.4)}mo` : `${d}d`);
 
 const toInput = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
 /** A date input's day at 00:00 UTC. */
@@ -31,6 +35,7 @@ const fromInput = (v: string) => Math.floor(Date.parse(`${v}T00:00:00Z`) / 1000)
  */
 export function CreateView() {
   const router = useRouter();
+  const params = useSearchParams();
   const { me, balances, busy, create, openWallet, network, script } = useStore();
   const [title, setTitle] = useState("");
   const [recipient, setRecipient] = useState("");
@@ -41,13 +46,30 @@ export function CreateView() {
   const [cliffDays, setCliffDays] = useState<number>(0);
   const [review, setReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [template, setTemplate] = useState<StreamTemplate | null>(null);
 
-  // Dates default to today → today + 30, set on the client so server and browser agree.
+  /** One click fills the form with a template's terms, starting today. Everything stays editable. */
+  const applyTemplate = (t: StreamTemplate) => {
+    const now = Math.floor(Date.now() / 1000);
+    setTemplate(t);
+    setTitle(t.name);
+    setToken(t.token);
+    setAmount(t.amount);
+    setStartDate(toInput(now));
+    setEndDate(toInput(now + t.days * DAY));
+    setCliffDays(t.cliffDays);
+  };
+
+  // Dates default to today → today + 30, set on the client so server and browser agree; ?template=… fills the rest.
   useEffect(() => {
+    const t = templateById(params.get("template"));
+    if (t) return applyTemplate(t);
     const today = Math.floor(Date.now() / 1000);
     setStartDate(toInput(today));
     setEndDate(toInput(today + 30 * DAY));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
+  const cliffs = CLIFFS.includes(cliffDays) ? CLIFFS : [...CLIFFS, cliffDays].sort((a, b) => a - b);
 
   const raw = tryRaw(amount);
   // A stream that starts today starts now, not at midnight: otherwise part of it would be accrued on creation.
@@ -109,6 +131,34 @@ export function CreateView() {
           <h1 className={`${r.title} ah-display`}>Create stream</h1>
         </div>
       </header>
+
+      <section className={s.tplStrip} aria-label="Start from a template">
+        <span className={s.tplStripLabel}>Start from a template</span>
+        <div className={s.tplChips}>
+          {TEMPLATES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={s.tplChip}
+              style={{ ["--tint" as string]: t.tint }}
+              aria-pressed={template?.id === t.id}
+              onClick={() => applyTemplate(t)}
+              title={`${t.amount} ${t.token} over ${spanLabel(t.days)}${t.cliffDays ? `, ${spanLabel(t.cliffDays)} cliff` : ""}`}
+            >
+              {t.title}
+            </button>
+          ))}
+          <Link href="/templates" className={s.tplAll}>
+            All templates →
+          </Link>
+        </div>
+        {template && (
+          <p className={s.tplNote} role="status">
+            Filled from <b>{template.title}</b>: {Number(template.amount).toLocaleString("en-US")} {template.token} over {spanLabel(template.days)}
+            {template.cliffDays ? `, ${spanLabel(template.cliffDays)} cliff` : ", no cliff"}. Add the recipient and change anything before you sign.
+          </p>
+        )}
+      </section>
 
       <div className={r.cols}>
         <div className={r.col}>
@@ -180,9 +230,9 @@ export function CreateView() {
               <div className={f.field}>
                 <span className="ah-label">Cliff</span>
                 <div className={f.segment} role="group" aria-label="Cliff">
-                  {CLIFFS.map((d) => (
+                  {cliffs.map((d) => (
                     <Button key={d} size="small" kind={cliffDays === d ? "ticket" : "outline"} aria-pressed={cliffDays === d} onClick={() => setCliffDays(d)}>
-                      {d === 0 ? "None" : `${d}d`}
+                      {cliffLabel(d)}
                     </Button>
                   ))}
                 </div>

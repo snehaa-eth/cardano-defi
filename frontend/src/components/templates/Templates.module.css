@@ -1,0 +1,133 @@
+/* Templates: the landing's pastel cards, one per agreement, grouped; each with its terms, a schedule bar and a
+   black "Use template" pill. Everything rises in, staggered. */
+.page { gap: 36px; }
+.page > * { animation: tplRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.page > :nth-child(2) { animation-delay: 0.06s; }
+.page > :nth-child(3) { animation-delay: 0.12s; }
+.page > :nth-child(4) { animation-delay: 0.18s; }
+.page > :nth-child(5) { animation-delay: 0.24s; }
+@keyframes tplRise { from { opacity: 0; transform: translate3d(0, 22px, 0); } to { opacity: 1; transform: none; } }
+
+.hero { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
+.kicker {
+  width: fit-content;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #eef0ec;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4b4f4b;
+}
+.sub { margin: 0; color: #6e726e; font-size: 16px; line-height: 1.5; }
+
+.group { display: flex; flex-direction: column; gap: 16px; }
+.groupHead { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.groupTitle { display: inline-flex; align-items: center; gap: 10px; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.03em; }
+.groupIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 2px solid #0f0f0f;
+  background: #fbe74e;
+  font-size: 16px;
+}
+.groupBlurb { margin: 0; color: #6e726e; font-size: 14.5px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--tint);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+}
+.card:hover { transform: translateY(-4px) rotate(-0.4deg); box-shadow: 0 6px 0 #0f0f0f; }
+.cardTitle { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }
+.pitch { margin: 0; font-size: 14.5px; line-height: 1.5; color: #2b2f2b; flex: 1; }
+.terms { display: flex; flex-wrap: wrap; gap: 6px; }
+.term {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.75);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline { display: flex; flex-direction: column; gap: 6px; }
+.track { position: relative; height: 14px; border: 2px solid #0f0f0f; border-radius: 999px; background: #ffffff; overflow: hidden; }
+.cliff {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: repeating-linear-gradient(-45deg, #0f0f0f 0 2px, transparent 2px 7px);
+  opacity: 0.35;
+}
+.flow {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(90deg, #05c92f 0 14px, #03a826 14px 28px);
+  background-size: 28px 100%;
+  animation: tplFlow 1.2s linear infinite;
+}
+@keyframes tplFlow { to { background-position: 28px 0; } }
+.ticks { position: relative; display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; color: #4b4f4b; }
+.tickMid { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+
+.use {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  height: 44px;
+  padding: 0 18px 0 8px;
+  border-radius: 999px;
+  background: #0f0f0f;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: none;
+  transition: transform 0.2s ease;
+}
+.use:hover { color: #ffffff; transform: translateX(3px); }
+.useDot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #05c92f;
+  color: #0f0f0f;
+  font-size: 15px;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.use:hover .useDot,
+.custom:hover .useDot { transform: rotate(-45deg); }
+
+.custom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-radius: 24px;
+  border: 2px dashed #c9ccc4;
+  color: #0f0f0f;
+  text-decoration: none;
+  font-size: 16px;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.custom:hover { background: #f3f4f0; border-color: #0f0f0f; color: #0f0f0f; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page > *, .flow { animation: none; }
+  .card:hover { transform: none; }
+}

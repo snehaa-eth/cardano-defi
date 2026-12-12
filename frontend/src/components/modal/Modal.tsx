@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import s from "./Modal.module.css";
 
 /**
- * A modal: the surface panel with an ink outline, over the ground dimmed to 80%. Escape and the backdrop close it;
- * focus moves into it on open. One label line, one title, then the body.
+ * A modal: a white card with an ink outline, centred over the dimmed page. Escape and the backdrop close it; focus
+ * moves into it on open and the page behind stops scrolling. Rendered into <body>, so no animated or clipped parent
+ * (the page's rise-in wrapper, a card) can trap it. One label line, one title, then the body.
  */
 export function Modal({
   label,
@@ -21,13 +23,22 @@ export function Modal({
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   useEffect(() => {
+    if (!mounted) return;
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", key);
     panel.current?.querySelector<HTMLElement>("button, input, select, textarea")?.focus();
-    return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
-  return (
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", key);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose, mounted]);
+  if (!mounted) return null;
+  return createPortal(
     <div className={s.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={panel} className={`${s.panel} ${wide ? s.wide : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <header className={s.head}>
@@ -41,7 +52,8 @@ export function Modal({
         </header>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

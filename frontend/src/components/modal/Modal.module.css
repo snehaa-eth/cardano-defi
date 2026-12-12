@@ -99,3 +99,56 @@
 @keyframes settle { from { opacity: 0; transform: translateY(16px) scale(0.97); } to { opacity: 1; transform: none; } }
 .backdrop { animation: fade 180ms var(--ah-ease) both; }
 .backdrop > .panel { animation: settle 280ms var(--ah-spring) both; }
+
+/* ---- Hyperfluid: the landing's card look. A dark, blurred backdrop; a white card with a black outline and the
+   offset shadow of the toasts; it rises in. Portalled to <body>, so it sits outside .frame: the tokens it uses are
+   re-set here. ---- */
+.backdrop {
+  --ah-surface: #ffffff;
+  --ah-sunk: #f1f2ee;
+  --ah-ink: #0f0f0f;
+  --ah-ink-2: #4b4f4b;
+  --ah-ink-3: #6e726e;
+  --ah-font-sans: var(--font-space-grotesk, "Space Grotesk"), -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --ah-font-mono: var(--ah-font-sans);
+  --ah-wdth-mono: 100;
+  --ah-wdth-display: 100;
+  --ah-r-panel: 26px;
+  --ah-r-inner: 16px;
+  z-index: 90;
+  background: rgb(15 15 15 / 0.42);
+  backdrop-filter: blur(6px);
+  font-family: var(--ah-font-sans);
+  font-variation-settings: normal;
+  color: var(--ah-ink);
+  -webkit-font-smoothing: antialiased;
+  animation: modalFade 0.22s ease both;
+}
+.panel {
+  gap: var(--ah-s5, 20px);
+  padding: 28px;
+  border: 2px solid #0f0f0f;
+  outline: 0;
+  box-shadow: 0 8px 0 #0f0f0f, 0 30px 60px rgb(15 15 15 / 0.22);
+  animation: modalRise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.title { font-weight: 700; font-size: 26px; line-height: 1.15; letter-spacing: -0.03em; }
+.close { width: 36px; height: 36px; border-radius: 999px; background: #eef0ec; font-size: 20px; }
+.close:hover { background: #ffcadc; }
+.sum { padding: 6px 18px; }
+.sumRow { gap: 16px; }
+.sumRow dt { font-size: 15px; }
+.sumRow dd { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.sumTotal dd { font-size: 22px; letter-spacing: -0.02em; }
+.note { font-size: 14px; line-height: 1.5; }
+.actions { gap: 10px; }
+@keyframes modalFade { from { opacity: 0; } }
+@keyframes modalRise { from { opacity: 0; transform: translateY(18px) scale(0.97); } }
+@media (max-width: 520px) {
+  .backdrop { align-items: flex-end; padding: 12px; }
+  .panel { padding: 22px; }
+  .actions > * { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backdrop, .panel { animation: none; }
+}

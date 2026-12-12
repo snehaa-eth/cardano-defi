@@ -22,8 +22,8 @@
   --ah-accent: #05c92f;
   --ah-on-accent: #0f0f0f;
   --ah-accent-edge: #0f0f0f;
-  /* type: the landing's stacks, no width axis */
-  --ah-font-sans: "Segoe UI Variable Text", "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  /* type: the brand face, Space Grotesk, no width axis */
+  --ah-font-sans: var(--font-space-grotesk, "Space Grotesk"), -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   /* one family everywhere, like the landing: labels and figures too (tabular figures keep columns aligned) */
   --ah-font-mono: var(--ah-font-sans);
   --ah-wdth-display: 100;
@@ -38,6 +38,7 @@
   color-scheme: light;
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr);
+  transition: grid-template-columns 0.38s cubic-bezier(0.22, 1, 0.36, 1);
   min-height: 100vh;
   background: #ffffff;
   color: var(--ah-ink);
@@ -74,7 +75,7 @@
   font-weight: 700;
   font-size: 22px;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
   animation: hfShellRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .brand:hover { color: #0f0f0f; }
@@ -155,6 +156,60 @@
   animation: hfShellPulse 2.2s ease-in-out infinite;
 }
 
+/* ----- Sidebar head, the slide to icons, and log out ----- */
+.sideHead { display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s2); }
+.collapse {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: #eef0ec;
+  color: #0f0f0f;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.collapse:hover { background: #c8ebcf; }
+.collapse:active { transform: scale(0.92); }
+.collapse svg { transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+.label { white-space: nowrap; transition: opacity 0.2s ease; }
+
+.logout {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s3);
+  height: 46px;
+  padding: 0 var(--ah-s4);
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0f0f0f;
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.logout:hover { background: #ffcadc; }
+.logout:active { transform: scale(0.97); }
+.logout svg { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.logout:hover svg { transform: translateX(-3px); }
+
+/* Collapsed: an 84px rail of icons. The frame's column follows the sidebar's state. */
+.frame:has(.side[data-collapsed]) { grid-template-columns: 84px minmax(0, 1fr); }
+.side[data-collapsed] { padding-inline: 14px; }
+.side[data-collapsed] .sideHead { flex-direction: column; gap: var(--ah-s3); }
+.side[data-collapsed] .brand { padding: 0; }
+.side[data-collapsed] .collapse svg { transform: rotate(180deg); }
+.side[data-collapsed] .label { opacity: 0; width: 0; overflow: hidden; }
+.side[data-collapsed] .navLink,
+.side[data-collapsed] .logout { justify-content: center; gap: 0; padding: 0; }
+.side[data-collapsed] .sideFoot { margin-inline: -14px; padding-inline: 14px; }
+.side[data-collapsed] .sideFoot > div:nth-child(2),
+.side[data-collapsed] .netNote { display: none; }
+
 /* ----- Top bar and the page column ----- */
 .column { min-width: 0; display: flex; flex-direction: column; }
 .topbar {
@@ -232,6 +287,14 @@
   .sideFoot > div:nth-child(2) { width: auto; }
   .sideFoot > :first-child,
   .netNote { display: none; }
+  .frame:has(.side[data-collapsed]) { grid-template-columns: minmax(0, 1fr); }
+  .side[data-collapsed] { padding-inline: var(--ah-s4); }
+  .side[data-collapsed] .sideHead { flex-direction: row; }
+  .side[data-collapsed] .label { opacity: 1; width: auto; }
+  .side[data-collapsed] .sideFoot > div:nth-child(2) { display: flex; }
+  .collapse { display: none; }
+  .logout { width: 40px; height: 40px; padding: 0; justify-content: center; background: #eef0ec; }
+  .logout .label { display: none; }
   .topbar { padding: var(--ah-s2) var(--ah-s4); flex-wrap: wrap; position: static; }
   .foot { margin: 0 var(--ah-s4); flex-direction: column; gap: var(--ah-s1); }
 }

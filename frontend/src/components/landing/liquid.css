@@ -1,40 +1,13 @@
-/* Hyperfluid's liquid motion, shared by the landing page and the app: the logo's tank sloshing and filling, and
+/* Hyperfluid's liquid motion, shared by the landing page and the app: the logo's rippling crossbar, and
    the flowing waves with rising bubbles. Imported by HyperfluidMark and LiquidWaves themselves, so it comes along
    wherever they render. Decorative only; reduced-motion settings still everything. */
 
-/* ----- Logo mark: sloshing level, two flowing waves, a falling drop and its ripple ----- */
-.hf-liquid-mark__wave { animation: hfMarkWave 2.4s linear infinite; }
-.hf-liquid-mark__wave--back { animation-duration: 3.6s; animation-direction: reverse; }
-.hf-liquid-mark__level { animation: hfMarkLevel 3.2s ease-in-out infinite alternate; }
-.hf-liquid-mark__drop,
-.hf-liquid-mark__ripple,
-.hf-liquid-mark__bubble { transform-box: fill-box; transform-origin: 50% 50%; }
-.hf-liquid-mark__drop { animation: hfMarkDrop 3.2s cubic-bezier(0.55, 0, 0.75, 0.4) infinite; }
-.hf-liquid-mark__ripple { opacity: 0; animation: hfMarkRipple 3.2s ease-out infinite; }
-.hf-liquid-mark__bubble { opacity: 0; animation: hfMarkBubble 2.8s ease-in infinite; }
-.hf-liquid-mark__bubble--2 { animation-delay: 1.4s; animation-duration: 3.4s; }
-
-@keyframes hfMarkWave { from { transform: translateX(0); } to { transform: translateX(36px); } }
-@keyframes hfMarkLevel { from { transform: translateY(1.5px); } to { transform: translateY(-2.5px); } }
-@keyframes hfMarkDrop {
-  0%   { transform: translateY(-8px) scale(0.6); opacity: 0; }
-  14%  { transform: translateY(0) scale(1); opacity: 1; }
-  34%  { transform: translateY(0) scale(1); opacity: 1; }
-  54%  { transform: translateY(24px) scale(0.92, 1.12); opacity: 1; }
-  58%  { transform: translateY(28px) scale(0.5); opacity: 0; }
-  100% { transform: translateY(28px) scale(0.5); opacity: 0; }
-}
-@keyframes hfMarkRipple {
-  0%, 55% { transform: scale(0.3); opacity: 0; }
-  60%     { transform: scale(0.5); opacity: 1; }
-  88%     { transform: scale(1.35); opacity: 0; }
-  100%    { transform: scale(1.35); opacity: 0; }
-}
-@keyframes hfMarkBubble {
-  0%   { transform: translateY(0) scale(0.6); opacity: 0; }
-  20%  { opacity: 0.9; }
-  85%  { transform: translateY(-20px) scale(1); opacity: 0.8; }
-  100% { transform: translateY(-24px) scale(1.2); opacity: 0; }
+/* ----- Logo mark: the H's wave crossbar ripples, flipping its curve back and forth like water ----- */
+.hf-flow-mark__wave { transform-box: fill-box; transform-origin: 50% 50%; }
+.hf-flow-mark--animated .hf-flow-mark__wave { animation: hfFlowWave 2.6s ease-in-out infinite; }
+@keyframes hfFlowWave {
+  0%, 100% { transform: scaleY(1); }
+  50%      { transform: scaleY(-1); }
 }
 
 /* ----- Flowing waves and rising bubbles (hero bottom, and a band above the footer) ----- */
@@ -129,8 +102,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hf-liquid-mark *, .accord-hf-waves * { animation: none !important; }
-  .hf-liquid-mark__drop { opacity: 1; }
+  .hf-flow-mark *, .accord-hf-waves * { animation: none !important; }
 }
 
 /* The app sidebar's foot: a shallow pool behind the network switch, two bubbles rising out of it. */

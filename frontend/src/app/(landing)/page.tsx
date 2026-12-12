@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { FloatingGetStartedButton } from "@/components/landing/FloatingGetStartedButton";
-import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { LandingHero } from "@/components/landing/LandingHero";
 import { LiquidWaves } from "@/components/landing/LiquidWaves";
@@ -37,8 +36,6 @@ export default function LandingPage() {
       </main>
 
       <LiquidWaves variant="band" />
-
-      <LandingFooter onGetStarted={(role) => handleGetStarted(role)} />
     </div>
   );
 }

@@ -82,7 +82,6 @@ interface Store {
   /** The action in flight, by stream ID (or "create" / "batch" / "all" / "admin" / "faucet"). */
   busy: string | null;
   lastTx: LastTx | null;
-  dismissTx: () => void;
   withdraw: (id: string) => Promise<void>;
   /** Every withdrawable stream in one transaction (up to 5). */
   withdrawAll: (ids: string[]) => Promise<void>;
@@ -430,7 +429,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       refresh,
       busy,
       lastTx,
-      dismissTx: () => setLastTx(null),
       withdraw: (id) => withdrawIds(id, [id]),
       withdrawAll: (ids) => withdrawIds("all", ids),
       cancel: async (id) => {

@@ -10,6 +10,7 @@ import { bestMilestone, flowPerDay, historyFeed, pickLanes, ratio, sampleLanes }
 import { PersonalTank, ProtocolTank, TankSkeleton } from "./Hero";
 import { NetCard, ProtocolFlowCard } from "./NetCard";
 import { SampleCard, StreamsCard } from "./StreamsCard";
+import { StatTiles } from "./StatTiles";
 import d from "./Dashboard.module.css";
 
 const sumOf = (list: Stream[], fn: (x: Stream) => bigint) => list.reduce((a, x) => a + fn(x), 0n);
@@ -192,6 +193,7 @@ export function DashboardView({
           Faucet: {faucetError}
         </p>
       )}
+      <StatTiles protocol={protocol} now={t} loading={loading} networkLabel={net} />
       {below}
     </main>
   );

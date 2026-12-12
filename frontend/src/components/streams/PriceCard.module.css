@@ -41,7 +41,7 @@
 
 /* ---- The mini line: what it would sell for each day until the end (rising to the wait amount). */
 .chart { display: flex; flex-direction: column; gap: 4px; }
-.plot { position: relative; height: 76px; }
+.plot { position: relative; height: 76px; transition: height 300ms var(--ah-ease, ease-out); }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .target { stroke: color-mix(in srgb, var(--hf-ink, #0f0f0f) 35%, transparent); stroke-width: 1; stroke-dasharray: 3 4; fill: none; }
 .area { fill: color-mix(in srgb, var(--hf-yellow, #fbe74e) 75%, transparent); transition: d 300ms var(--ah-ease, ease-out); animation: fadeIn 600ms ease-out both; }
@@ -147,6 +147,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .area, .line, .now, .end, .chip, .tip, .disclosure > summary::after { transition: none; animation: none; }
+  .plot, .area, .line, .now, .end, .chip, .tip, .disclosure > summary::after { transition: none; animation: none; }
   .now::after { animation: none; display: none; }
 }

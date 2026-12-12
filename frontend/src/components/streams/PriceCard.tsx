@@ -60,6 +60,13 @@ export function PriceCard({ stream: m, view = "viewer" }: { stream: Stream; view
   const chars = Math.max(formatTicker(tokens(v.fairValue)).length, formatTicker(tokens(w.value)).length);
   const endLabel = v.until !== null ? (new Date(v.until * 1000).getUTCFullYear() === new Date(now * 1000).getUTCFullYear() ? dayMonth(v.until) : dayMonthYear(v.until)) : "";
   const nothingEarned = full && w.earned === 0n;
+  // Shown in cents, so the tiles, the gap and the math rows add up on screen: gap = wait − sell as displayed, the
+  // time cost rounded to the nearest cent and the risk cost the rest (each within a cent of its exact value).
+  const CENT = 10_000n;
+  const cents = (x: bigint) => (x / CENT) * CENT;
+  const shownGap = cents(w.value) - cents(v.fairValue);
+  const shownTime = shownGap === 0n ? 0n : ((w.timeCost + CENT / 2n) / CENT) * CENT > shownGap ? shownGap : ((w.timeCost + CENT / 2n) / CENT) * CENT;
+  const shownRisk = shownGap - shownTime;
   const trust = trustOf(a.hazard);
   const trustLabel = TRUST_PRESETS.find((t) => t.id === trust)?.label ?? "custom";
 
@@ -81,13 +88,15 @@ export function PriceCard({ stream: m, view = "viewer" }: { stream: Stream; view
             <div className={`${p.tile} ${p.wait}`}>
               <span className={p.kicker}>
                 <i aria-hidden="true" />
-                Wait until {endLabel}
+                Wait
               </span>
               <Ticker className={p.big} value={tokens(w.value)} decimals={2} roll={2} />
-              <span className={p.unit}>{m.token} by then</span>
+              <span className={p.unit}>
+                {m.token} on {endLabel}
+              </span>
             </div>
-            <span className={p.gap} aria-label={`Selling now costs ${u(w.gap)}, ${pct(w.gapPct)}`}>
-              −{gapAmt(w.gap)} {m.token} <span>· {pct(w.gapPct)}</span>
+            <span className={p.gap} aria-label={`Selling now costs ${u(shownGap)}, ${pct(w.gapPct)}`}>
+              −{gapAmt(shownGap === 0n ? w.gap : shownGap)} {m.token} <span>· {pct(w.gapPct)}</span>
             </span>
           </div>
           <p className={p.gapCaption}>the price of getting it today</p>
@@ -157,15 +166,15 @@ export function PriceCard({ stream: m, view = "viewer" }: { stream: Stream; view
           {full && (
             <>
               <dt>Still to come</dt>
-              <dd>{amt(w.toCome, "headline")}</dd>
+              <dd>{amt(cents(w.value) - cents(w.earned), "headline")}</dd>
               <dt className={p.total}>If you wait until {endLabel}</dt>
               <dd className={p.total}>{amt(w.value, "headline")}</dd>
               <dt>Waiting cost · {rate}%/yr</dt>
-              <dd className={p.minus}>−{amt(w.timeCost, "headline")}</dd>
+              <dd className={p.minus}>−{amt(shownTime, "headline")}</dd>
               <dt>
                 Stop risk · {trustLabel}, {hazard}%/yr
               </dt>
-              <dd className={p.minus}>−{amt(w.riskCost, "headline")}</dd>
+              <dd className={p.minus}>−{amt(shownRisk, "headline")}</dd>
               <dt className={p.total}>Sell now</dt>
               <dd className={p.total}>{amt(v.fairValue, "headline")}</dd>
             </>
@@ -210,7 +219,10 @@ function ValueLine({ stream: m, now, v, a, endLabel }: { stream: Stream; now: nu
   if (pts.length < 2 || v.until === null) return null;
   const top = Number(v.wait.value);
   if (top <= 0) return null;
-  const span = Math.max(0.3, (v.wait.gapPct / 100) * 1.2);
+  // The drop is to scale: a ≥12% gap uses the full 76px, a tiny one a calm 28px strip with an almost flat line.
+  const g = v.wait.gapPct / 100;
+  const span = Math.max(g, 0.12) * 1.1;
+  const plotH = Math.round(28 + 48 * Math.min(1, g / 0.12));
   const lo = top * (1 - span);
   const W = 300;
   const H = 76;
@@ -227,7 +239,7 @@ function ValueLine({ stream: m, now, v, a, endLabel }: { stream: Stream; now: nu
 
   return (
     <figure className={p.chart} style={{ margin: 0 }} aria-label={`Value rises from ${amt(v.fairValue, "headline")} today to ${amt(v.wait.value, "headline")} ${m.token} on ${endLabel}, if the sender keeps paying.`}>
-      <div className={p.plot}>
+      <div className={p.plot} style={{ height: plotH }}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
           <path className={p.area} d={area} style={pathStyle(area)} />
           <line className={p.target} x1={X0} x2={X1} y1={Y0} y2={Y0} vectorEffect="non-scaling-stroke" />
@@ -238,7 +250,7 @@ function ValueLine({ stream: m, now, v, a, endLabel }: { stream: Stream; now: nu
       </div>
       <figcaption className={p.axis}>
         <b>Today</b>
-        <span className={p.key}>price of selling early</span>
+        <span className={p.key}>sell-early gap</span>
         <b>{endLabel}</b>
       </figcaption>
     </figure>

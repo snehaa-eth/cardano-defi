@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Stream } from "../../lib/stream.ts";
-import { activityFeed, ago, bestMilestone, flowPerDay, incomingShare, laneOf, milestoneOf, pickLanes, tiltOf } from "./dashMath.ts";
+import { activityFeed, ago, bestMilestone, flowPerDay, historyFeed, incomingShare, laneOf, milestoneOf, pickLanes, sampleLanes } from "./dashMath.ts";
 
 const DAY = 86_400;
 const T0 = 1_800_000_000;
@@ -45,22 +45,12 @@ test("flowPerDay: real rates in and out, paused streams count zero", () => {
   assert.equal(f.net, 80n * M);
   assert.equal(f.inCount, 1);
   assert.equal(f.outCount, 1);
-  // In heavier: the left side drops, so the beam turns anticlockwise (negative), 80% of 8°.
-  assert.equal(f.tilt, -6.4);
 });
 
 test("flowPerDay: no wallet, nothing", () => {
   const f = flowPerDay([stream()], null, T0 + DAY);
   assert.equal(f.inPerDay, 0n);
-  assert.equal(f.tilt, 0);
-});
-
-test("tiltOf: clamped to ±max, level when balanced or empty", () => {
-  assert.equal(tiltOf(0n, 0n), 0);
-  assert.equal(tiltOf(5n, 5n), 0);
-  assert.equal(tiltOf(0n, 9n), 8);
-  assert.equal(tiltOf(9n, 0n), -8);
-  assert.equal(tiltOf(10n, 5n, 10), -5);
+  assert.equal(f.net, 0n);
 });
 
 test("laneOf: share, cliff position, day and nominal rate", () => {
@@ -110,6 +100,32 @@ test("activityFeed: newest first across streams, capped", () => {
   const feed = activityFeed([a, b], 2);
   assert.deepEqual(feed.map((e) => e.txHash), ["bb", "cc"]);
   assert.equal(feed[1]!.stream.id, b.id);
+});
+
+test("historyFeed: only withdraw / pause / resume / cancel, newest first, capped", () => {
+  const a = stream({
+    events: [
+      { kind: "created", time: T0, amount: 1n, txHash: "aa", note: "" },
+      { kind: "withdraw", time: T0 + 50, amount: 1n, txHash: "bb", note: "" },
+      { kind: "update", time: T0 + 60, amount: null, txHash: "dd", note: "" },
+    ],
+  });
+  const b = stream({ events: [{ kind: "pause", time: T0 + 20, amount: null, txHash: "cc", note: "" }, { kind: "resume", time: T0 + 30, amount: null, txHash: "ee", note: "" }] });
+  assert.deepEqual(historyFeed([a, b]).map((e) => e.txHash), ["bb", "ee", "cc"]);
+  assert.deepEqual(historyFeed([a, b], 1).map((e) => e.txHash), ["bb"]);
+});
+
+test("sampleLanes: unfinished protocol streams, read-only, running first, capped", () => {
+  const now = T0 + 3 * DAY;
+  const list = [
+    stream({ pausedAt: T0 + DAY }),
+    stream({ sender: OTHER, recipient: OTHER }),
+    stream({ nft: { policyId: "p", assetName: "a", burned: true } }),
+  ];
+  const lanes = sampleLanes(list, now, 3);
+  assert.deepEqual(lanes.map((l) => l.state), ["streaming", "paused"]);
+  assert.ok(lanes.every((l) => l.direction === "view"));
+  assert.equal(sampleLanes(list, now, 1).length, 1);
 });
 
 test("ago: relative time", () => {

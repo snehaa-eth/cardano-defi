@@ -17,8 +17,10 @@ import { Ticker, tokens } from "@/components/motion/Ticker";
 import { amt, clock, dayMonthYear, ratePerDay, weekdayDayMonth, withUnit } from "@/lib/format";
 import { useNow, useStore } from "@/lib/store";
 import { dayOf, feeOn, locked, nftLabel, ratePerDayRaw, role, roles, state, streamed, unstreamed, withdrawable, type Stream } from "@/lib/stream";
+import { PriceCard } from "./PriceCard";
 import { STATE_CHIP } from "./StreamList";
 import s from "./Streams.module.css";
+import { ShareStream } from "@/components/public/ShareStream";
 
 /** Screen 4 · Stream Detail, the most important screen. */
 export function StreamDetail({ id }: { id: string }) {
@@ -50,7 +52,7 @@ export function StreamDetail({ id }: { id: string }) {
 }
 
 function Detail({ m }: { m: Stream }) {
-  const { me, busy } = useStore();
+  const { me, busy, network } = useStore();
   const now = useNow(100);
   const who = role(m, me);
   const can = roles(m, me);
@@ -71,6 +73,7 @@ function Detail({ m }: { m: Stream }) {
           <>
             <Chip variant={variant}>{label}</Chip>
             <TokenChip token={m.token} />
+            <ShareStream id={m.id} network={network} />
             {can.sender && can.recipient ? (
               <Chip tone="mint">You send &amp; receive</Chip>
             ) : (
@@ -87,6 +90,7 @@ function Detail({ m }: { m: Stream }) {
         </div>
         <div className={r.col}>
           <Figures m={m} now={now} />
+          <PriceCard stream={m} view={can.recipient ? "holder" : can.sender ? "sender" : "viewer"} />
           <Panel title="Stream NFT" right={<Link href={`/streams/${m.id}/nft`}>Open →</Link>}>
             <Link href={`/streams/${m.id}/nft`} aria-label={`Open Stream NFT ${nftLabel(m.id)}`} className={s.nftLink}>
               <StreamNft stream={m} now={now} small />

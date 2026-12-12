@@ -1,0 +1,83 @@
+/* The dashboard's one yellow card: net flow (or the protocol's flow). Space-between, so it never shows a yellow hole
+   beside a taller tank. On phones it folds to a single ~64px strip. */
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  min-height: 320px;
+  padding: 28px;
+  border-radius: 24px;
+  background: #fbe74e;
+  color: #0f0f0f;
+}
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(15 15 15 / 0.72);
+}
+.liveDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0f0f0f;
+  flex: 0 0 auto;
+  animation: netPulse 2s ease-in-out infinite;
+}
+@keyframes netPulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(15 15 15 / 0.35); } 60% { box-shadow: 0 0 0 6px rgb(15 15 15 / 0); } }
+
+.main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.big { font-size: 40px; line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.unit { font-size: 15px; font-weight: 600; color: rgb(15 15 15 / 0.72); }
+.across { font-size: 14px; color: rgb(15 15 15 / 0.72); }
+
+.sides { display: flex; flex-direction: column; gap: 16px; }
+.side { display: flex; flex-direction: column; gap: 8px; }
+.sideHead { display: flex; align-items: baseline; gap: 8px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.sideHead b { font-weight: 650; }
+.sideLabel { width: 28px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgb(15 15 15 / 0.72); }
+.sideNote { margin-left: auto; font-size: 12.5px; color: rgb(15 15 15 / 0.72); }
+.bar { height: 8px; border-radius: 999px; background: rgb(255 255 255 / 0.6); overflow: hidden; }
+.bar span { display: block; height: 100%; border-radius: 999px; transform-origin: left center; transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.side[data-tone="in"] .bar span { background: #05c92f; }
+.side[data-tone="out"] .bar span { background: #ff8fb4; }
+
+.sec { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .card { min-height: 0; }
+}
+/* Phones: one row, the net figure left and the two sides (or the per-second rate) right. */
+@media (max-width: 640px) {
+  .card {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 12px;
+    min-height: 64px;
+    padding: 12px 20px;
+  }
+  .kicker, .across, .bar, .sideNote { display: none; }
+  .main { flex: 1 1 auto; gap: 4px; flex-wrap: nowrap; white-space: nowrap; }
+  .netWord { display: none; }
+  .big { font-size: 24px; }
+  .unit { font-size: 13px; }
+  .sides { flex-direction: column; align-items: flex-end; gap: 2px; }
+  .side { gap: 0; }
+  .sideHead { gap: 6px; font-size: 13px; white-space: nowrap; }
+  .sideLabel { width: auto; font-size: 11px; }
+  /* The per-second ticker only where the sides aren't shown (the protocol strip). */
+  .sides ~ .sec { display: none; }
+  .sec { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveDot { animation: none; }
+  .bar span { transition: none; }
+}

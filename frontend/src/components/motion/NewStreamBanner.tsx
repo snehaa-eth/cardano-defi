@@ -1,7 +1,8 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { publicStreamUrl } from "@/components/public/streamData";
 import { shortHash } from "@/lib/format";
 import { txUrl } from "@/lib/networks";
 import { useStore } from "@/lib/store";
@@ -10,7 +11,8 @@ import s from "./NewStreamBanner.module.css";
 /**
  * On a stream's page opened with ?new=1 (right after create): "Stream live · NFT minted · tx ↗ · Copy claim link".
  * The claim link is this site's absolute /claim: the recipient opens it, connects the wallet holding the NFT and
- * withdraws. Dismissing drops ?new=1 from the URL. Uses useSearchParams: render it inside <Suspense>.
+ * withdraws. "Share public link" copies the stream's public page, /s/<id>?network=…, which anyone can open without a
+ * wallet. Dismissing drops ?new=1 from the URL. Uses useSearchParams: render it inside <Suspense>.
  */
 export function NewStreamBanner({ txHash }: { txHash?: string }) {
   const params = useSearchParams();
@@ -18,14 +20,16 @@ export function NewStreamBanner({ txHash }: { txHash?: string }) {
   const pathname = usePathname();
   const { network } = useStore();
   const [hidden, setHidden] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const routeParams = useParams<{ id?: string }>();
+  const streamId = typeof routeParams?.id === "string" ? decodeURIComponent(routeParams.id) : null;
+  const [copied, setCopied] = useState<"claim" | "public" | null>(null);
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   if (hidden || params.get("new") !== "1") return null;
 
-  const copy = async () => {
-    const link = `${window.location.origin}/claim`;
+  const copy = async (which: "claim" | "public") => {
+    const link = which === "public" && streamId ? publicStreamUrl(window.location.origin, streamId, network) : `${window.location.origin}/claim`;
     try {
       await navigator.clipboard.writeText(link);
     } catch {
@@ -39,9 +43,9 @@ export function NewStreamBanner({ txHash }: { txHash?: string }) {
       document.execCommand("copy");
       ta.remove();
     }
-    setCopied(true);
+    setCopied(which);
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setCopied(false), 1800);
+    timer.current = window.setTimeout(() => setCopied(null), 1800);
   };
 
   const dismiss = () => {
@@ -69,7 +73,20 @@ export function NewStreamBanner({ txHash }: { txHash?: string }) {
         )}
       </span>
       <span className={s.actions}>
-        <button type="button" className={`${s.copy} ${copied ? s.copied : ""}`} onClick={copy} aria-label={copied ? "Claim link copied" : "Copy claim link for the recipient"}>
+        {streamId && (
+          <button
+            type="button"
+            className={`${s.copy} ${s.share} ${copied === "public" ? s.copied : ""}`}
+            onClick={() => copy("public")}
+            aria-label={copied === "public" ? "Public link copied" : "Copy the stream's public link (no wallet needed to view)"}
+          >
+            <span className={s.idle}>Share public link</span>
+            <span className={s.done} aria-hidden="true">
+              Copied ✓
+            </span>
+          </button>
+        )}
+        <button type="button" className={`${s.copy} ${copied === "claim" ? s.copied : ""}`} onClick={() => copy("claim")} aria-label={copied === "claim" ? "Claim link copied" : "Copy claim link for the recipient"}>
           <span className={s.idle}>Copy claim link</span>
           <span className={s.done} aria-hidden="true">
             Copied ✓

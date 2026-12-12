@@ -54,6 +54,32 @@ function Burst({ id }: { id: string }) {
   );
 }
 
+/** Where each milestone already cheered is kept, so the toast shows once per milestone per browser. */
+const MILESTONE_KEY = "hf.dash.milestone";
+
+/** 🎉 a round number streamed to you: a small toast inside the tank, shown once and gone after a few seconds. */
+function MilestoneToast({ token, value }: { token: string; value: number }) {
+  const sig = `${token}:${value}`;
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let seen: string | null = null;
+    try {
+      seen = localStorage.getItem(MILESTONE_KEY);
+      localStorage.setItem(MILESTONE_KEY, sig);
+    } catch {}
+    if (seen === sig) return;
+    setShow(true);
+    const t = setTimeout(() => setShow(false), 5000);
+    return () => clearTimeout(t);
+  }, [sig]);
+  if (!show) return null;
+  return (
+    <div className={h.toast} role="status">
+      <span aria-hidden="true">🎉</span> {value.toLocaleString("en-US")} {token} streamed to you
+    </div>
+  );
+}
+
 /**
  * The connected wallet's tank: what it can withdraw right now across every stream it holds (ticking), the water at
  * the share of its incoming deposits already streamed, and a Claim pill floating on the surface.
@@ -65,6 +91,7 @@ export function PersonalTank({
   networkLabel,
   lastTx,
   faucet,
+  milestone,
 }: {
   streams: Stream[];
   me: string;
@@ -74,6 +101,8 @@ export function PersonalTank({
   lastTx?: LastTx | null;
   /** The faucet CTA, shown when nothing streams to the wallet yet. */
   faucet?: ReactNode;
+  /** The best round number streamed to the wallet so far: cheered once, as a toast inside the tank. */
+  milestone?: { token: string; value: number } | null;
 }) {
   const sum = claimSummary(streams, me, now);
   const total = sum.totals.reduce((a, x) => a + x.gross, 0n);
@@ -119,12 +148,7 @@ export function PersonalTank({
         )}
         <span className={h.secondary}>
           {empty ? (
-            <span className={h.ctas}>
-              {faucet}
-              <Link href="/create" className={h.ghostCta}>
-                New stream →
-              </Link>
-            </span>
+            faucet && <span className={h.ctas}>{faucet}</span>
           ) : (
             <>
               over {plural(sum.received.length, "stream")}
@@ -139,12 +163,7 @@ export function PersonalTank({
         </span>
       </div>
 
-      {!empty && (
-        <div className={h.badge}>
-          <b>{(share * 100).toFixed(1)}%</b>
-          <span>of your incoming deposits streamed</span>
-        </div>
-      )}
+      {milestone && <MilestoneToast token={milestone.token} value={milestone.value} />}
 
       <Water level={level} />
       {burst && <Burst id={burst} />}
@@ -178,7 +197,7 @@ export function ProtocolTank({
 }: {
   locked: bigint;
   streamed: bigint;
-  /** 0–1 of all deposits streamed. */
+  /** 0–1 of all deposits streamed: the water's level (it shows the share; no number sticker). */
   share: number;
   loading: boolean;
   networkLabel: string;
@@ -195,10 +214,6 @@ export function ProtocolTank({
           {loading ? "···" : <Ticker value={tokens(streamed)} decimals={6} prefix="$" />} streamed so far
         </span>
         <span className={h.ctas}>{actions}</span>
-      </div>
-      <div className={h.badge}>
-        <b>{loading ? "··" : `${(share * 100).toFixed(1)}%`}</b>
-        <span>of all deposits streamed</span>
       </div>
       <Water level={level} />
     </section>

@@ -76,7 +76,6 @@
   font-size: 22px;
   line-height: 1;
   letter-spacing: -0.02em;
-  animation: hfShellRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .brand:hover { color: #0f0f0f; }
 
@@ -108,15 +107,11 @@
   font-weight: 600;
   font-size: 15px;
   letter-spacing: -0.01em;
-  animation: hfShellRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* No entrance animation here: the links used to rise in from opacity 0 (fill-mode both), and wherever that animation
+     stalls (a background tab, a capture, a slow first frame) the labels sat half-transparent over the already-opaque
+     green pill: an invisible "Dashboard" and ~#ccc inactive labels. The links are always fully opaque now. */
   transition: color 0.2s ease, transform 0.2s ease;
 }
-.navGroup:first-child .navLink:nth-child(1) { animation-delay: 0.04s; }
-.navGroup:first-child .navLink:nth-child(2) { animation-delay: 0.08s; }
-.navGroup:first-child .navLink:nth-child(3) { animation-delay: 0.12s; }
-.navGroup:first-child .navLink:nth-child(4) { animation-delay: 0.16s; }
-.navGroup:first-child .navLink:nth-child(5) { animation-delay: 0.18s; }
-.navGroup + .navGroup .navLink { animation-delay: 0.2s; }
 .navLink:hover { color: #0f0f0f; }
 .navLink:active { transform: scale(0.97); }
 .navLink[aria-current="page"] { color: #0f0f0f; font-weight: 700; }
@@ -273,15 +268,6 @@
 .content { flex: 1; min-width: 0; padding-bottom: var(--ah-s8); }
 .content > * { margin-inline: auto; }
 
-.foot {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--ah-s4);
-  margin: 0 clamp(1.25rem, 3vw, 2.5rem);
-  padding: var(--ah-s4) 0 var(--ah-s6);
-  color: #6e726e;
-  font-size: 13px;
-}
 
 /* ----- Page entrance: the landing's rise, replayed on every route (see app/(app)/template.tsx) ----- */
 .enter { animation: hfShellRise 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
@@ -326,7 +312,6 @@
   .logout { width: 40px; height: 40px; padding: 0; justify-content: center; background: #eef0ec; }
   .logout .label { display: none; }
   .topbar { padding: var(--ah-s2) var(--ah-s4); flex-wrap: wrap; position: static; }
-  .foot { margin: 0 var(--ah-s4); flex-direction: column; gap: var(--ah-s1); }
 }
 /* Phones: the destinations become a bottom tab bar, five icons with short labels, always all visible. */
 @media (max-width: 640px) {
@@ -357,7 +342,6 @@
     font-size: 11px;
     letter-spacing: 0;
     text-align: center;
-    animation: none;
   }
   .navText { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .navPill { border-radius: 18px; }

@@ -10,7 +10,7 @@ withdraws. Every stream is an NFT: whoever holds it receives the stream, so a st
 
 - **Per-second streaming** of any of four test stablecoins (tUSDM, tUSDCx, tDJED, tiUSD), with an optional cliff.
   On Preprod you can also stream Moneta's own test USDM (`tUSDM`, policy
-  `e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c9`), shown as `mUSDM` in the app. The faucet doesn't hand it out.
+  `e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c9`), listed as `tUSDM` in the app's token picker. The faucet doesn't hand it out.
 - **Stream NFTs** (CIP-68). The holder of the user token is the recipient, so sending it hands over the rest of the
   stream.
 - **Withdraw any time** the accrued amount. A 1% protocol fee goes to the treasury.

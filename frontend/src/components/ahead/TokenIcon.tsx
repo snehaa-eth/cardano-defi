@@ -9,7 +9,7 @@ const GLYPH: Record<Token, React.ReactNode> = {
   // M
   USDM: <path d="M7.5 16.5v-9l4.5 5.5 4.5-5.5v9" />,
   // M over a bar: Moneta's own tUSDM on Preprod, told apart from the faucet's USDM
-  mUSDM: (
+  tUSDM: (
     <>
       <path d="M7.5 14.5v-8l4.5 5 4.5-5v8" />
       <path d="M7.5 18h9" />

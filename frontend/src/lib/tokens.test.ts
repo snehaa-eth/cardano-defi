@@ -26,15 +26,15 @@ test("tickers: tUSDM on the testnets, USDM on mainnet", () => {
 });
 
 test("Moneta's tUSDM is offered on Preprod only, under its own policy", () => {
-  assert.equal(unitString("mUSDM", "preprod"), "e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c90014df10745553444d");
-  assert.ok(tokensOn("preprod").includes("mUSDM"));
-  assert.ok(!tokensOn("preview").includes("mUSDM"));
-  assert.ok(!tokensOn("mainnet").includes("mUSDM"));
-  assert.equal(tokenOn("mUSDM", "mainnet"), false);
-  assert.throws(() => tokenUnit("mUSDM", "preview"));
-  const u = ISSUER_TEST_TOKENS.mUSDM;
-  assert.equal(tokenOf(u.policyId, u.assetName), "mUSDM");
+  assert.equal(unitString("tUSDM", "preprod"), "e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c90014df10745553444d");
+  assert.ok(tokensOn("preprod").includes("tUSDM"));
+  assert.ok(!tokensOn("preview").includes("tUSDM"));
+  assert.ok(!tokensOn("mainnet").includes("tUSDM"));
+  assert.equal(tokenOn("tUSDM", "mainnet"), false);
+  assert.throws(() => tokenUnit("tUSDM", "preview"));
+  const u = ISSUER_TEST_TOKENS.tUSDM;
+  assert.equal(tokenOf(u.policyId, u.assetName), "tUSDM");
   // The faucet's own tUSDM is still USDM, and the faucet never mints Moneta's.
   assert.equal(tokenOf(tokenUnit("USDM", "preprod").policy, tokenUnit("USDM", "preprod").name), "USDM");
-  assert.ok(!(FAUCET_TOKENS as readonly string[]).includes("mUSDM"));
+  assert.ok(!(FAUCET_TOKENS as readonly string[]).includes("tUSDM"));
 });

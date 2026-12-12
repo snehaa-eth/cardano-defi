@@ -8,7 +8,7 @@ import type { StreamContract, StreamUtxo } from "./contract";
 import type { ActionLog, Extra } from "./live";
 import { DEFAULT_NETWORK, ENABLED_NETWORKS, isNetwork, NETWORKS, type Network } from "./networks";
 import { feeOn, withdrawable, type Stream, type StreamToken, type Token } from "./stream";
-import { zeroBalances } from "./tokens";
+import { TOKEN_INFO, zeroBalances } from "./tokens";
 import { alreadyEnabled, connectWallet, type WalletRead, type WalletSession } from "./wallet";
 
 /**
@@ -116,13 +116,30 @@ interface Saved {
 
 const ZERO: Record<Token, bigint> = zeroBalances();
 
+/** Token names a previous build saved, under the name they have now. */
+const RENAMED: Record<string, Token> = { mUSDM: "tUSDM" };
+
+/**
+ * The saved streams with a token this build knows: a renamed token takes its new name, and a stream in a token the app
+ * no longer offers is dropped, since every screen looks its token up in TOKEN_INFO.
+ */
+function knownTokensOnly(seen: Saved["seen"]): Saved["seen"] {
+  const fix = (m: Stream): Stream[] => {
+    const token = (RENAMED[m.token] ?? m.token) as Token;
+    return token in TOKEN_INFO ? [{ ...m, token }] : [];
+  };
+  return Object.fromEntries(
+    Object.entries(seen).map(([n, byKey]) => [n, Object.fromEntries(Object.entries(byKey ?? {}).map(([k, list]) => [k, list.flatMap(fix)]))]),
+  );
+}
+
 function load(): Saved {
   const empty: Saved = { network: DEFAULT_NETWORK, walletId: null, log: {}, seen: {} };
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return empty;
     const s = JSON.parse(raw, reviver) as Partial<Saved>;
-    return { ...empty, ...s, network: isNetwork(s.network) ? s.network : DEFAULT_NETWORK };
+    return { ...empty, ...s, network: isNetwork(s.network) ? s.network : DEFAULT_NETWORK, seen: knownTokensOnly(s.seen ?? {}) };
   } catch {
     return empty;
   }

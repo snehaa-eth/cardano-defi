@@ -28,12 +28,12 @@ export const MAINNET_TOKENS = {
  * decimals, fingerprint asset13vxxx5fuzj88pqvwad5t8tna9h6hcw7d6fmzjw.
  */
 export const ISSUER_TEST_TOKENS = {
-  mUSDM: { network: "preprod", policyId: "e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c9", assetName: "0014df10745553444d" },
+  tUSDM: { network: "preprod", policyId: "e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c9", assetName: "0014df10745553444d" },
 } as const satisfies Record<string, { network: Network; policyId: string; assetName: string }>;
 
 /** The stand-ins the faucet mints under TEST_TOKEN_POLICY, on every testnet (and the real asset on mainnet). */
 export const FAUCET_TOKENS = ["USDM", "USDCx", "DJED", "iUSD"] as const;
-export const STREAM_TOKENS = [...FAUCET_TOKENS, "mUSDM"] as const;
+export const STREAM_TOKENS = [...FAUCET_TOKENS, "tUSDM"] as const;
 /** The streamable stablecoins. */
 export type StreamToken = (typeof STREAM_TOKENS)[number];
 
@@ -66,7 +66,7 @@ export const TOKEN_INFO: Record<Token, TokenInfo> = {
   USDCx: { ticker: "USDCx", name: "USD Coin (USDCx)", testName: "tUSDCx", ink: "B", stable: true },
   DJED: { ticker: "DJED", name: "Djed", testName: "tDJED", ink: "D", stable: true },
   iUSD: { ticker: "iUSD", name: "Indigo USD (iUSD)", testName: "tiUSD", ink: "E", stable: true },
-  mUSDM: { ticker: "mUSDM", name: "USDM Stablecoin (Moneta, Preprod)", testName: "tUSDM", ink: "A", stable: true, issuer: "Moneta" },
+  tUSDM: { ticker: "tUSDM", name: "USDM Stablecoin (Moneta, Preprod)", testName: "tUSDM", ink: "A", stable: true, issuer: "Moneta" },
   ADA: { ticker: "ADA", name: "Cardano ada", testName: "", ink: "C", stable: false },
 };
 

@@ -1,8 +1,10 @@
-/* Two live figures side by side (stream detail: accrued and withdrawable), ticking every second. */
-.figs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-.fig { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 18px; background: #0f0f0f; color: #ffffff; min-width: 0; }
+/* Two live figures side by side (stream detail: accrued and withdrawable), ticking every second. They sit side by side
+   only while each card has room for a figure (190px); in a narrow column, such as the stream detail's side panel on a
+   laptop, they stack instead of spilling into each other. */
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; margin-bottom: 14px; }
+.fig { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 18px; background: #0f0f0f; color: #ffffff; min-width: 0; container-type: inline-size; }
 .fig:nth-child(2) { background: #c8ebcf; color: #0f0f0f; }
 .label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.65; }
-.value { font-size: clamp(20px, 2.2vw, 26px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+/* Sized to the card, not the window; the unit drops under the number rather than overflow the card. */
+.value { font-size: clamp(18px, 13cqi, 26px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; flex-wrap: wrap; max-width: 100%; }
 .value [class*="unit"] { font-size: 13px; font-weight: 600; letter-spacing: 0; opacity: 0.7; }
-@media (max-width: 520px) { .figs { grid-template-columns: 1fr; } }

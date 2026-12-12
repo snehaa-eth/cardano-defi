@@ -288,3 +288,9 @@ a.caption:hover { color: var(--ah-ink); }
 /* The caret bobs under the newest streamed cell. */
 .caret::after { animation: bob 1.6s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translate(-50%, 3px); } }
+
+/* ===== Compact meter: the dashboard lanes. Same cells and states, one slim row, no ruler and no caret. ===== */
+.compact .meter { gap: 6px; }
+.compact .group { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.compact .cell { height: 16px; border-radius: 5px; }
+.compact .caret::after { display: none; }

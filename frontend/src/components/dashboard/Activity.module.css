@@ -53,7 +53,7 @@
   animation-delay: calc(var(--i, 0) * 0.05s);
 }
 @keyframes actIn { from { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.98); } to { opacity: 1; transform: none; } }
-.icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; color: #0f0f0f; font-size: 15px; font-weight: 700; }
+.icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; color: #0f0f0f; font-size: 18px; font-weight: 700; line-height: 1; }
 /* Coming up: dashed, not yet on chain. */
 .next { background: transparent; box-shadow: inset 0 0 0 1.5px #dcdfd8; }
 .next .icon { background: #eef0ec; font-size: 12px; }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { StreamMeter, type MeterMode } from "@/components/ahead/StreamMeter";
 import { TokenIcon } from "@/components/ahead/TokenIcon";
 import { Ticker, tokens } from "@/components/motion/Ticker";
 import { contactName } from "@/lib/contacts";
@@ -12,12 +13,13 @@ import l from "./Lanes.module.css";
 
 const who = (a: string) => (a ? (contactName(a) ?? shortAddress(a)) : "·");
 
+const METER: Record<Lane["state"], MeterMode> = { scheduled: "draft", cliff: "cliff", streaming: "streaming", paused: "paused", done: "done", cancelled: "cancelled" };
+
 const STATE_LABEL: Partial<Record<Lane["state"], string>> = { paused: "Paused", cliff: "In cliff", scheduled: "Scheduled", done: "Done · unclaimed" };
 
 /**
- * One horizontal lane per live stream of the wallet: a slim track (the cliff hatched), a glowing dot at the share
- * streamed right now, moving with the clock. Paused lanes freeze and turn pink; finished ones fill mint. The whole lane
- * links to the stream.
+ * One horizontal lane per live stream of the wallet, with the single stream page's cell meter in one slim row: the
+ * cells fill green with the clock (yellow behind a cliff, pink while paused). The whole lane links to the stream.
  */
 export function Lanes({ lanes, total, now }: { lanes: Lane[]; total: number; now: number }) {
   return (
@@ -72,12 +74,16 @@ function LaneRow({ lane, now, index }: { lane: Lane; now: number; index: number 
           </span>
         </span>
 
-        <span className={l.track} aria-hidden="true">
-          {lane.cliff > 0 && <span className={l.cliff} style={{ width: `${lane.cliff * 100}%` }} />}
-          <span className={l.fill} style={{ transform: `scaleX(${lane.share})` }} />
-          <span className={l.runner} style={{ transform: `translate3d(${lane.share * 100}%, 0, 0)` }}>
-            <span className={l.dot} />
-            <span className={l.tip}>{tip}</span>
+        <span className={l.mid}>
+          {/* The single stream page's cell meter, one slim row: green streamed, yellow behind a cliff, pink frozen. */}
+          <span className={l.meter} aria-hidden="true">
+            <StreamMeter compact deposit={s.deposit} streamed={streamed(s, now)} token={s.token} mode={METER[lane.state]} />
+          </span>
+          <span className={l.meta} aria-hidden="true">
+            <span>{lane.state === "scheduled" ? `Starts in ${countdown(s.start - now)}` : `Day ${lane.day} of ${lane.days}`}</span>
+            <span>
+              {ratePerDay(lane.nominalPerDay)} {s.token}/day
+            </span>
           </span>
         </span>
 

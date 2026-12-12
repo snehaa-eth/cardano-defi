@@ -59,6 +59,8 @@ export function Activity({ items, next, now }: { items: Item[]; next: CalendarEv
               {shown.map((e, i) => {
                 const k = KIND[e.kind];
                 const sign = e.kind === "withdraw" ? "+" : e.kind === "cancel" ? "↩ " : "";
+                // A creation the chain alone shows still has its amount: the stream's deposit.
+                const amount = e.amount ?? (e.kind === "created" ? e.stream.deposit : null);
                 return (
                   <li key={e.key} className={a.item} style={{ "--i": i } as CSSProperties}>
                     <span className={a.icon} style={{ background: k.color }} aria-hidden="true">
@@ -67,11 +69,11 @@ export function Activity({ items, next, now }: { items: Item[]; next: CalendarEv
                     <span className={a.body}>
                       <span className={a.what}>
                         {k.label}
-                        {e.amount !== null && e.amount > 0n && (
+                        {amount !== null && amount > 0n && (
                           <b>
                             {" "}
                             {sign}
-                            {amt(e.amount, "headline")} {e.stream.token}
+                            {amt(amount, "headline")} {e.stream.token}
                           </b>
                         )}
                       </span>

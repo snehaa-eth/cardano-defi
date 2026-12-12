@@ -9,6 +9,8 @@ interface Props {
   streamed: bigint;
   token: string;
   mode: MeterMode;
+  /** One slim row of 20 cells (10 under 960px) and no ruler: the same meter, sized for a list row (the dashboard's lanes). */
+  compact?: boolean;
 }
 
 /**
@@ -21,6 +23,14 @@ interface Props {
  */
 export function StreamMeter(p: Props) {
   const label = `${withUnit(amt(p.streamed, "headline"), p.token)} of ${withUnit(amt(p.deposit, "headline"), p.token)} streamed`;
+  if (p.compact) {
+    return (
+      <div role="meter" aria-valuemin={0} aria-valuemax={Number(p.deposit)} aria-valuenow={Number(p.streamed)} aria-valuetext={label}>
+        <Cells {...p} cells={20} groups={4} className={`${s.compact} ${s.wide}`} ruler={false} />
+        <Cells {...p} cells={10} groups={2} className={`${s.compact} ${s.narrow}`} ruler={false} />
+      </div>
+    );
+  }
   return (
     <div role="meter" aria-valuemin={0} aria-valuemax={Number(p.deposit)} aria-valuenow={Number(p.streamed)} aria-valuetext={label}>
       <Cells {...p} cells={CELLS} groups={4} className={s.wide} />
@@ -29,7 +39,7 @@ export function StreamMeter(p: Props) {
   );
 }
 
-function Cells(p: Props & { cells: number; groups: number; className: string }) {
+function Cells(p: Props & { cells: number; groups: number; className: string; ruler?: boolean }) {
   const shown = p.mode === "draft" ? 0 : p.mode === "done" ? p.cells : filledCells(p.streamed, p.deposit, p.cells);
   const per = p.cells / p.groups;
   const live = p.mode === "streaming" || p.mode === "cliff";
@@ -66,6 +76,7 @@ function Cells(p: Props & { cells: number; groups: number; className: string }) 
           </div>
         ))}
       </div>
+      {p.ruler !== false && (
       <div className={`${s.ruler} ${p.groups === 2 ? s.twoCols : ""}`} aria-hidden="true">
         {marks.map((m, i) => (
           <div key={m} className={`${s.tick} ${i === marks.length - 1 ? s.tickLast : ""} ah-label`}>
@@ -74,6 +85,7 @@ function Cells(p: Props & { cells: number; groups: number; className: string }) 
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }

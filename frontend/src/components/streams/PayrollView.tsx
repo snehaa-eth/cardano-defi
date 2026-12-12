@@ -17,7 +17,7 @@ import { readPayrollPrefill } from "@/lib/prefill";
 import { useStore } from "@/lib/store";
 import { BATCH_MAX, feeOn, nftLabel, type StreamToken } from "@/lib/stream";
 import { TEMPLATES } from "@/lib/templates";
-import { testTicker } from "@/lib/tokens";
+import { testTicker, TOKEN_INFO, tokenOn } from "@/lib/tokens";
 import c from "./Create.module.css";
 
 const DAY = 86_400;
@@ -146,7 +146,8 @@ function PayrollForm() {
   const problem =
     script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
     lines.length === 0 ? "Add at least one recipient." :
-    lines.some((l) => !looksLikeAddress(l.recipient, mainnet)) ? `Every row needs a ${NETWORKS[network].label} address (${mainnet ? "addr1…" : "addr_test1…"}).` :
+    !tokenOn(token, network) ? `${TOKEN_INFO[token].name} is only on Preprod: pick another token.` :
+        lines.some((l) => !looksLikeAddress(l.recipient, mainnet)) ? `Every row needs a ${NETWORKS[network].label} address (${mainnet ? "addr1…" : "addr_test1…"}).` :
     lines.some((l) => !tryRaw(l.amount)) ? "Every row needs an amount above zero." :
     new Set(lines.map((l) => l.recipient)).size !== lines.length ? "One row per recipient." :
     total > balances[token] ? `Not enough ${testTicker(token, network)} in the wallet.` : null;
@@ -205,7 +206,7 @@ function PayrollForm() {
             <div className={c.form}>
               <div className={`${c.field}${pulse.token ? ` ${c.pulse}` : ""}`}>
                 <span className="ah-label">Token · every stream in the batch</span>
-                <TokenPicker value={token} onChange={setToken} balances={me ? balances : undefined} />
+                <TokenPicker network={network} value={token} onChange={setToken} balances={me ? balances : undefined} />
               </div>
               <div className={c.payHead} aria-hidden="true">
                 <span>#</span>

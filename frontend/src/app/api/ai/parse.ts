@@ -93,7 +93,8 @@ export function snapCliff(days: number): CliffDays {
   return best;
 }
 
-const unit = (t: StreamToken) => `${t} (${TOKEN_INFO[t].testName} on testnet)`;
+const unit = (t: StreamToken) =>
+  TOKEN_INFO[t].issuer ? `${t} (${TOKEN_INFO[t].issuer}'s ${TOKEN_INFO[t].testName}, Preprod only)` : `${t} (${TOKEN_INFO[t].testName} on testnet)`;
 const shortAddr = (a: string) => (a.length > 24 ? `${a.slice(0, 14)}…${a.slice(-6)}` : a);
 
 /**

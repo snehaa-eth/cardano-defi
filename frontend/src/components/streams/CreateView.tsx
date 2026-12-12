@@ -21,7 +21,7 @@ import { type CreatePrefill, readCreatePrefill } from "@/lib/prefill";
 import { useStore } from "@/lib/store";
 import { feeOn, type Stream, type StreamToken } from "@/lib/stream";
 import { TEMPLATES, templateHref } from "@/lib/templates";
-import { testTicker } from "@/lib/tokens";
+import { testTicker, TOKEN_INFO, tokenOn } from "@/lib/tokens";
 import c from "./Create.module.css";
 
 const DAY = 86_400;
@@ -175,6 +175,7 @@ function CreateForm() {
   const problem =
     !me ? "Connect a wallet to sign." :
     script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
+    !tokenOn(token, network) ? `${TOKEN_INFO[token].name} is only on Preprod: pick another token.` :
     raw === null || raw === 0n ? "Enter an amount above zero." :
     raw > balances[token] ? `More than your ${withUnit(amt(balances[token], "headline"), testTicker(token, network))}.` :
     !looksLikeAddress(recipient, network === "mainnet") ? `The recipient must be a ${NETWORKS[network].label} address (${network === "mainnet" ? "addr1" : "addr_test1"}…).` :
@@ -298,7 +299,7 @@ function CreateForm() {
 
               <div className={`${c.field}${pf("token")}`}>
                 <span className="ah-label">Token</span>
-                <TokenPicker value={token} onChange={setToken} balances={me ? balances : undefined} />
+                <TokenPicker network={network} value={token} onChange={setToken} balances={me ? balances : undefined} />
               </div>
 
               <label className={`${c.field}${pf("amount")}`}>

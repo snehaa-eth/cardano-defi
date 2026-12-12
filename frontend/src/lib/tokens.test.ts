@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAINNET_TOKENS, testTicker, tokenOf, tokenUnit, unitString } from "./tokens.ts";
+import { FAUCET_TOKENS, ISSUER_TEST_TOKENS, MAINNET_TOKENS, testTicker, tokenOf, tokenOn, tokensOn, tokenUnit, unitString } from "./tokens.ts";
 
 test("mainnet uses the real stablecoins, the testnets the faucet's stand-ins", () => {
   assert.deepEqual(tokenUnit("DJED", "mainnet"), { policy: MAINNET_TOKENS.DJED.policyId, name: MAINNET_TOKENS.DJED.assetName });
@@ -23,4 +23,18 @@ test("tickers: tUSDM on the testnets, USDM on mainnet", () => {
   assert.equal(testTicker("USDM", "preview"), "tUSDM");
   assert.equal(testTicker("USDM", "mainnet"), "USDM");
   assert.equal(testTicker("ADA", "mainnet"), "ADA");
+});
+
+test("Moneta's tUSDM is offered on Preprod only, under its own policy", () => {
+  assert.equal(unitString("mUSDM", "preprod"), "e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c90014df10745553444d");
+  assert.ok(tokensOn("preprod").includes("mUSDM"));
+  assert.ok(!tokensOn("preview").includes("mUSDM"));
+  assert.ok(!tokensOn("mainnet").includes("mUSDM"));
+  assert.equal(tokenOn("mUSDM", "mainnet"), false);
+  assert.throws(() => tokenUnit("mUSDM", "preview"));
+  const u = ISSUER_TEST_TOKENS.mUSDM;
+  assert.equal(tokenOf(u.policyId, u.assetName), "mUSDM");
+  // The faucet's own tUSDM is still USDM, and the faucet never mints Moneta's.
+  assert.equal(tokenOf(tokenUnit("USDM", "preprod").policy, tokenUnit("USDM", "preprod").name), "USDM");
+  assert.ok(!(FAUCET_TOKENS as readonly string[]).includes("mUSDM"));
 });

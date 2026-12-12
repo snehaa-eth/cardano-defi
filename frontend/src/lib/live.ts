@@ -5,7 +5,7 @@ import { chainBase, chainGet, STREAM_PARAMS, treasuryOf } from "./chain";
 import { metadataName, refName, StreamContract, userName, type StreamUtxo } from "./contract";
 import { NETWORKS, type Network } from "./networks";
 import type { Stream, StreamEvent } from "./stream";
-import { STREAM_TOKENS, TOKEN_INFO, tokenOf, tokenUnit, unitString } from "./tokens";
+import { TOKEN_INFO, tokenOf, tokensOn, tokenUnit, unitString } from "./tokens";
 
 /**
  * The chain side of the store: everything that needs MeshJS, loaded on demand (the store imports this module
@@ -112,7 +112,7 @@ export function heldIds(policyId: string, units: string[]): Set<string> {
 /** The treasury's stablecoin holdings: the fees the protocol has collected (less anything moved out). */
 export async function feesCollected(network: Network): Promise<bigint> {
   const info = await chainGet<{ amount: { unit: string; quantity: string }[] }>(network, `addresses/${treasuryOf(network)}`);
-  const units = STREAM_TOKENS.filter((t) => TOKEN_INFO[t].stable).map((t) => unitString(t, network));
+  const units = tokensOn(network).filter((t) => TOKEN_INFO[t].stable).map((t) => unitString(t, network));
   return (info?.amount ?? []).filter((a) => units.includes(a.unit)).reduce((t, a) => t + BigInt(a.quantity), 0n);
 }
 

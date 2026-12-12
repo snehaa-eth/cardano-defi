@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { TEST_TOKEN_POLICY } from "@/lib/chain";
-import { STREAM_TOKENS, TOKEN_INFO } from "@/lib/tokens";
+import { FAUCET_TOKENS, TOKEN_INFO } from "@/lib/tokens";
 import { isNetwork, type Network } from "@/lib/networks";
 import { providerBase } from "@/lib/provider.server";
 
@@ -49,7 +49,7 @@ export function GET() {
   return Response.json({
     enabled: words().length >= 12,
     amount: Number(FAUCET_AMOUNT / 1_000_000n),
-    tokens: STREAM_TOKENS.map((t) => TOKEN_INFO[t].testName),
+    tokens: FAUCET_TOKENS.map((t) => TOKEN_INFO[t].testName),
   });
 }
 
@@ -88,7 +88,7 @@ async function send(network: Network, address: string, key: string, mnemonic: st
     if (resolveNativeScriptHash(script) !== TEST_TOKEN_POLICY) {
       return Response.json({ error: "FAUCET_MNEMONIC is not the key of the test-token policy." }, { status: 503 });
     }
-    const assets = Object.fromEntries(STREAM_TOKENS.map((t) => [stringToHex(TOKEN_INFO[t].testName), AMOUNT]));
+    const assets = Object.fromEntries(FAUCET_TOKENS.map((t) => [stringToHex(TOKEN_INFO[t].testName), AMOUNT]));
     const value = Object.fromEntries(Object.entries(assets).map(([name, q]) => [TEST_TOKEN_POLICY + name, q]));
     const builder = new TxBuilder({ network, provider });
     const built = await builder.build([mint.native({ script, assets }), output({ address, value })], { payer: wallet });

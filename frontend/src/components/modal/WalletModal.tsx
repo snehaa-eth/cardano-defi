@@ -7,7 +7,7 @@ import { TokenIcon } from "@/components/ahead/TokenIcon";
 import { amt, shortAddress } from "@/lib/format";
 import { addressUrl, NETWORKS } from "@/lib/networks";
 import { useStore } from "@/lib/store";
-import { ADA_SIGN, STREAM_TOKENS, TOKEN_INFO } from "@/lib/tokens";
+import { ADA_SIGN, TOKEN_INFO, tokensOn } from "@/lib/tokens";
 import { detectWallets, KNOWN_WALLETS, type DetectedWallet } from "@/lib/wallet";
 import { Modal, modalStyles as s } from "./Modal";
 
@@ -61,11 +61,12 @@ export function WalletModal() {
             {ADA_SIGN} {amt(balances.ADA, "headline")}
           </span>
           <dl className={s.accountTokens}>
-            {STREAM_TOKENS.map((t) => (
+            {tokensOn(network).map((t) => (
               <div key={t}>
                 <dt className={s.accountLabel}>
                   <TokenIcon token={t} size={16} />
                   {TOKEN_INFO[t].testName}
+                  {TOKEN_INFO[t].issuer && ` · ${TOKEN_INFO[t].issuer}`}
                 </dt>
                 <dd>{amt(balances[t], "headline")}</dd>
               </div>

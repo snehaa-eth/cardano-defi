@@ -1,4 +1,4 @@
-import type { Network } from "./networks";
+import { NETWORK_IDS, type Network } from "./networks.ts";
 
 /**
  * Every token the app knows, in one place. A stream can carry any Cardano asset: the validator only compares the
@@ -7,6 +7,9 @@ import type { Network } from "./networks";
  * On Preview and Preprod each stablecoin is a test stand-in, minted under the pinned test policy (TEST_TOKEN_POLICY,
  * a one-signature native script of the deploy wallet) with a `t` asset name, and handed out by /api/faucet. On Mainnet
  * they are the real assets (MAINNET_TOKENS, each checked on chain: ticker and 6 decimals in the token registry).
+ *
+ * A few tokens are an issuer's own test token on one testnet (ISSUER_TEST_TOKENS): real policies the app doesn't
+ * control, so the faucet can't hand them out and they are offered only on that network (tokensOn).
  */
 
 /** The policy of the test stablecoins (a one-signature native script of the deploy wallet), on both testnets. */
@@ -20,7 +23,17 @@ export const MAINNET_TOKENS = {
   iUSD: { policyId: "f66d78b4a3cb3d37afa0ec36461e51ecbde00f26c8f0a68f94b69880", assetName: "69555344" },
 } as const;
 
-export const STREAM_TOKENS = ["USDM", "USDCx", "DJED", "iUSD"] as const;
+/**
+ * Issuers' own test tokens, each on one testnet only. Moneta's tUSDM on Preprod: CIP-68 fungible (333) label, 6
+ * decimals, fingerprint asset13vxxx5fuzj88pqvwad5t8tna9h6hcw7d6fmzjw.
+ */
+export const ISSUER_TEST_TOKENS = {
+  mUSDM: { network: "preprod", policyId: "e675b46e4d2242c991a8932a99db3044e80515ae14b4c4ccf6b3f4c9", assetName: "0014df10745553444d" },
+} as const satisfies Record<string, { network: Network; policyId: string; assetName: string }>;
+
+/** The stand-ins the faucet mints under TEST_TOKEN_POLICY, on every testnet (and the real asset on mainnet). */
+export const FAUCET_TOKENS = ["USDM", "USDCx", "DJED", "iUSD"] as const;
+export const STREAM_TOKENS = [...FAUCET_TOKENS, "mUSDM"] as const;
 /** The streamable stablecoins. */
 export type StreamToken = (typeof STREAM_TOKENS)[number];
 
@@ -44,6 +57,8 @@ export interface TokenInfo {
   ink: Ink;
   /** Counted 1:1 as dollars in the dashboard totals. */
   stable: boolean;
+  /** Who issued it, for an issuer's own test token (ISSUER_TEST_TOKENS): tells it apart from the faucet's stand-in. */
+  issuer?: string;
 }
 
 export const TOKEN_INFO: Record<Token, TokenInfo> = {
@@ -51,6 +66,7 @@ export const TOKEN_INFO: Record<Token, TokenInfo> = {
   USDCx: { ticker: "USDCx", name: "USD Coin (USDCx)", testName: "tUSDCx", ink: "B", stable: true },
   DJED: { ticker: "DJED", name: "Djed", testName: "tDJED", ink: "D", stable: true },
   iUSD: { ticker: "iUSD", name: "Indigo USD (iUSD)", testName: "tiUSD", ink: "E", stable: true },
+  mUSDM: { ticker: "mUSDM", name: "USDM Stablecoin (Moneta, Preprod)", testName: "tUSDM", ink: "A", stable: true, issuer: "Moneta" },
   ADA: { ticker: "ADA", name: "Cardano ada", testName: "", ink: "C", stable: false },
 };
 
@@ -59,9 +75,25 @@ export const ADA_SIGN = "₳";
 
 const hex = (s: string) => Array.from(new TextEncoder().encode(s), (b) => b.toString(16).padStart(2, "0")).join("");
 
-/** A token's policy and hex asset name on `network`: the test stand-in on the testnets, the real asset on mainnet. */
+const isIssuerToken = (t: Token): t is keyof typeof ISSUER_TEST_TOKENS => t in ISSUER_TEST_TOKENS;
+
+/** Whether `network` has `t`: an issuer's test token lives on its one testnet; every other token is everywhere. */
+export const tokenOn = (t: Token, network: Network): boolean => !isIssuerToken(t) || ISSUER_TEST_TOKENS[t].network === network;
+
+/** The streamable tokens `network` offers, in picker order. */
+export const tokensOn = (network: Network): StreamToken[] => STREAM_TOKENS.filter((t) => tokenOn(t, network));
+
+/**
+ * A token's policy and hex asset name on `network`: the test stand-in on the testnets, the real asset on mainnet, the
+ * issuer's own unit for an issuer test token. Throws for a token `network` doesn't have (check tokenOn first).
+ */
 export function tokenUnit(t: Token, network: Network): { policy: string; name: string } {
   if (t === "ADA") return { policy: "", name: "" };
+  if (isIssuerToken(t)) {
+    const it = ISSUER_TEST_TOKENS[t];
+    if (it.network !== network) throw new Error(`${TOKEN_INFO[t].name} is only on ${it.network}.`);
+    return { policy: it.policyId, name: it.assetName };
+  }
   if (network === "mainnet") return { policy: MAINNET_TOKENS[t].policyId, name: MAINNET_TOKENS[t].assetName };
   return { policy: TEST_TOKEN_POLICY, name: hex(TOKEN_INFO[t].testName) };
 }
@@ -73,13 +105,14 @@ export const unitString = (t: Token, network: Network) => {
 };
 
 /**
- * Which token a policy and asset name are, or null for one the app doesn't know. Test and mainnet units never share a
- * policy, so no network is needed to tell.
+ * Which token a policy and asset name are, or null for one the app doesn't know. No two tokens share a unit on any
+ * network, so no network is needed to tell.
  */
 export function tokenOf(policy: string, name: string): Token | null {
   const p = policy.toLowerCase();
   const n = name.toLowerCase();
-  return TOKENS.find((t) => (["preview", "mainnet"] as const).some((net) => {
+  return TOKENS.find((t) => NETWORK_IDS.some((net) => {
+    if (!tokenOn(t, net)) return false;
     const u = tokenUnit(t, net);
     return u.policy === p && u.name === n;
   })) ?? null;

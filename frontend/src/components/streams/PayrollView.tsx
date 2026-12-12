@@ -1,19 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
+import { SentenceFill } from "@/components/ai/SentenceFill";
 import { Button } from "@/components/ahead/Button";
-import { Breakdown } from "@/components/modal/Modal";
+import btn from "@/components/ahead/Button.module.css";
 import f from "@/components/form/Form.module.css";
 import { TokenPicker } from "@/components/form/TokenPicker";
 import r from "@/components/region/Region.module.css";
-import { Panel } from "@/components/region/Region";
 import { amt, looksLikeAddress, shortAddress, tryRaw, withUnit } from "@/lib/format";
 import { NETWORKS } from "@/lib/networks";
+import { readPayrollPrefill } from "@/lib/prefill";
 import { useStore } from "@/lib/store";
 import { BATCH_MAX, feeOn, nftLabel, type StreamToken } from "@/lib/stream";
-import { testTicker } from "@/lib/tokens";
-import s from "./Streams.module.css";
+import c from "./Create.module.css";
 
 const DAY = 86_400;
 
@@ -26,14 +27,74 @@ const EMPTY: Line = { recipient: "", amount: "1000" };
 
 /**
  * Screen 6 · Batch Payroll. Up to five recipients, one approval: their stream UTxOs and Stream NFTs in one
- * transaction, each streaming its monthly amount of the chosen stablecoin over 30 days from now. Capped at 5 in v1.
+ * transaction, each streaming its amount of the chosen stablecoin over 30 days from signing. Capped at 5 in v1.
+ *
+ * The token and lines can be pre-filled from the query string (lib/prefill: templates, the AI bar). useSearchParams
+ * needs a Suspense boundary for a static prerender, so the form sits in one.
  */
 export function PayrollView() {
+  return (
+    <Suspense
+      fallback={
+        <main className={`${r.page} ${c.page}`}>
+          <PayrollHead />
+        </main>
+      }
+    >
+      <PayrollForm />
+    </Suspense>
+  );
+}
+
+function PayrollHead() {
+  const { network } = useStore();
+  return (
+    <header className={`${r.head} ${c.head}`}>
+      <div className={r.headText}>
+        <span className={c.kickerPill}>
+          <span className={c.liveDot} aria-hidden="true" />
+          Batch payroll · Cardano {NETWORKS[network].label}
+        </span>
+        <h1 className={`${c.h1} ah-display`}>Batch payroll</h1>
+        <p className={c.sub}>Up to {BATCH_MAX} streams in one signature; each recipient gets their own Stream NFT.</p>
+      </div>
+      <div className={r.headEnd}>
+        <Link href="/create" className={`${btn.button} ${btn.outline} ${c.headLink}`}>
+          <span className={btn.label}>Single stream →</span>
+        </Link>
+      </div>
+    </header>
+  );
+}
+
+function PayrollForm() {
+  const query = useSearchParams().toString();
   const { me, balances, busy, create, openWallet, network, script } = useStore();
   const [lines, setLines] = useState<Line[]>([EMPTY]);
   const [token, setToken] = useState<StreamToken>("USDCx");
   const [made, setMade] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // What a pre-fill just set: the token and/or the lines pulse mint once.
+  const [pulse, setPulse] = useState<{ token: boolean; lines: boolean }>({ token: false, lines: false });
+  const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (pulseTimer.current) clearTimeout(pulseTimer.current);
+  }, []);
+
+  // Re-applied whenever the query string changes (the AI bar pushes a new /payroll?… while the page is open). Only what
+  // the pre-fill carries changes; a line without a valid amount keeps the form's default. Nothing is submitted.
+  useEffect(() => {
+    if (!query) return;
+    const p = readPayrollPrefill(new URLSearchParams(query));
+    if (p.token !== undefined) setToken(p.token);
+    if (p.lines !== undefined) setLines(p.lines.map((l) => ({ recipient: l.recipient.trim(), amount: l.amount || EMPTY.amount })));
+    setMade(null);
+    setError(null);
+    setPulse({ token: p.token !== undefined, lines: p.lines !== undefined });
+    if (pulseTimer.current) clearTimeout(pulseTimer.current);
+    pulseTimer.current = setTimeout(() => setPulse({ token: false, lines: false }), 950);
+  }, [query]);
 
   const set = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const total = lines.reduce((a, l) => a + (tryRaw(l.amount) ?? 0n), 0n);
@@ -45,7 +106,7 @@ export function PayrollView() {
     lines.some((l) => !looksLikeAddress(l.recipient)) ? `Every row needs a ${NETWORKS[network].label} address (addr_test1…).` :
     lines.some((l) => !tryRaw(l.amount)) ? "Every row needs an amount above zero." :
     new Set(lines.map((l) => l.recipient)).size !== lines.length ? "One row per recipient." :
-    total > balances[token] ? `Not enough ${testTicker(token)} in the wallet.` : null;
+    total > balances[token] ? `Not enough ${token} in the wallet.` : null;
 
   const submit = async () => {
     if (problem) return;
@@ -71,66 +132,82 @@ export function PayrollView() {
   };
 
   return (
-    <main className={r.page}>
-      <header className={r.head}>
-        <div className={r.headText}>
-          <h1 className={`${r.title} ah-display`}>Batch payroll</h1>
-        </div>
-      </header>
+    <main className={`${r.page} ${c.page}`}>
+      <PayrollHead />
 
-      <div className={r.cols}>
-        <div className={r.col}>
-          <Panel index="01" title="Recipients" right={`${lines.length}/${BATCH_MAX} · ${token} · 30d`}>
-            <div className={f.form}>
-              <div className={f.field}>
+      <section className={c.start} aria-label="Start">
+        <SentenceFill kind="payroll" />
+      </section>
+
+      <div className={c.cols}>
+        <div className={c.col}>
+          <section className={c.card} aria-labelledby="payroll-recipients">
+            <div className={c.cardHead}>
+              <h2 id="payroll-recipients" className={c.cardTitle}>
+                Recipients
+              </h2>
+              <span className={c.cardMeta}>
+                {lines.length} of {BATCH_MAX}
+              </span>
+            </div>
+            <div className={c.form}>
+              <div className={`${c.field}${pulse.token ? ` ${c.pulse}` : ""}`}>
                 <span className="ah-label">Token · every stream in the batch</span>
                 <TokenPicker value={token} onChange={setToken} balances={me ? balances : undefined} />
               </div>
-              <div className={s.payHead} aria-hidden="true">
-                <span />
-                <span className="ah-label">Recipient address</span>
-                <span />
-                <span className="ah-label">Per month</span>
+              <div className={c.payHead} aria-hidden="true">
+                <span>#</span>
+                <span>Recipient address</span>
+                <span>Amount</span>
                 <span />
               </div>
-              <div className={s.payRows}>
+              <div className={c.payRows}>
                 {lines.map((l, i) => (
-                  <div key={i} className={s.payRow}>
-                    <span className={s.payN}>{String(i + 1).padStart(2, "0")}</span>
-                    <input
-                      className={`${s.input} ${s.mono}`}
-                      value={l.recipient}
-                      onChange={(e) => set(i, { recipient: e.target.value.trim() })}
-                      placeholder="addr_test1…"
-                      spellCheck={false}
-                      aria-label={`Recipient address ${i + 1}`}
-                    />
-                    <span className={s.payRole}>{l.recipient && l.recipient === me ? "You" : ""}</span>
-                    <input className={`${s.input} ${s.mono}`} inputMode="decimal" value={l.amount} onChange={(e) => set(i, { amount: e.target.value })} aria-label={`Amount per month ${i + 1}`} />
-                    <button type="button" className={s.remove} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} aria-label={`Remove row ${i + 1}`}>
-                      <span className="ah-glyph">×</span>
+                  <div key={i} className={`${c.payRow}${pulse.lines ? ` ${c.pulse}` : ""}`} style={{ animationDelay: `${i * 60}ms` } as CSSProperties}>
+                    <span className={c.payN}>{i + 1}</span>
+                    <span className={c.addrCell}>
+                      <input
+                        className={`${c.input} ${c.mono}`}
+                        value={l.recipient}
+                        onChange={(e) => set(i, { recipient: e.target.value.trim() })}
+                        placeholder="addr_test1…"
+                        spellCheck={false}
+                        aria-label={`Recipient address ${i + 1}`}
+                      />
+                      {l.recipient && l.recipient === me && <span className={c.you}>You</span>}
+                    </span>
+                    <span className={c.amountCell}>
+                      <input className={c.input} inputMode="decimal" value={l.amount} onChange={(e) => set(i, { amount: e.target.value })} aria-label={`Amount ${i + 1}, ${token}`} />
+                      <span aria-hidden="true">{token}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className={c.remove}
+                      disabled={lines.length <= 1}
+                      onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
+                      aria-label={`Remove row ${i + 1}`}
+                    >
+                      ×
                     </button>
                   </div>
                 ))}
               </div>
-              <div>
-                <Button
-                  size="small"
-                  kind="outline"
-                  glyph="+"
-                  disabled={lines.length >= BATCH_MAX}
-                  onClick={() => setLines((ls) => [...ls, EMPTY])}
-                >
+              <div className={c.payFoot}>
+                <Button size="small" kind="outline" glyph="+" disabled={lines.length >= BATCH_MAX} onClick={() => setLines((ls) => [...ls, EMPTY])}>
                   {lines.length >= BATCH_MAX ? `${BATCH_MAX} max` : "Add recipient"}
                 </Button>
+                <span className={c.schedule}>Each stream: 30 days, from when you sign</span>
               </div>
-              <p className={f.note}>v1 caps a batch at {BATCH_MAX}: 50 would exceed Cardano&apos;s tx size limit.</p>
+              <p className={c.small}>v1 caps a batch at {BATCH_MAX}: 50 would exceed Cardano&apos;s tx size limit.</p>
             </div>
-          </Panel>
+          </section>
 
           {made && (
-            <Panel index="03" title={`${made.length} streams created`}>
-              <div className={s.created}>
+            <section className={c.card} aria-label="Created">
+              <div className={c.cardHead}>
+                <h2 className={c.cardTitle}>{made.length} streams created</h2>
+              </div>
+              <div className={c.created}>
                 {made.map((id) => (
                   <Link key={id} href={`/streams/${id}`}>
                     {nftLabel(id)} →
@@ -138,45 +215,67 @@ export function PayrollView() {
                 ))}
                 <Link href="/admin">Admin →</Link>
               </div>
-            </Panel>
+            </section>
           )}
         </div>
 
-        <div className={r.col}>
-          <Panel index="02" title="Summary">
-            <div className={f.form}>
-              <Breakdown
-                rows={[
-                  ["Network", NETWORKS[network].label],
-                  ["Streams", String(lines.length)],
-                  ["Fee · 1%, taken at withdraw", withUnit(amt(streamFee, "headline"), token)],
-                  ["Total locked", withUnit(amt(total, "headline"), token)],
-                ]}
-              />
-              {error && (
-                <span className={`${f.help} ${f.helpError}`} role="alert">
-                  <span className={f.swatch} aria-hidden="true" />
-                  {error}
-                </span>
-              )}
-              {problem && (
-                <span className={`${f.help} ${f.helpError}`} role="alert">
-                  <span className={f.swatch} aria-hidden="true" />
-                  {problem}
-                </span>
-              )}
-              {!me ? (
-                <Button className={f.wide} onClick={openWallet}>
-                  Connect wallet
-                </Button>
-              ) : (
-                <Button glyph="→" className={f.wide} busy={busy === "batch"} disabled={Boolean(problem) || busy !== null} onClick={() => void submit()}>
-                  {busy === "batch" ? "Sign in wallet, then wait for a block…" : `Create ${lines.length} Streams in 1 Tx`}
-                </Button>
-              )}
+        <aside className={`${c.col} ${c.side}`} aria-label="Summary">
+          <section className={c.card}>
+            <div className={c.cardHead}>
+              <h2 className={c.cardTitle}>Summary</h2>
+              <span className={c.cardMeta}>{NETWORKS[network].label}</span>
             </div>
-          </Panel>
-        </div>
+            <div className={c.figure}>
+              <span className={c.figureLabel}>Total locked</span>
+              <span className={`${c.figureValue} ah-display`}>
+                {amt(total, "headline")}
+                <span className={c.figureUnit}>{token}</span>
+              </span>
+              <span className={c.figureNote}>
+                {lines.length} stream{lines.length === 1 ? "" : "s"} · each over 30 days
+              </span>
+            </div>
+            <dl className={c.rows}>
+              <div className={c.row}>
+                <dt>Streams</dt>
+                <dd>{lines.length}</dd>
+              </div>
+              <div className={c.row}>
+                <dt>Each stream</dt>
+                <dd>30 days</dd>
+              </div>
+              <div className={c.row}>
+                <dt>Fee · 1%, at withdraw</dt>
+                <dd>{withUnit(amt(streamFee, "headline"), token)}</dd>
+              </div>
+              <div className={`${c.row} ${c.rowTotal}`}>
+                <dt>Total locked</dt>
+                <dd>{withUnit(amt(total, "headline"), token)}</dd>
+              </div>
+            </dl>
+            {error && (
+              <span className={`${f.help} ${f.helpError}`} role="alert">
+                <span className={f.swatch} aria-hidden="true" />
+                {error}
+              </span>
+            )}
+            {problem && (
+              <span className={`${f.help} ${f.helpError}`} role="alert">
+                <span className={f.swatch} aria-hidden="true" />
+                {problem}
+              </span>
+            )}
+            {!me ? (
+              <Button className={f.wide} onClick={openWallet}>
+                Connect wallet
+              </Button>
+            ) : (
+              <Button glyph="→" className={f.wide} busy={busy === "batch"} disabled={Boolean(problem) || busy !== null} onClick={() => void submit()}>
+                {busy === "batch" ? "Sign in wallet, then wait for a block…" : `Create ${lines.length} Streams in 1 Tx`}
+              </Button>
+            )}
+          </section>
+        </aside>
       </div>
     </main>
   );

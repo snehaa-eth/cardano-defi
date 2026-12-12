@@ -1,47 +1,68 @@
 /*
- * Design tokens (the Ahead ledger system, reused as-is for the streaming app).
+ * Design tokens: Hyperfluid, the landing page's language (light ground, ink #0f0f0f, the green, the yellow and four
+ * pastels; radii 28 hero / 24 card / 14 inner / 999 pill). The --hf-* tokens are the source; the older --ah-* names
+ * are kept as aliases of them so every component inherits the look.
  *
  * Rules:
  *   - Never hardcode a colour, size, radius, font or duration that exists here.
  *   - Never add a token in a component file. Add it here or don't add it.
- *   - Both modes live in ONE declaration per token via light-dark(). Components never
- *     check the mode. The page follows the OS setting; [data-theme] on <html> overrides it.
- *   - --ah-accent means one thing only: money streamed to a recipient (earned).
- *
- * Measured contrast (WCAG 2.x):
- *   ink on ground        light 15.1 : 1   dark 15.2 : 1
- *   ink-2 on ground      light  6.5 : 1   dark  8.0 : 1
- *   ink-3 on any surface light >= 4.7 : 1  dark >= 4.6 : 1  (labels and meta only)
- *   on-accent on accent  14.1 : 1 both modes
- *   accent vs ground     light  1.07 : 1  -> lime fills ALWAYS carry --ah-accent-edge in light mode
- *                        dark  14.5 : 1
- *   on-slab on slab      light 15.1 : 1   dark 15.2 : 1
+ *   - Light only (the landing has no dark mode).
+ *   - Type: 12 kicker (600, +0.06em, uppercase) · 14 body-s · 16 body · 20 card title (650, -0.03em) ·
+ *     32 H1 (-0.03em) · 48 figure. Monospace (--hf-font-mono) only for hashes and addresses.
  */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  /* ---- colour: ground and surfaces (no white anywhere, ever) ---- */
-  --ah-ground:       light-dark(#EFE9DD, #13120E); /* page: warm paper / warm charcoal        */
-  --ah-surface:      light-dark(#F6F2E9, #1C1A15); /* raised panel                            */
-  --ah-sunk:         light-dark(#E4DCCC, #0D0C09); /* wells, table bands, hover               */
-  --ah-slab:         light-dark(#17150F, #EDE7DA); /* inverted panel: ink in light, paper in dark */
-  --ah-on-slab:      light-dark(#EFE9DD, #13120E);
-  --ah-on-slab-2:    light-dark(#ADA697, #575146);
-  --ah-rail-bg:      light-dark(#17150F, #0D0C09); /* nav rail: ink in light, deepest charcoal in dark (a cream rail glares) */
-  --ah-on-rail:      light-dark(#EFE9DD, #EDE7DA);
-  --ah-on-rail-2:    light-dark(#ADA697, #8A8374);
+  /* ---- Hyperfluid tokens: the landing page's language, used by every app page. The --ah-* aliases below
+     point at these, so older components inherit the new look. ---- */
+  --hf-bg:          #ffffff;
+  --hf-ink:         #0f0f0f;
+  --hf-ink-2:       #4b4f4b;
+  --hf-muted:       #6e726e;
+  --hf-green:       #05c92f;
+  --hf-green-deep:  #03991f;
+  --hf-yellow:      #fbe74e;
+  --hf-blue:        #9DC4F5;
+  --hf-mint:        #C8EBCF;
+  --hf-pink:        #FFCADC;
+  --hf-salmon:      #FFD0C9;
+  --hf-panel:       #f3f4f0;
+  --hf-pill:        #eef0ec;
+  --hf-line:        #e3e6e0;
+  --hf-r-hero:      28px;
+  --hf-r-card:      24px;
+  --hf-r-inner:     14px;
+  --hf-r-pill:      999px;
+  /* type scale */
+  --hf-size-kicker: 12px;  /* 600, +0.06em, uppercase */
+  --hf-size-body-s: 14px;
+  --hf-size-body:   16px;
+  --hf-size-title:  20px;  /* card title: 650, -0.03em */
+  --hf-size-h1:     32px;  /* -0.03em */
+  --hf-size-figure: 48px;
+
+  /* ---- colour: ground and surfaces. Aliases of the Hyperfluid tokens above (light only, like the landing). ---- */
+  --ah-ground:       var(--hf-bg);       /* page                                   */
+  --ah-surface:      var(--hf-panel);    /* raised panel                           */
+  --ah-sunk:         #e8eae4;            /* wells, table bands, hover              */
+  --ah-slab:         var(--hf-ink);      /* inverted panel                         */
+  --ah-on-slab:      #ffffff;
+  --ah-on-slab-2:    #a9ada6;
+  --ah-rail-bg:      var(--hf-bg);
+  --ah-on-rail:      var(--hf-ink);
+  --ah-on-rail-2:    var(--hf-muted);
 
   /* ---- colour: ink ---- */
-  --ah-ink:          light-dark(#17150F, #EDE7DA); /* text, borders, focus ring              */
-  --ah-ink-2:        light-dark(#575146, #B0A999); /* secondary text                        */
-  --ah-ink-3:        light-dark(#655E51, #8A8374); /* labels, meta, placeholders            */
-  --ah-line:         light-dark(#CBC1AD, #33302A); /* decorative rules only, never meaningful */
+  --ah-ink:          var(--hf-ink);      /* text, focus ring                       */
+  --ah-ink-2:        var(--hf-ink-2);    /* secondary text                         */
+  --ah-ink-3:        var(--hf-muted);    /* labels, meta, placeholders             */
+  --ah-line:         var(--hf-line);     /* rules                                  */
 
-  /* ---- colour: the one accent ---- */
-  --ah-accent:       #C6F24E;                      /* streamed to the recipient. Nothing else. */
-  --ah-on-accent:    #17150F;                      /* text on lime, both modes               */
-  --ah-accent-edge:  light-dark(#17150F, #C6F24E); /* outline on every lime fill             */
+  /* ---- colour: the one accent: the landing's green ---- */
+  --ah-accent:       var(--hf-green);
+  --ah-on-accent:    var(--hf-ink);
+  --ah-accent-edge:  var(--hf-green-deep);
 
   /* ---- colour: ledger inks. One per token (A = USDM, B = USDCx, C = ADA, D = DJED, E = iUSD; lib/tokens.ts), like the coloured inks of a ledger.
      They mark which asset a stream carries and nothing else: never money (that is lime's alone). Text on a fill
@@ -62,14 +83,17 @@
    --font-martian in layout.tsx with axes: ["wdth"]. --font-archivo-arrows comes first: Google serves Archivo
    without → and ←, so layout.tsx loads them from a local cut of the same font, limited by unicode-range to
    those two characters. */
-  --ah-font-sans: var(--font-archivo-arrows, "Archivo Arrows"), var(--font-archivo, "Archivo"), "Archivo", "Helvetica Neue", Arial, sans-serif;
-  --ah-font-mono: var(--font-martian, "Martian Mono"), "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  /* The landing's system stack everywhere. --ah-font-mono is kept as an alias of the sans (labels and figures use
+     tabular figures instead); real monospace, --hf-font-mono, is for hashes and addresses only. */
+  --ah-font-sans: "Segoe UI Variable Text", "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --ah-font-mono: var(--ah-font-sans);
+  --hf-font-mono: ui-monospace, "SFMono-Regular", Menlo, var(--font-martian, "Martian Mono"), monospace;
 
-  --ah-wdth-display: 118;   /* Archivo expanded: big numbers and page titles only */
+  --ah-wdth-display: 100;
   --ah-wdth-body: 100;
-  --ah-wdth-mono: 87.5;     /* Martian Mono semi-condensed: ledger lines, labels, hashes */
+  --ah-wdth-mono: 100;
 
-  --ah-size-label: 12px;    --ah-lh-label: 16px;   /* mono, uppercase, tracking 0.06em */
+  --ah-size-label: 12px;    --ah-lh-label: 16px;   /* kicker: 600, uppercase, tracking 0.06em */
   --ah-size-small: 14px;    --ah-lh-small: 20px;
   --ah-size-body: 16px;     --ah-lh-body: 24px;
   --ah-size-h3: 20px;       --ah-lh-h3: 28px;
@@ -80,18 +104,18 @@
 
   --ah-weight-body: 400;
   --ah-weight-strong: 600;
-  --ah-weight-head: 700;
-  --ah-weight-display: 800;
+  --ah-weight-head: 650;
+  --ah-weight-display: 650;
 
   /* ---- space: every dimension is a multiple of 4 ---- */
   --ah-s1: 4px;  --ah-s2: 8px;  --ah-s3: 12px; --ah-s4: 16px;
   --ah-s6: 24px; --ah-s8: 32px; --ah-s12: 48px; --ah-s16: 64px;
 
   /* ---- shape ---- */
-  --ah-r-panel: 20px;
-  --ah-r-inner: 12px;
-  --ah-r-control: 8px;
-  --ah-r-chip: 4px;
+  --ah-r-panel: var(--hf-r-card);
+  --ah-r-inner: var(--hf-r-inner);
+  --ah-r-control: var(--hf-r-inner);
+  --ah-r-chip: var(--hf-r-pill);
   --ah-r-cell: 4px;
   --ah-bw: 1.5px;            /* the only border width in the system */
   --ah-notch: 12px;          /* button notch diameter */
@@ -117,9 +141,9 @@
   --ah-tex-hatch: repeating-linear-gradient(45deg,
                     color-mix(in srgb, var(--ah-ink) 55%, transparent) 0 1.5px,
                     transparent 1.5px 8px);
-  /* Perforation: horizontal dashed rule, 4px dash, 4px gap. Used as a background on a 1.5px-tall element. */
-  --ah-perf: repeating-linear-gradient(90deg, var(--ah-ink) 0 4px, transparent 4px 8px);
-  --ah-perf-v: repeating-linear-gradient(180deg, var(--ah-ink) 0 4px, transparent 4px 8px);
+  /* Rules (once the ledger's dashed perforation): a plain 1px-look hairline in --hf-line. Used as a background. */
+  --ah-perf: linear-gradient(var(--hf-line), var(--hf-line));
+  --ah-perf-v: linear-gradient(var(--hf-line), var(--hf-line));
 }
 
 :root[data-theme="light"] { color-scheme: light; }
@@ -141,9 +165,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---- the ground: ledger paper. Ruled lines every 32px and a + register mark every 96px, in --ah-line
-   (decorative, carries no meaning). Drawn as masks so the colour follows the theme. Fixed, so the paper stays
-   put while the pages move over it. Panels sit on --ah-surface, so the ruling never runs behind their text. */
 /* Anything carrying data-tier picks up that tier's ink as --tier. */
 [data-tier="A"] { --tier: var(--ah-tier-a); }
 [data-tier="B"] { --tier: var(--ah-tier-b); }
@@ -151,26 +172,6 @@ body {
 [data-tier="D"] { --tier: var(--ah-tier-d); }
 [data-tier="E"] { --tier: var(--ah-tier-e); }
 
-body::before,
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--ah-line);
-}
-body::before {
-  opacity: 0.22;
-  -webkit-mask: linear-gradient(#000 0 1.5px, transparent 1.5px) 0 0 / 100% 32px;
-          mask: linear-gradient(#000 0 1.5px, transparent 1.5px) 0 0 / 100% 32px;
-}
-body::after {
-  opacity: 0.4;
-  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath d='M48 42v12M42 48h12' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E");
-  -webkit-mask: var(--mark) 0 -16px / 96px 96px;
-          mask: var(--mark) 0 -16px / 96px 96px;
-}
 /* The app's element defaults. `:not(:where(.accord-landing *))` leaves the landing page (Accord's styles) alone and
    adds no specificity, so these weigh exactly what a bare element selector does. */
 a:not(:where(.accord-landing *)) { color: var(--ah-ink); }
@@ -182,16 +183,18 @@ p:not(:where(.accord-landing *)) { margin: 0; }
 
 /* Ahead type primitives, shared by every component. */
 .ah-label {
-  font-family: var(--ah-font-mono);
+  font-family: var(--ah-font-sans);
   font-size: var(--ah-size-label);
   line-height: var(--ah-lh-label);
-  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ah-ink-3);
 }
 /* An address or hash inside a label keeps its own case. */
 .ah-label .ah-case { text-transform: none; letter-spacing: 0; }
+/* Hashes and addresses: the only real monospace in the app. */
+.hf-hash { font-family: var(--hf-font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .ah-mono { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-variant-numeric: tabular-nums; }
 .ah-display {
   font-weight: var(--ah-weight-display);

@@ -42,7 +42,7 @@
 .zero { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); font-variant-numeric: tabular-nums; }
 .repaidFilter { display: flex; flex-wrap: wrap; gap: var(--ah-s2); margin-bottom: var(--ah-s3); }
 .repaidFoot { display: flex; justify-content: space-between; align-items: center; gap: var(--ah-s3); margin-top: var(--ah-s4); }
-.rulePerf { height: var(--ah-bw); margin: var(--ah-s4) 0; background: var(--ah-perf); }
+.rulePerf { height: 1px; margin: var(--ah-s4) 0; background: #e3e6e0; }
 
 /* ===== Lend form ===== */
 .form { display: flex; flex-direction: column; gap: var(--ah-s4); }

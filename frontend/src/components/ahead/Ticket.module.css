@@ -43,9 +43,9 @@
 }
 .perf > i { display: block; height: var(--ah-bw); margin: 0 28px; background: var(--ah-perf); }
 
-/* Owed (an offer not yet accepted): dashed outline on each piece; the masks cut it at the notches. */
+/* Owed (an offer not yet accepted): hairline outline on each piece; the masks cut it at the notches. */
 .owed .stubTop,
-.owed .stubBottom { outline: var(--ah-bw) dashed var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
+.owed .stubBottom { outline: 1px solid var(--hf-line, #e3e6e0); outline-offset: calc(var(--ah-bw) * -1); }
 /* Pending (accepting): the same outline, solid. */
 .pending .stubTop,
 .pending .stubBottom { outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
@@ -72,7 +72,6 @@
 .leg { display: flex; align-items: center; gap: var(--ah-s2); min-width: 0; }
 .leg > hr { flex: 1 1 0; min-width: 8px; height: var(--ah-bw); margin: 0; border: 0; background: var(--ah-perf); }
 .legText {
-  font-family: var(--ah-font-mono);
   font-weight: var(--ah-weight-strong);
   font-size: var(--ah-size-label);
   line-height: var(--ah-lh-label);
@@ -171,13 +170,15 @@
 .cell {
   position: relative;
   height: 40px;
-  border: var(--ah-bw) dashed var(--ah-ink);
-  border-radius: var(--ah-r-cell);
+  border: 0;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--hf-line, #e3e6e0);
   transition: background-color var(--ah-step) var(--ah-ease), border-color var(--ah-step) var(--ah-ease);
 }
-.cellPending { border-style: solid; background: var(--ah-tex-dither); }
-.cellRepaid { border-style: solid; border-color: var(--ah-accent-edge); background: var(--ah-accent); cursor: default; }
-.cellBlocked { border-style: solid; background: var(--ah-tex-hatch), var(--ah-sunk); }
+.cellPending { background: var(--hf-yellow, #fbe74e); box-shadow: none; }
+.cellRepaid { background: var(--hf-green, #05c92f); box-shadow: none; cursor: default; }
+.cellBlocked { background: var(--hf-pink, #ffcadc); box-shadow: none; }
 
 /* The caret: the only pointer in the system, under the newest repaid cell. */
 .caret::after {
@@ -201,7 +202,7 @@
   z-index: 2;
   padding: var(--ah-s2) var(--ah-s3);
   background: var(--ah-surface);
-  outline: var(--ah-bw) solid var(--ah-ink);
+  box-shadow: 0 10px 30px rgb(15 15 15 / 0.16);
   border-radius: var(--ah-r-control);
   color: var(--ah-ink);
   font-family: var(--ah-font-mono);
@@ -225,10 +226,10 @@
   display: flex;
   justify-content: space-between;
   height: 16px;
-  border-left: var(--ah-bw) solid var(--ah-ink);
+  border-left: 1px solid var(--hf-line, #e3e6e0);
 }
 .tick > span { padding: 0 6px; }
-.tickLast { border-right: var(--ah-bw) solid var(--ah-ink); }
+.tickLast { border-right: 1px solid var(--hf-line, #e3e6e0); }
 
 /* ===== Offer barcode ===== */
 .barcode {
@@ -270,8 +271,7 @@ a.caption:hover { color: var(--ah-ink); }
 /* ===== Motion: the meter is alive while money streams. ===== */
 /* The cell being earned right now fills from the left, in lime, as the seconds accrue. */
 .cellFilling {
-  border-style: solid;
-  background: linear-gradient(90deg, var(--ah-accent) var(--fill, 0%), transparent var(--fill, 0%));
+  background: linear-gradient(90deg, var(--ah-accent) var(--fill, 0%), #ffffff var(--fill, 0%));
 }
 .cellFilling::before {
   content: "";

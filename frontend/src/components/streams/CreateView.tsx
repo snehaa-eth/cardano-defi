@@ -1,21 +1,25 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { type AiFill, SentenceFill } from "@/components/ai/SentenceFill";
 import { Button } from "@/components/ahead/Button";
+import btn from "@/components/ahead/Button.module.css";
 import { Breakdown, Modal, modalStyles as ms } from "@/components/modal/Modal";
 import { StreamNft } from "@/components/nft/StreamNft";
 import f from "@/components/form/Form.module.css";
 import { TokenPicker } from "@/components/form/TokenPicker";
 import { TokenIcon } from "@/components/ahead/TokenIcon";
 import r from "@/components/region/Region.module.css";
-import { Panel } from "@/components/region/Region";
 import { amt, dayMonthYear, looksLikeAddress, shortAddress, tryRaw, withUnit } from "@/lib/format";
 import { NETWORKS } from "@/lib/networks";
+import { type CreatePrefill, readCreatePrefill } from "@/lib/prefill";
 import { useStore } from "@/lib/store";
 import { feeOn, type Stream, type StreamToken } from "@/lib/stream";
-import { testTicker } from "@/lib/tokens";
-import s from "./Streams.module.css";
+import { TEMPLATES, templateHref } from "@/lib/templates";
+import c from "./Create.module.css";
 
 const DAY = 86_400;
 const CLIFFS = [0, 7, 30] as const;
@@ -24,13 +28,60 @@ const toInput = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 1
 /** A date input's day at 00:00 UTC. */
 const fromInput = (v: string) => Math.floor(Date.parse(`${v}T00:00:00Z`) / 1000);
 
+type FieldKey = keyof CreatePrefill;
+
 /**
- * Screen 3 · Create Stream. Name, recipient address, token, amount, start and end dates, an optional cliff. The preview
- * shows the rate per day and per second, the total fee (1%, taken at withdraw) and the Stream NFT the recipient will
- * hold. Review and Sign opens the summary; signing locks the deposit at the stream script and mints the NFT pair.
+ * Screen 3 · Create Stream. The AI command bar and the templates start it; then recipient, token and amount, dates and
+ * an optional cliff, with the NFT's name under More options. The sticky summary on the right shows the Stream NFT the
+ * recipient will hold and the rate per day and per second, the cliff and the fee (1%, taken at withdraw). Review and
+ * Sign opens the summary; signing locks the deposit at the stream script and mints the NFT pair.
+ *
+ * The form can be pre-filled from the query string (lib/prefill: templates, the AI bar). It reads the query with
+ * useSearchParams, so it sits in a Suspense boundary: a static prerender shows the bare page until the client renders.
  */
 export function CreateView() {
+  return (
+    <Suspense fallback={<CreateShell />}>
+      <CreateForm />
+    </Suspense>
+  );
+}
+
+function CreateHead() {
+  const { network } = useStore();
+  return (
+    <header className={`${r.head} ${c.head}`}>
+      <div className={r.headText}>
+        <span className={c.kickerPill}>
+          <span className={c.liveDot} aria-hidden="true" />
+          New stream · Cardano {NETWORKS[network].label}
+        </span>
+        <h1 className={`${c.h1} ah-display`}>Create stream</h1>
+        <p className={c.sub}>Lock a deposit once; it streams to the recipient every second.</p>
+      </div>
+      <div className={r.headEnd}>
+        <Link href="/payroll" className={`${btn.button} ${btn.outline} ${c.headLink}`}>
+          <span className={btn.label}>Batch payroll →</span>
+        </Link>
+      </div>
+    </header>
+  );
+}
+
+function CreateShell() {
+  return (
+    <main className={`${r.page} ${c.page}`}>
+      <CreateHead />
+    </main>
+  );
+}
+
+/** The short name a template goes by in the chip row. */
+const chipName = (name: string, category: string) => (category === "Contractor" || category === "Advisor" ? category : name);
+
+function CreateForm() {
   const router = useRouter();
+  const query = useSearchParams().toString();
   const { me, balances, busy, create, openWallet, network, script } = useStore();
   const [title, setTitle] = useState("");
   const [recipient, setRecipient] = useState("");
@@ -41,12 +92,58 @@ export function CreateView() {
   const [cliffDays, setCliffDays] = useState<number>(0);
   const [review, setReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The client's clock, for the template links' dates (unset on the server, so both renders agree).
+  const [now, setNow] = useState<number | null>(null);
+  // Fields a pre-fill just set: they pulse mint once. And whether the AI asked for the recipient.
+  const [pulse, setPulse] = useState<Set<FieldKey>>(() => new Set());
+  const [wantRecipient, setWantRecipient] = useState(false);
+  const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recipientRef = useRef<HTMLInputElement>(null);
 
   // Dates default to today → today + 30, set on the client so server and browser agree.
   useEffect(() => {
     const today = Math.floor(Date.now() / 1000);
     setStartDate(toInput(today));
     setEndDate(toInput(today + 30 * DAY));
+    setNow(today * 1000);
+  }, []);
+
+  useEffect(() => () => {
+    if (pulseTimer.current) clearTimeout(pulseTimer.current);
+  }, []);
+
+  // A pre-fill sets only the fields it carries; the rest keep what the form has. It never submits: any open review is
+  // closed, so the user always reviews the new terms before signing.
+  const apply = useCallback((p: CreatePrefill) => {
+    if (p.title !== undefined) setTitle(p.title);
+    if (p.recipient !== undefined) setRecipient(p.recipient.trim());
+    if (p.token !== undefined) setToken(p.token);
+    if (p.amount !== undefined) setAmount(p.amount);
+    if (p.start !== undefined) setStartDate(p.start);
+    if (p.end !== undefined) setEndDate(p.end);
+    if (p.cliff !== undefined) setCliffDays(p.cliff);
+    setReview(false);
+    setError(null);
+    const keys = (Object.keys(p) as FieldKey[]).filter((k) => p[k] !== undefined);
+    if (keys.length) {
+      setPulse(new Set(keys));
+      if (pulseTimer.current) clearTimeout(pulseTimer.current);
+      pulseTimer.current = setTimeout(() => setPulse(new Set()), 950);
+    }
+  }, []);
+
+  // Re-applied whenever the query string changes, not only on mount: the AI bar pushes a new /create?… while the page
+  // is open. Declared after the date defaults, so on mount the pre-filled dates win.
+  useEffect(() => {
+    if (query) apply(readCreatePrefill(new URLSearchParams(query)));
+  }, [query, apply]);
+
+  // The AI read everything but the recipient: point at the one field left.
+  const onFill = useCallback((fill: AiFill) => {
+    if (fill.missing.some((m) => /recipient/i.test(m))) {
+      setWantRecipient(true);
+      setTimeout(() => recipientRef.current?.focus({ preventScroll: false }), 120);
+    } else setWantRecipient(false);
   }, []);
 
   const raw = tryRaw(amount);
@@ -65,7 +162,7 @@ export function CreateView() {
     !me ? "Connect a wallet to sign." :
     script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
     raw === null || raw === 0n ? "Enter an amount above zero." :
-    raw > balances[token] ? `More than your ${withUnit(amt(balances[token], "headline"), testTicker(token))}.` :
+    raw > balances[token] ? `More than your ${withUnit(amt(balances[token], "headline"), token)}.` :
     !looksLikeAddress(recipient) ? `The recipient must be a ${NETWORKS[network].label} address (addr_test1…).` :
     new TextEncoder().encode(name).length > 60 ? "Keep the name under 60 bytes." :
     !startDate || !endDate || span <= 0 ? "The end date must be after the start date." :
@@ -102,40 +199,77 @@ export function CreateView() {
     }
   };
 
-  return (
-    <main className={r.page}>
-      <header className={r.head}>
-        <div className={r.headText}>
-          <h1 className={`${r.title} ah-display`}>Create stream</h1>
-        </div>
-      </header>
+  const pf = (k: FieldKey) => (pulse.has(k) ? ` ${c.pulse}` : "");
 
-      <div className={r.cols}>
-        <div className={r.col}>
-          <Panel index="01" title="Terms">
+  return (
+    <main className={`${r.page} ${c.page}`}>
+      <CreateHead />
+
+      <section className={c.start} aria-label="Start">
+        <SentenceFill kind="create" onFill={onFill} />
+        <div className={c.from}>
+          <span className={c.fromLabel}>or start from:</span>
+          <div className={c.chips}>
+            {TEMPLATES.filter((t) => t.kind === "create").map((t) => {
+              const href = templateHref(t, now);
+              return (
+                <Link
+                  key={t.id}
+                  href={href}
+                  scroll={false}
+                  className={c.tpl}
+                  // Clicking the template already in the URL doesn't change the query: apply it here as well.
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey) apply(readCreatePrefill(new URLSearchParams(href.split("?")[1])));
+                  }}
+                >
+                  <TokenIcon token={t.token} size={16} />
+                  {chipName(t.name, t.category)}
+                </Link>
+              );
+            })}
+            <Link href="/templates" className={c.seeAll}>
+              See all templates →
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <div className={c.cols}>
+        <div className={c.col}>
+          <section className={c.card} aria-labelledby="create-terms">
+            <div className={c.cardHead}>
+              <h2 id="create-terms" className={c.cardTitle}>
+                Terms
+              </h2>
+              <span className={c.cardMeta}>Nothing is signed until you review</span>
+            </div>
             <form
-              className={f.form}
+              id="create-form"
+              className={c.form}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!problem) setReview(true);
               }}
             >
-              <label className={f.field}>
-                <span className="ah-label">Name · on the NFT</span>
-                <input className={s.input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={name} maxLength={60} />
-              </label>
-
-              <label className={f.field}>
+              <label className={`${c.field}${pf("recipient")}`}>
                 <span className="ah-label">Recipient</span>
                 <input
-                  className={`${s.input} ${s.mono}`}
+                  ref={recipientRef}
+                  className={`${c.input} ${c.mono}${wantRecipient && !recipient ? ` ${c.want}` : ""}`}
                   value={recipient}
-                  onChange={(e) => setRecipient(e.target.value.trim())}
+                  onChange={(e) => {
+                    setRecipient(e.target.value.trim());
+                    if (e.target.value.trim()) setWantRecipient(false);
+                  }}
                   placeholder="addr_test1…"
                   spellCheck={false}
+                  aria-invalid={wantRecipient && !recipient ? true : undefined}
                 />
                 <span className={f.fieldFoot}>
-                  <span className={f.help}>Gets the Stream NFT; whoever holds it withdraws.</span>
+                  <span className={f.help}>
+                    {wantRecipient && !recipient ? "The sentence had no address: paste the recipient's." : "Gets the Stream NFT; whoever holds it withdraws."}
+                  </span>
                   {me && (
                     <button type="button" className={f.textAction} onClick={() => setRecipient(me)}>
                       Send to myself
@@ -144,14 +278,14 @@ export function CreateView() {
                 </span>
               </label>
 
-              <div className={f.field}>
+              <div className={`${c.field}${pf("token")}`}>
                 <span className="ah-label">Token</span>
                 <TokenPicker value={token} onChange={setToken} balances={me ? balances : undefined} />
               </div>
 
-              <label className={f.field}>
+              <label className={`${c.field}${pf("amount")}`}>
                 <span className="ah-label">Amount</span>
-                <span className={f.amountBox}>
+                <span className={`${f.amountBox} ${c.amountBox}`}>
                   <input className={f.amountInput} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
                   <span className={`${f.amountUnit} ${f.amountUnitIcon}`}>
                     <TokenIcon token={token} size={18} />
@@ -159,34 +293,48 @@ export function CreateView() {
                   </span>
                 </span>
                 <span className={f.fieldFoot}>
-                  <span className={f.help}>Balance {withUnit(amt(balances[token], "headline"), testTicker(token))}</span>
+                  <span className={f.help}>Balance {withUnit(amt(balances[token], "headline"), token)}</span>
                   <button type="button" className={f.textAction} onClick={() => setAmount(amt(balances[token], "headline").replace(/,/g, ""))}>
                     Max
                   </button>
                 </span>
               </label>
 
-              <div className={s.fieldRow}>
-                <label className={f.field}>
+              <div className={c.pair}>
+                <label className={`${c.field}${pf("start")}`}>
                   <span className="ah-label">Start</span>
-                  <input type="date" className={s.input} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                  <input type="date" className={c.input} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
                 </label>
-                <label className={f.field}>
+                <label className={`${c.field}${pf("end")}`}>
                   <span className="ah-label">End</span>
-                  <input type="date" className={s.input} value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} />
+                  <input type="date" className={c.input} value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} />
                 </label>
               </div>
 
-              <div className={f.field}>
+              <div className={`${c.field}${pf("cliff")}`}>
                 <span className="ah-label">Cliff</span>
                 <div className={f.segment} role="group" aria-label="Cliff">
                   {CLIFFS.map((d) => (
                     <Button key={d} size="small" kind={cliffDays === d ? "ticket" : "outline"} aria-pressed={cliffDays === d} onClick={() => setCliffDays(d)}>
-                      {d === 0 ? "None" : `${d}d`}
+                      {d === 0 ? "None" : `${d} days`}
                     </Button>
                   ))}
                 </div>
               </div>
+
+              <details className={`${c.more}${pf("title")}`}>
+                <summary>
+                  <span className={c.chev} aria-hidden="true">
+                    ›
+                  </span>
+                  More options
+                  <span className={c.moreValue}>Name: {name}</span>
+                </summary>
+                <label className={c.moreBody}>
+                  <span className="ah-label">Name · on the NFT</span>
+                  <input className={c.input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={name} maxLength={60} />
+                </label>
+              </details>
 
               {problem && (
                 <span className={`${f.help} ${f.helpError}`} role="alert">
@@ -204,25 +352,65 @@ export function CreateView() {
                 </Button>
               )}
             </form>
-          </Panel>
+          </section>
         </div>
 
-        <div className={r.col}>
-          <Panel index="02" title="Preview" right={days > 0 ? `${days} days` : undefined}>
-            <Breakdown
-              rows={[
-                ["Per day", raw ? withUnit(amt(perDay, "headline"), token) : "·"],
-                ["Per second", raw ? withUnit(amt(perSecond, "exact"), token) : "·"],
-                ["Cliff", cliffDays === 0 ? "None" : start ? dayMonthYear(start + cliffDays * DAY) : "·"],
-                ["Fee · 1%", raw ? withUnit(amt(fee, "headline"), token) : "·"],
-              ]}
-            />
-          </Panel>
-          <Panel index="03" title="Stream NFT">
-            {start > 0 && end > 0 ? <StreamNft stream={preview} now={null} small preview /> : null}
-          </Panel>
-        </div>
+        <aside className={`${c.col} ${c.side}`} aria-label="Preview">
+          <section className={c.card}>
+            <div className={c.cardHead}>
+              <h2 className={c.cardTitle}>Preview</h2>
+              {days > 0 && <span className={c.cardMeta}>{days} days</span>}
+            </div>
+            {start > 0 && end > 0 ? <StreamNft stream={preview} now={null} small preview /> : <div className={c.nftEmpty}>Pick dates to see the NFT</div>}
+            <dl className={c.rows}>
+              <div className={c.row}>
+                <dt>Per day</dt>
+                <dd>{raw ? withUnit(amt(perDay, "headline"), token) : "·"}</dd>
+              </div>
+              <div className={c.row}>
+                <dt>Per second</dt>
+                <dd>{raw ? withUnit(amt(perSecond, "exact"), token) : "·"}</dd>
+              </div>
+              <div className={c.row}>
+                <dt>Cliff</dt>
+                <dd>{cliffDays === 0 ? "None" : start ? dayMonthYear(start + cliffDays * DAY) : "·"}</dd>
+              </div>
+              <div className={c.row}>
+                <dt>Fee · 1%, at withdraw</dt>
+                <dd>{raw ? withUnit(amt(fee, "headline"), token) : "·"}</dd>
+              </div>
+              <div className={`${c.row} ${c.rowTotal}`}>
+                <dt>You lock</dt>
+                <dd>{raw ? withUnit(amt(raw, "headline"), token) : "·"}</dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
       </div>
+
+      {/* The phone bar is fixed to the viewport: the shell's page frame is transformed (its entrance), which would pin a
+          fixed child to the frame instead, so it is portalled to <body>. */}
+      {now !== null &&
+        createPortal(
+          <div className={c.mobileBar}>
+            <span className={c.mobileRate}>
+              {raw && perDay > 0n ? `${withUnit(amt(perDay, "headline"), token)}/day` : "·"}
+              {days > 0 && <small> · {days} days</small>}
+            </span>
+            {!me ? (
+              <button type="button" className={c.mobileGo} onClick={openWallet}>
+                <span className={c.mobileStub} aria-hidden="true">→</span>
+                Connect wallet
+              </button>
+            ) : (
+              <button type="submit" form="create-form" className={c.mobileGo} disabled={Boolean(problem)} title={problem ?? undefined}>
+                <span className={c.mobileStub} aria-hidden="true">→</span>
+                Review
+              </button>
+            )}
+          </div>,
+          document.body,
+        )}
 
       {review && raw !== null && (
         <Modal label="Review" title="Lock and stream" onClose={() => setReview(false)}>

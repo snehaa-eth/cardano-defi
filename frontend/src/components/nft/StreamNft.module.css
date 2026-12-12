@@ -26,7 +26,7 @@
     radial-gradient(circle 12px at 100% 100%, transparent 11.5px, #000 12px) right / 51% 100% no-repeat;
 }
 .perf { height: var(--ah-bw); background: var(--ah-slab); }
-.perf > i { display: block; height: var(--ah-bw); margin: 0 28px; background: repeating-linear-gradient(90deg, var(--ah-on-slab-2) 0 4px, transparent 4px 8px); }
+.perf > i { display: block; height: 1px; margin: 0 28px; background: rgb(255 255 255 / 0.16); }
 .bottom {
   gap: var(--ah-s3);
   padding: var(--ah-s4) var(--ah-s6) var(--ah-s6);
@@ -39,31 +39,30 @@
     radial-gradient(circle 12px at 100% 0, transparent 11.5px, #000 12px) right / 51% 100% no-repeat;
 }
 .label {
-  font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-label); line-height: var(--ah-lh-label);
+  font-size: var(--ah-size-label); line-height: var(--ah-lh-label); font-weight: 600;
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--ah-on-slab-2);
 }
 .row { display: flex; justify-content: space-between; align-items: center; gap: var(--ah-s3); }
 .no { font-size: clamp(48px, 24cqi, 104px); line-height: 0.92; letter-spacing: -0.02em; white-space: nowrap; }
 .amount { font-size: clamp(22px, 8.5cqi, 36px); line-height: 1.15; }
 .unit { font-size: var(--ah-size-body); font-weight: var(--ah-weight-strong); font-variation-settings: "wdth" var(--ah-wdth-body); margin-left: var(--ah-s2); }
-.route { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
+.route { font-family: var(--hf-font-mono); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
 .spacer { flex: 1 1 auto; min-height: var(--ah-s4); }
-/* Ten cells: the meter in miniature. Lime is streamed to the recipient, as everywhere. */
-.cells { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: var(--ah-s1); }
-.cell { height: 16px; border: var(--ah-bw) dashed var(--ah-on-slab-2); border-radius: var(--ah-r-cell); }
-.cellOn { border-style: solid; border-color: var(--ah-accent); background: var(--ah-accent); }
-.cellFrozen { border-style: solid; background: repeating-linear-gradient(45deg, var(--ah-on-slab-2) 0 1.5px, transparent 1.5px 6px); }
+/* Ten cells: the meter in miniature. Green is streamed to the recipient, as everywhere. */
+.cells { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
+.cell { height: 14px; border-radius: var(--hf-r-pill, 999px); background: rgb(255 255 255 / 0.12); }
+.cellOn { background: var(--hf-green, #05c92f); }
+.cellFrozen { background: var(--hf-pink, #ffcadc); }
 .bars { display: block; width: 100%; height: 28px; color: var(--ah-on-slab-2); }
 
-/* Burned: the whole card is hatched over and stamped. */
+/* Burned: the card dims and is stamped. */
 .burned .top,
-.burned .bottom { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--ah-on-slab-2) 35%, transparent) 0 1.5px, transparent 1.5px 8px), var(--ah-slab); }
+.burned .bottom { background: #3a3c3a; }
 .stamp {
   align-self: flex-start;
   display: inline-flex; align-items: center; height: 24px; padding: 0 var(--ah-s2);
-  border: var(--ah-bw) solid var(--ah-on-slab); border-radius: var(--ah-r-chip);
-  font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong);
-  font-size: var(--ah-size-label); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+  border: 0; border-radius: var(--hf-r-pill, 999px); background: rgb(255 255 255 / 0.14);
+  font-weight: 600; font-size: var(--ah-size-label); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
 }
 .stampLive { background: var(--ah-accent); border-color: var(--ah-accent); color: var(--ah-on-accent); }
 
@@ -74,7 +73,7 @@
 .small .spacer { min-height: var(--ah-s6); }
 
 /* The NFT screen: the card centred on a sunk well, like a wallet's NFT view. */
-.stage { align-items: center; justify-content: center; padding: var(--ah-s8); border-radius: var(--ah-r-panel); background: var(--ah-tex-dither), var(--ah-sunk); }
+.stage { align-items: center; justify-content: center; padding: var(--ah-s8); border-radius: var(--hf-r-hero, 28px); background: var(--hf-panel, #f3f4f0); }
 .stage > .card { max-width: 440px; }
 .actions { display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s3); flex-wrap: wrap; margin-top: var(--ah-s4); }
 

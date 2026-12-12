@@ -1,0 +1,239 @@
+/* Templates, in the dashboard's language: a dark hero with water, a yellow flow card, pastel tiles. */
+
+a.hero, a.flowCard, a.tile { color: inherit; text-decoration: none; }
+a.hero { color: #ffffff; }
+
+/* Tilt + glare: the pointer sets --rx/--ry/--mx/--my inline (see useScrub). */
+.interactive {
+  position: relative;
+  cursor: pointer;
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
+  will-change: transform;
+}
+.interactive:hover {
+  --lift: -6px;
+  transition: transform 0.12s ease-out, box-shadow 0.4s ease;
+  box-shadow: 0 24px 50px -22px rgb(15 15 15 / 0.45);
+}
+.glare {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.34), transparent 45%);
+  mix-blend-mode: soft-light;
+  transition: opacity 0.3s ease;
+}
+.interactive:hover .glare { opacity: 1; }
+.num { font-variant-numeric: tabular-nums; }
+.hero:focus-visible, .flowCard:focus-visible, .tile:focus-visible { outline: 3px solid #05c92f; outline-offset: 3px; }
+
+/* ----- Hero ----- */
+.heroName { font-size: 22px; font-weight: 650; letter-spacing: -0.03em; }
+.heroUnit { margin-left: 10px; font-size: 22px; letter-spacing: -0.02em; color: #a9ada6; }
+.heroSide { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 16px; margin-right: 44px; }
+
+/* The water follows the pointer quickly while scrubbing (the dashboard's slow rise would lag behind it). */
+.heroWater { transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+/* The ink copy of the text, clipped to the water (6px into the wave crest), above it. */
+.inkLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px 30px;
+  color: #0f0f0f;
+  pointer-events: none;
+  clip-path: inset(calc(100% - var(--level, 30%) + 6px) 0 0 0);
+  transition: clip-path 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.inkLayer span { color: #0f0f0f; }
+.inkLayer span[class] { background-color: transparent; }
+.ghost { visibility: hidden; }
+/* The gauge: Day 0, the middle and the last day, where the water reaches at each. */
+.gauge { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.gauge span {
+  position: absolute;
+  right: 12px;
+  transform: translateY(50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(15 15 15 / 0.6);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.gauge span::before { content: ""; position: absolute; right: 100%; top: 50%; width: 8px; height: 1px; margin-right: 3px; background: rgb(255 255 255 / 0.5); }
+
+/* The header line: hover wording on pointer devices, tap wording on touch. */
+.onTouch { display: none; }
+@media (hover: none) {
+  .onHover { display: none; }
+  .onTouch { display: inline; }
+  .gauge { display: none; }
+  .heroSide { margin-right: 0; }
+}
+.headLink { font-size: 14px; font-weight: 600; color: #0f0f0f; text-decoration: none; }
+.headLink:hover { text-decoration: underline; text-underline-offset: 4px; }
+.heroSide > span:first-child { flex-direction: row; align-items: center; gap: 10px; }
+
+/* The call to action: a pill that turns green on the card's hover. */
+.go {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 7px 7px 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0f0f0f;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background 0.25s ease;
+}
+.goDark { align-self: flex-start; margin-top: 14px; background: #0f0f0f; color: #ffffff; }
+.goArrow {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #05c92f;
+  color: #0f0f0f;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* On hover the water can reach the button: it turns ink so it stays a clear pill on the green. */
+.hero:hover .go { background: #0f0f0f; color: #ffffff; }
+.hero:hover .goArrow { transform: rotate(-45deg); }
+.flowCard:hover .goArrow { transform: rotate(-45deg); }
+
+/* ----- Payroll (yellow) ----- */
+.flowTop { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.flowName { margin-top: 6px; font-size: 20px; font-weight: 650; letter-spacing: -0.03em; }
+.people { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 0; padding: 14px 16px; list-style: none; border-radius: 18px; background: rgb(255 255 255 / 0.55); }
+.person { display: grid; grid-template-columns: 64px minmax(0, 1fr) 56px; align-items: center; gap: 12px; }
+.personName { font-size: 12.5px; font-weight: 600; color: rgb(15 15 15 / 0.7); }
+.personAmt { font-size: 13px; font-weight: 650; text-align: right; }
+.personTrack { position: relative; height: 8px; border-radius: 999px; background: rgb(15 15 15 / 0.1); }
+.personFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: #0f0f0f;
+  transition: width 0.18s ease-out;
+}
+.personHead {
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #05c92f;
+  border: 3px solid #0f0f0f;
+  transform: translateY(-50%);
+  box-shadow: 0 0 0 0 rgb(5 201 47 / 0.55);
+  animation: tplPulse 1.6s ease-out infinite;
+}
+@keyframes tplPulse { 70% { box-shadow: 0 0 0 7px rgb(5 201 47 / 0); } 100% { box-shadow: 0 0 0 0 rgb(5 201 47 / 0); } }
+
+.iconBox {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.7);
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.flowCard:hover .iconBox, .tile:hover .iconBox { transform: rotate(-10deg) scale(1.08); }
+
+/* ----- Pastel tiles ----- */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 24px;
+  color: #0f0f0f;
+  overflow: hidden;
+  animation: tplRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes tplRise { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
+.tileTop { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.tileLabel { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgb(15 15 15 / 0.6); }
+.tileName { font-size: 19px; font-weight: 650; letter-spacing: -0.03em; }
+.tileDesc {
+  margin: 4px 0 0;
+  min-height: calc(2 * 1.35em);
+  font-size: 13px;
+  line-height: 1.35;
+  color: rgb(15 15 15 / 0.62);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tileFigure { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }
+.tileValue { font-size: 30px; line-height: 1.05; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.tileUnit { margin-left: 6px; font-size: 14px; letter-spacing: 0; color: rgb(15 15 15 / 0.7); }
+.tileNote { font-size: 12.5px; color: rgb(15 15 15 / 0.62); font-variant-numeric: tabular-nums; }
+
+/* The timeline: the cliff hatched, then the stream flowing, like the dashboard's pipe. */
+.timeline { display: flex; flex-direction: column; gap: 6px; }
+.track { position: relative; height: 8px; margin: 3px 0; border-radius: 999px; background: rgb(15 15 15 / 0.1); }
+.fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: #0f0f0f; transition: width 0.18s ease-out; }
+/* The cliff: hatched over the start of the track, nothing unlocks under it. */
+.cliff {
+  position: absolute;
+  inset: -3px auto -3px 0;
+  border-radius: 999px;
+  background: repeating-linear-gradient(135deg, rgb(15 15 15 / 0.45) 0 2px, rgb(255 255 255 / 0.85) 2px 5px);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+  pointer-events: none;
+}
+.ends { display: flex; justify-content: space-between; font-size: 11.5px; color: rgb(15 15 15 / 0.6); font-variant-numeric: tabular-nums; }
+
+.tileFoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.facts { font-size: 13px; font-weight: 600; }
+.facts sup { font-weight: 700; }
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #0f0f0f;
+  color: #ffffff;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s ease;
+}
+.tile:hover .arrow { background: #05c92f; color: #0f0f0f; transform: rotate(-45deg); }
+
+.notes { display: flex; flex-direction: column; gap: 2px; }
+.notes p { margin: 0; font-size: 13px; line-height: 1.5; color: #6e726e; max-width: 80ch; }
+.notes sup { font-weight: 700; }
+
+@media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) {
+  .tiles { grid-template-columns: minmax(0, 1fr); }
+  .hero { flex-direction: column; }
+  .heroSide { align-items: flex-start; margin-right: 0; }
+  .inkLayer { flex-direction: column; }
+  .gauge { display: none; }
+}
+@media (max-width: 520px) { .inkLayer { padding: 22px; } }
+@media (prefers-reduced-motion: reduce) {
+  .interactive, .arrow, .goArrow, .iconBox { transition: none; }
+  .tile, .personHead { animation: none; }
+}

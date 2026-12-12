@@ -9,6 +9,8 @@ import { Breakdown } from "@/components/modal/Modal";
 import f from "@/components/form/Form.module.css";
 import r from "@/components/region/Region.module.css";
 import { Empty, Loading, Notice, Panel } from "@/components/region/Region";
+import { PageHead } from "@/components/region/PageHead";
+import { NETWORKS } from "@/lib/networks";
 import { StreamBar } from "@/components/streams/StreamList";
 import s from "@/components/streams/Streams.module.css";
 import { amt, dayMonthYear, shortAddress, withUnit } from "@/lib/format";
@@ -31,7 +33,7 @@ const DAY = 86_400;
  */
 export function AdminView() {
   const params = useSearchParams();
-  const { ready, streams, me, busy, pause, resume, openWallet } = useStore();
+  const { ready, streams, me, busy, pause, resume, openWallet, network } = useStore();
   const now = useNow(100);
   const t = now ?? 0;
 
@@ -116,16 +118,23 @@ export function AdminView() {
 
   return (
     <main className={r.page}>
-      <header className={r.head}>
-        <div className={r.headText}>
-          <h1 className={`${r.title} ah-display`}>Admin</h1>
-        </div>
-        <Chip variant="owed">Sender only</Chip>
-      </header>
+      <PageHead
+        kicker={`Cardano ${NETWORKS[network].label} · batch pause / resume`}
+        title="Admin"
+        sub="Pause or resume one stream or a whole payroll batch in one transaction. One stream at a time is also on its own page."
+        actions={
+          <>
+            <Chip tone="pink">Sender only</Chip>
+            <Link href="/streams" className={s.sideLink}>
+              ← My streams
+            </Link>
+          </>
+        }
+      />
 
       <div className={r.cols}>
         <div className={r.col}>
-          <Panel index="01" title="Change">
+          <Panel title="Change">
             {!ready || now === null ? (
               <Loading heights={[240]} />
             ) : !me ? (
@@ -177,7 +186,7 @@ export function AdminView() {
         </div>
 
         <div className={r.col}>
-          <Panel index="02" title="Picked" right={picked.length > 1 ? `${picked.length} streams` : undefined}>
+          <Panel title="Picked" right={picked.length > 1 ? `${picked.length} streams` : undefined}>
             {now === null || picked.length === 0 ? (
               <Empty>Nothing picked.</Empty>
             ) : (

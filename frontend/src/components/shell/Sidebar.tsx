@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HyperfluidMark } from "@/components/landing/HyperfluidMark";
 import { LiquidWaves } from "@/components/landing/LiquidWaves";
 import { BRAND } from "@/lib/brand";
@@ -17,16 +17,23 @@ const I = (d: ReactNode) => (
   </svg>
 );
 
-/** The destinations, in two groups like the page flow: watch and act, then the operator's corner. */
-const NAV: { href: string; label: string; icon: ReactNode }[][] = [
+/**
+ * The destinations, in the order people use them: watch, take what is yours, start a stream, pay a team, manage. Pages
+ * without their own entry light up the entry they belong to (`also`): templates start a stream, the calendar is a view
+ * of the streams, and admin's batch pause / resume is reached from the Sent streams.
+ */
+const NAV: { href: string; label: string; also?: string[]; icon: ReactNode }[][] = [
   [
     { href: "/dashboard", label: "Dashboard", icon: I(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11h14V9" /></>) },
-    { href: "/streams", label: "Streams", icon: I(<><path d="M3 8c3-3 6 3 9 0s6 3 9 0" /><path d="M3 14c3-3 6 3 9 0s6 3 9 0" /></>) },
-    { href: "/create", label: "Create", icon: I(<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>) },
+    { href: "/claim", label: "Claim", icon: I(<><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>) },
+    { href: "/create", label: "New stream", also: ["/templates"], icon: I(<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>) },
     { href: "/payroll", label: "Payroll", icon: I(<><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14c2 .8 3 3 3 6" /></>) },
+    { href: "/streams", label: "Streams", also: ["/calendar", "/admin"], icon: I(<><path d="M3 8c3-3 6 3 9 0s6 3 9 0" /><path d="M3 14c3-3 6 3 9 0s6 3 9 0" /></>) },
   ],
-  [{ href: "/admin", label: "Admin", icon: I(<><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></>) }],
 ];
+
+/** Whether `path` is `base` or below it (so /streams matches /streams/abc but /create does not match /created). */
+const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 
 type Pill = { x: number; y: number; w: number; h: number; on: boolean };
 
@@ -46,6 +53,11 @@ export function Sidebar() {
   }, []);
   const toActive = useCallback(() => moveTo(navRef.current?.querySelector<HTMLElement>('[aria-current="page"]') ?? null), [moveTo]);
   useLayoutEffect(toActive, [pathname, toActive]);
+  // The nav changes shape at the breakpoints (column, row, bottom bar): put the pill back on the current page.
+  useEffect(() => {
+    window.addEventListener("resize", toActive);
+    return () => window.removeEventListener("resize", toActive);
+  }, [toActive]);
 
   return (
     <aside className={a.side}>
@@ -67,11 +79,11 @@ export function Sidebar() {
                 key={n.href}
                 href={n.href}
                 className={a.navLink}
-                aria-current={pathname.startsWith(n.href) ? "page" : undefined}
+                aria-current={[n.href, ...(n.also ?? [])].some((h) => under(pathname, h)) ? "page" : undefined}
                 onMouseEnter={(e) => moveTo(e.currentTarget)}
               >
                 {n.icon}
-                <span>{n.label}</span>
+                <span className={a.navText}>{n.label}</span>
               </Link>
             ))}
           </div>

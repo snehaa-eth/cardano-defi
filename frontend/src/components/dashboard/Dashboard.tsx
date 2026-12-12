@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import btn from "@/components/ahead/Button.module.css";
 import { TokenIcon } from "@/components/ahead/TokenIcon";
+import { WithdrawReminder } from "@/components/claim/WithdrawReminder";
 import f from "@/components/form/Form.module.css";
 import { Empty, Loading, Panel } from "@/components/region/Region";
 import r from "@/components/region/Region.module.css";
@@ -81,6 +82,7 @@ export function Dashboard() {
 
   return (
     <main className={`${r.page} ${d.page}`}>
+      <WithdrawReminder />
       <header className={`${r.head} ${d.head}`}>
         <div className={r.headText}>
           <span className={d.hello}>
@@ -142,7 +144,7 @@ export function Dashboard() {
       <dl className={d.tiles}>
         <Tile color="#9DC4F5" icon={ICON.active} label="Active streams" value={dash(String(active))} note="scheduled, in a cliff, streaming or paused" />
         <Tile color="#C8EBCF" icon={ICON.accrued} label="Accrued, unclaimed" value={dash(usd(accrued, "ledger"))} note="earned by recipients, not yet withdrawn" />
-        <Tile color="#FFCADC" icon={ICON.free} label="Withdrawable now" value={dash(usd(free, "ledger"))} note="past the cliff, ready to take" />
+        <Tile color="#FFCADC" icon={ICON.free} label="Withdrawable now" value={dash(usd(free, "ledger"))} note="past the cliff, ready to take" href="/claim" />
         <Tile color="#FFD0C9" icon={ICON.fees} label="Fees collected" value={dash(protocol ? usd(protocol.fees) : "")} note="1% of each withdrawal, in the treasury" />
       </dl>
 
@@ -193,8 +195,8 @@ export function Dashboard() {
                 <span className={d.sideNote}>
                   ready now · +{usd(inPerDay)} a day over {plural(received.length, "stream")}
                 </span>
-                <Link href="/streams" className={`${btn.button} ${btn.small} ${s.linkButton}`}>
-                  <span className={btn.label}>Withdraw</span>
+                <Link href="/claim" className={`${btn.button} ${btn.small} ${s.linkButton}`}>
+                  <span className={btn.label}>Claim</span>
                 </Link>
               </div>
               <div className={d.side} style={{ background: "#9DC4F5" }}>
@@ -213,7 +215,7 @@ export function Dashboard() {
       </div>
 
       {/* ----- The streams themselves: the same rows as the Streams page ----- */}
-      <Panel index="01" title="Streaming to you" right={me && received.length > 0 ? <Link href="/streams">Withdraw all →</Link> : undefined}>
+      <Panel title="Streaming to you" right={me && received.length > 0 ? <Link href="/claim">Claim all →</Link> : undefined}>
         {!ready || now === null ? (
           <Loading heights={[64, 64, 64]} />
         ) : !me ? (
@@ -238,7 +240,7 @@ export function Dashboard() {
       </Panel>
 
       {me && now !== null && (
-        <Panel index="02" title="Streaming from you" right={<Link href="/create">New stream →</Link>}>
+        <Panel title="Streaming from you" right={<Link href="/create">New stream →</Link>}>
           {sent.length === 0 ? (
             <Empty>You aren&apos;t streaming to anyone yet.</Empty>
           ) : (
@@ -254,15 +256,23 @@ export function Dashboard() {
   );
 }
 
-function Tile({ color, icon, label, value, note }: { color: string; icon: ReactNode; label: string; value: string; note: string }) {
+function Tile({ color, icon, label, value, note, href }: { color: string; icon: ReactNode; label: string; value: string; note: string; href?: string }) {
   return (
-    <div className={d.tile} style={{ background: color }}>
+    <div className={`${d.tile} ${href ? d.tileLink : ""}`} style={{ background: color }}>
       <div className={d.tileTop}>
         <dt className={d.tileLabel}>{label}</dt>
         <span className={d.tileIcon}>{icon}</span>
       </div>
       <dd className={`${d.tileValue} ah-display`}>{value}</dd>
       <span className={d.tileNote}>{note}</span>
+      {href && (
+        <Link href={href} className={d.tileGo}>
+          Claim
+          <span className={d.tileGoArrow} aria-hidden="true">
+            <span className="ah-glyph">→</span>
+          </span>
+        </Link>
+      )}
     </div>
   );
 }

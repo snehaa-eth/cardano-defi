@@ -7,7 +7,7 @@ import a from "./AppShell.module.css";
 import { ConnectControl } from "./ConnectControl";
 import { FaucetButton } from "./FaucetButton";
 
-const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "Create", payroll: "Payroll", admin: "Admin", nft: "NFT" };
+const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "New stream", templates: "Templates", payroll: "Payroll", admin: "Admin", claim: "Claim", calendar: "Calendar", nft: "NFT" };
 
 /** Home › Streams › Stream c339…, from the path. Segments that aren't a known page are stream ids. */
 function crumbs(path: string): { href: string; label: string }[] {

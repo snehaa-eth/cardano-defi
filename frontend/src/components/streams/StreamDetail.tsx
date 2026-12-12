@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ahead/Button";
 import { Chip, TokenChip } from "@/components/ahead/Chip";
@@ -11,9 +10,10 @@ import { Breakdown, Modal, modalStyles as ms } from "@/components/modal/Modal";
 import { StreamNft } from "@/components/nft/StreamNft";
 import r from "@/components/region/Region.module.css";
 import { Empty, Loading, Notice, Panel } from "@/components/region/Region";
-import { amt, clock, ratePerDay, weekdayDayMonth, withUnit } from "@/lib/format";
+import { PageHead } from "@/components/region/PageHead";
+import { amt, clock, dayMonthYear, ratePerDay, weekdayDayMonth, withUnit } from "@/lib/format";
 import { useNow, useStore } from "@/lib/store";
-import { dayOf, feeOn, locked, nftLabel, ratePerDayRaw, role, state, unstreamed, withdrawable, type Stream } from "@/lib/stream";
+import { dayOf, feeOn, locked, nftLabel, ratePerDayRaw, role, state, streamed, unstreamed, withdrawable, type Stream } from "@/lib/stream";
 import { STATE_CHIP } from "./StreamList";
 import s from "./Streams.module.css";
 
@@ -52,19 +52,18 @@ function Detail({ m }: { m: Stream }) {
 
   return (
     <main className={r.page}>
-      <header className={r.head}>
-        <div className={r.headText}>
-          <span className="ah-label">
-            <Link href="/streams">← My streams</Link>
-          </span>
-          <h1 className={`${r.title} ah-display`}>{m.name}</h1>
-        </div>
-        <div className={s.headEnd}>
-          <Chip variant={variant}>{label}</Chip>
-          <TokenChip token={m.token} />
-          {who !== "viewer" && <Chip>{who === "sender" ? "Sender" : "Recipient"}</Chip>}
-        </div>
-      </header>
+      <PageHead
+        back={["/streams", "My streams"]}
+        title={m.name}
+        sub={`Stream NFT ${nftLabel(m.id)} · ${withUnit(amt(m.deposit, "headline"), m.token)} from ${dayMonthYear(m.start)} to ${dayMonthYear(m.end)}`}
+        actions={
+          <>
+            <Chip variant={variant}>{label}</Chip>
+            <TokenChip token={m.token} />
+            {who !== "viewer" && <Chip tone={who === "sender" ? "blue" : "mint"}>{who === "sender" ? "You send" : "You receive"}</Chip>}
+          </>
+        }
+      />
 
       <div className={r.cols}>
         <div className={r.col}>
@@ -73,7 +72,7 @@ function Detail({ m }: { m: Stream }) {
         </div>
         <div className={r.col}>
           <Figures m={m} now={now} />
-          <Panel index="02" title="Stream NFT" right={<Link href={`/streams/${m.id}/nft`}>Open →</Link>}>
+          <Panel title="Stream NFT" right={<Link href={`/streams/${m.id}/nft`}>Open →</Link>}>
             <Link href={`/streams/${m.id}/nft`} aria-label={`Open Stream NFT ${nftLabel(m.id)}`} className={s.nftLink}>
               <StreamNft stream={m} now={now} small />
             </Link>
@@ -92,7 +91,7 @@ function Figures({ m, now }: { m: Stream; now: number | null }) {
   const { day, total } = dayOf(m, now);
   const u = (x: bigint) => withUnit(amt(x, "headline"), m.token);
   return (
-    <Panel index="01" title="If withdrawn now" right={day === 0 ? "Not started" : `Day ${day} of ${total}`}>
+    <Panel title="If withdrawn now" right={day === 0 ? "Not started" : `Day ${day} of ${total}`}>
       <Breakdown
         rows={[
           ["Rate", `${ratePerDay(ratePerDayRaw(m, now))} ${m.token} / day`],
@@ -106,15 +105,17 @@ function Figures({ m, now }: { m: Stream; now: number | null }) {
   );
 }
 
+const DAY = 86_400;
+
 /**
- * Withdraw, Pause, Cancel: always shown, each enabled only for the party the validator allows. Withdraw and Cancel
- * open a confirm with the figures; Pause opens the Admin screen on this stream.
+ * Withdraw, Pause / Resume, Cancel: always shown, each enabled only for the party the validator allows. Each opens a
+ * confirm with the figures; Pause and Resume sign the same Pause / Resume as the Admin screen (store pause / resume),
+ * here for this one stream.
  */
 function Actions({ m }: { m: Stream }) {
-  const router = useRouter();
-  const { me, busy, withdraw, cancel, openWallet } = useStore();
+  const { me, busy, withdraw, cancel, pause, resume, openWallet } = useStore();
   const now = useNow(250);
-  const [modal, setModal] = useState<"withdraw" | "cancel" | null>(null);
+  const [modal, setModal] = useState<"withdraw" | "cancel" | "pause" | "resume" | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (now === null) return null;
   const who = role(m, me);
@@ -147,8 +148,13 @@ function Actions({ m }: { m: Stream }) {
   return (
     <>
       {error && <Notice>{error}</Notice>}
-      <Button kind="outline" disabled={who !== "sender" || ended || busy !== null} onClick={() => router.push(`/admin?stream=${m.id}&action=${st === "paused" ? "resume" : "pause"}`)}>
-        {who !== "sender" ? "Pause · sender only" : st === "paused" ? "Resume" : "Pause"}
+      <Button
+        kind="outline"
+        busy={busy === "admin" && who === "sender"}
+        disabled={who !== "sender" || ended || busy !== null}
+        onClick={() => setModal(m.pausedAt !== null ? "resume" : "pause")}
+      >
+        {who !== "sender" ? "Pause · sender only" : busy === "admin" ? "Confirming…" : m.pausedAt !== null ? "Resume" : "Pause"}
       </Button>
       <Button kind="outline" disabled={who !== "sender" || ended || busy !== null} onClick={() => setModal("cancel")}>
         {who !== "sender" ? "Cancel · sender only" : "Cancel"}
@@ -176,6 +182,52 @@ function Actions({ m }: { m: Stream }) {
             </Button>
             <Button size="small" glyph="→" onClick={() => go(() => withdraw(m.id))}>
               Sign and withdraw
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {modal === "pause" && (
+        <Modal label={`Stream NFT ${nftLabel(m.id)}`} title="Pause this stream" onClose={() => setModal(null)}>
+          <Breakdown
+            rows={[
+              ["Accrued frozen at", u(streamed(m, now))],
+              ["Unstreamed · refundable on cancel", u(m.deposit - streamed(m, now))],
+            ]}
+          />
+          <p className={ms.note}>
+            Accrual stops now. What has accrued stays the recipient&apos;s to withdraw; nothing more accrues until you resume, and the end then moves
+            out by however long the stream was paused. Only the sender can pause or resume.
+          </p>
+          <div className={ms.actions}>
+            <Button kind="outline" size="small" onClick={() => setModal(null)}>
+              Keep streaming
+            </Button>
+            <Button size="small" glyph="→" onClick={() => go(() => pause([m.id]))}>
+              Sign pause
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {modal === "resume" && (
+        <Modal label={`Stream NFT ${nftLabel(m.id)}`} title="Resume this stream" onClose={() => setModal(null)}>
+          <Breakdown
+            rows={[
+              ["Frozen since", m.pausedAt !== null ? dayMonthYear(m.pausedAt) : "·"],
+              ["Accrued, held", u(streamed(m, now))],
+              ["End moves out", m.pausedAt !== null ? `${Math.max(0, Math.round((now - m.pausedAt) / DAY))} days` : "·"],
+            ]}
+          />
+          <p className={ms.note}>
+            Accrual restarts from where it froze, at the same rate. The schedule shifts by the time spent paused, so the stream now ends that much later.
+          </p>
+          <div className={ms.actions}>
+            <Button kind="outline" size="small" onClick={() => setModal(null)}>
+              Not now
+            </Button>
+            <Button size="small" glyph="→" onClick={() => go(() => resume([m.id]))}>
+              Sign resume
             </Button>
           </div>
         </Modal>
@@ -212,7 +264,7 @@ function Actions({ m }: { m: Stream }) {
 function Ledger({ m }: { m: Stream }) {
   const rows = [...m.events].reverse();
   return (
-    <Panel index="03" title="Ledger" right={rows.length === 0 ? undefined : `${rows.length} tx`}>
+    <Panel title="Ledger" right={rows.length === 0 ? undefined : `${rows.length} tx`}>
       {rows.length === 0 && <Empty>No transactions read yet.</Empty>}
       <div className={r.rows}>
         {rows.map((e, i) => (

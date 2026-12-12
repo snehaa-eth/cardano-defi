@@ -1,0 +1,143 @@
+/* /calendar, in the dashboard's language: soft grey cards, white day cells, the landing palette for the marks.
+   Shapes carry the meaning as well as colour: start = green circle, cliff end = yellow diamond, end = blue square,
+   paused = hatched bar (and a hatched marker for any moment of a stream that is paused now). */
+
+.page { gap: 20px; }
+.page > * { animation: calRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.page > :nth-child(2) { animation-delay: 0.06s; }
+.page > :nth-child(3) { animation-delay: 0.12s; }
+/* Inside /streams: no page frame, just the cards. */
+.embedded { display: flex; flex-direction: column; min-width: 0; }
+@keyframes calRise { from { opacity: 0; transform: translate3d(0, 22px, 0); } to { opacity: 1; transform: none; } }
+
+.head { align-items: flex-end; }
+.hello {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #eef0ec;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4b4f4b;
+}
+.sub { color: #6e726e; font-size: 15px; }
+.liveDot { width: 8px; height: 8px; border-radius: 50%; background: #05c92f; flex: 0 0 auto; }
+
+.card { display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding: 24px; border-radius: 24px; background: #f3f4f0; min-width: 0; }
+.cardHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cardTitle { font-size: 20px; font-weight: 650; letter-spacing: -0.03em; }
+.cardMeta { font-size: 13px; color: #6e726e; }
+.empty { color: #4b4f4b; max-width: 56ch; }
+.card > a { font-weight: 600; width: fit-content; }
+.card > button { align-self: flex-start; }
+
+/* ----- Toolbar ----- */
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.monthNav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.monthTitle { min-width: 9.5ch; text-align: center; font-size: 22px; font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.segment { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ----- Legend ----- */
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: #4b4f4b; }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.legendNote { color: #6e726e; }
+.legendPaused { width: 22px; height: 12px; border-radius: 4px; border: 1.5px solid #0f0f0f; background: var(--ah-tex-hatch), #ffffff; }
+
+/* ----- Shapes ----- */
+.shape { display: inline-block; flex: 0 0 auto; width: 10px; height: 10px; border: 1.5px solid #0f0f0f; box-sizing: border-box; }
+.shape[data-kind="start"] { border-radius: 50%; background: #05c92f; }
+.shape[data-kind="cliff"] { width: 9px; height: 9px; margin: 0 1px; transform: rotate(45deg); background: #fbe74e; }
+.shape[data-kind="end"] { border-radius: 2px; background: #9dc4f5; }
+.shape[data-kind="paused"] { width: 12px; border-radius: 2px; background: var(--ah-tex-hatch), #ffcadc; }
+
+/* ----- Grid ----- */
+.week,
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.week { margin-bottom: -8px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6e726e; text-align: left; padding-left: 10px; }
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 112px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 14px;
+  background: #ffffff;
+}
+.cell[data-out] { background: transparent; outline: 1px solid var(--hf-line, #e3e6e0); outline-offset: -1px; }
+.cell[data-out] .date { color: #a9ada6; }
+.cell[data-today] { outline: 2px solid #0f0f0f; outline-offset: -2px; }
+.cell[data-today] .date { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 999px; background: #0f0f0f; color: #ffffff; }
+.date { width: fit-content; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.marks { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.marker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.25;
+  color: #0f0f0f;
+  text-decoration: none;
+  transition: transform 0.2s ease;
+}
+.marker:hover { transform: translateX(2px); color: #0f0f0f; outline: 1.5px solid #0f0f0f; outline-offset: -1.5px; }
+.marker[data-kind="start"] { background: #c8ebcf; }
+.marker[data-kind="cliff"] { background: #fff3a6; }
+.marker[data-kind="end"] { background: #dce9fb; }
+.marker[data-kind="paused"] { background: #ffe0ea; }
+/* Any moment of a stream paused now: hatched, so it reads as frozen. */
+.marker[data-paused] { background-image: repeating-linear-gradient(45deg, rgb(15 15 15 / 0.12) 0 1.5px, transparent 1.5px 6px); }
+.markerText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.more { padding: 0 6px; font-size: 11.5px; font-weight: 600; color: #6e726e; cursor: help; }
+
+/* ----- Upcoming ----- */
+.rows { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.row {
+  display: grid;
+  grid-template-columns: 128px 120px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #0f0f0f;
+  text-decoration: none;
+  font-size: 14px;
+  transition: transform 0.25s ease;
+}
+.row:hover { transform: translateX(4px); color: #0f0f0f; }
+.rowWhen { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.rowWhen span { font-size: 12px; color: #6e726e; }
+.rowKind { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+.rowKind[data-kind="start"] { background: #c8ebcf; }
+.rowKind[data-kind="cliff"] { background: #fff3a6; }
+.rowKind[data-kind="end"] { background: #dce9fb; }
+.rowKind[data-kind="paused"] { background: #ffe0ea; }
+.rowName { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+.rowName > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowDir { font-weight: 400; font-size: 12.5px; color: #6e726e; white-space: nowrap; }
+.rowIn { font-size: 13px; color: #4b4f4b; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ----- Narrow: a compact grid of marks only; the list below carries the names. ----- */
+@media (max-width: 760px) {
+  .card { padding: 16px; border-radius: 20px; }
+  .week, .grid { gap: 3px; }
+  .week { padding-left: 0; text-align: center; font-size: 10.5px; letter-spacing: 0.02em; }
+  .cell { min-height: 58px; padding: 5px 3px; border-radius: 10px; align-items: center; }
+  .marks { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 3px; }
+  .marker { padding: 3px; border-radius: 5px; }
+  .markerText { display: none; }
+  .more { padding: 0; font-size: 10px; }
+  .monthTitle { min-width: 0; font-size: 18px; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "when kind" "name name" "in in"; gap: 6px 10px; }
+  .rowWhen { grid-area: when; }
+  .rowKind { grid-area: kind; justify-self: end; }
+  .rowName { grid-area: name; flex-wrap: wrap; }
+  .rowIn { grid-area: in; font-size: 12px; color: #6e726e; }
+}

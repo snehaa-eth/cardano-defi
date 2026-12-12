@@ -7,7 +7,8 @@
   align-items: center;
   justify-content: center;
   padding: var(--ah-s4);
-  background: color-mix(in srgb, var(--ah-ground) 80%, transparent);
+  background: rgb(15 15 15 / 0.38);
+  backdrop-filter: blur(3px);
 }
 .panel {
   width: 100%;
@@ -18,26 +19,25 @@
   flex-direction: column;
   gap: var(--ah-s4);
   padding: var(--ah-s6);
-  border-radius: var(--ah-r-panel);
-  background: var(--ah-surface);
-  outline: var(--ah-bw) solid var(--ah-ink);
-  outline-offset: calc(var(--ah-bw) * -1);
+  border-radius: var(--hf-r-hero, 28px);
+  background: #ffffff;
+  box-shadow: 0 30px 80px -20px rgb(15 15 15 / 0.45);
 }
 .wide { max-width: 640px; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ah-s3); }
 .headText { display: flex; flex-direction: column; gap: var(--ah-s1); }
-.title { font-weight: var(--ah-weight-head); font-size: var(--ah-size-h2); line-height: var(--ah-lh-h2); }
+.title { font-weight: 650; font-size: 24px; line-height: 32px; letter-spacing: -0.03em; }
 .close {
   display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0;
-  border: 0; border-radius: var(--ah-r-control); background: transparent; color: var(--ah-ink); cursor: pointer; font: inherit; font-size: var(--ah-size-h3);
+  border: 0; border-radius: 50%; background: var(--hf-pill, #eef0ec); color: var(--ah-ink); cursor: pointer; font: inherit; font-size: var(--ah-size-h3);
 }
-.close:hover { background: var(--ah-sunk); }
+.close:hover { background: var(--hf-line, #e3e6e0); }
 .perf { height: var(--ah-bw); background: var(--ah-perf); }
 .actions { display: flex; justify-content: flex-end; gap: var(--ah-s3); flex-wrap: wrap; }
 .note { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); }
 
 /* ---- a breakdown: label left, amount right, as ledger rows; the last row is the total ---- */
-.sum { display: flex; flex-direction: column; margin: 0; padding: var(--ah-s2) var(--ah-s4); border-radius: var(--ah-r-inner); background: var(--ah-sunk); }
+.sum { display: flex; flex-direction: column; margin: 0; padding: var(--ah-s2) var(--ah-s4); border-radius: var(--hf-r-inner, 14px); background: var(--hf-panel, #f3f4f0); }
 .sumRow {
   display: flex; justify-content: space-between; align-items: baseline; gap: var(--ah-s4); min-height: 40px; padding: var(--ah-s2) 0;
   background: var(--ah-perf) bottom / 100% var(--ah-bw) no-repeat;
@@ -66,11 +66,11 @@
   display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--ah-r-control);
   background: var(--ah-slab); color: var(--ah-on-slab); font-weight: var(--ah-weight-display); font-variation-settings: "wdth" var(--ah-wdth-display);
 }
-.walletBtn:disabled .walletMark { background: transparent; color: var(--ah-ink-3); outline: var(--ah-bw) dashed var(--ah-ink-3); outline-offset: calc(var(--ah-bw) * -1); }
+.walletBtn:disabled .walletMark { background: transparent; color: var(--ah-ink-3); outline: 1px solid var(--hf-line, #e3e6e0); outline-offset: -1px; }
 .walletName { font-weight: var(--ah-weight-strong); }
 .account { display: flex; flex-direction: column; gap: var(--ah-s3); padding: var(--ah-s4); border-radius: var(--ah-r-inner); background: var(--ah-slab); color: var(--ah-on-slab); }
-.accountLabel { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ah-on-slab-2); }
-.accountAddr { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-label); overflow-wrap: anywhere; }
+.accountLabel { font-weight: 600; font-size: var(--ah-size-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ah-on-slab-2); }
+.accountAddr { font-family: var(--hf-font-mono); font-size: var(--ah-size-label); overflow-wrap: anywhere; }
 .accountBig { font-size: var(--ah-size-h1); line-height: var(--ah-lh-h1); }
 .accountRow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ah-s3); }
 .accountRow > div { display: flex; flex-direction: column; gap: var(--ah-s1); }
@@ -83,13 +83,13 @@
 
 /* ---- real wallets: the extension's own icon, an install link for missing ones, a busy row while it prompts ---- */
 .walletIcon { width: 40px; height: 40px; padding: 6px; border-radius: var(--ah-r-control); background: var(--ah-surface); object-fit: contain; }
-.walletRow { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: var(--ah-s3); align-items: center; min-height: 56px; padding: var(--ah-s2) var(--ah-s3); border-radius: var(--ah-r-inner); outline: var(--ah-bw) dashed var(--ah-line); outline-offset: calc(var(--ah-bw) * -1); color: var(--ah-ink-3); }
-.walletRow .walletMark { background: transparent; color: var(--ah-ink-3); outline: var(--ah-bw) dashed var(--ah-ink-3); outline-offset: calc(var(--ah-bw) * -1); }
+.walletRow { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: var(--ah-s3); align-items: center; min-height: 56px; padding: var(--ah-s2) var(--ah-s3); border-radius: var(--ah-r-inner); outline: 1px solid var(--hf-line, #e3e6e0); outline-offset: calc(var(--ah-bw) * -1); color: var(--ah-ink-3); }
+.walletRow .walletMark { background: transparent; color: var(--ah-ink-3); outline: 1px solid var(--hf-line, #e3e6e0); outline-offset: calc(var(--ah-bw) * -1); }
 .install { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); color: var(--ah-ink); }
 .walletBtn[aria-busy="true"] { outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); cursor: progress; }
 .divider { display: flex; align-items: center; gap: var(--ah-s3); color: var(--ah-ink-3); }
 .divider::before,
-.divider::after { content: ""; flex: 1; height: var(--ah-bw); background: repeating-linear-gradient(90deg, var(--ah-line) 0 4px, transparent 4px 8px); }
+.divider::after { content: ""; flex: 1; height: var(--ah-bw); background: var(--hf-line, #e3e6e0); height: 1px; }
 .error { display: flex; gap: var(--ah-s2); align-items: flex-start; padding: var(--ah-s3) var(--ah-s4); border-radius: var(--ah-r-inner); outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
 .accountHead { display: flex; align-items: center; gap: var(--ah-s3); }
 .accountHead img { width: 32px; height: 32px; padding: 4px; border-radius: 8px; background: var(--ah-on-slab); object-fit: contain; }

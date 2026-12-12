@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ahead/Button";
 import { Chip, TokenChip } from "@/components/ahead/Chip";
+import { PageHead } from "@/components/region/PageHead";
 import r from "@/components/region/Region.module.css";
 import { Empty, Loading, Panel } from "@/components/region/Region";
 import s from "@/components/streams/Streams.module.css";
@@ -56,25 +57,24 @@ function View({ m, now }: { m: Stream; now: number | null }) {
   ];
   return (
     <main className={r.page}>
-      <header className={r.head}>
-        <div className={r.headText}>
-          <span className="ah-label">
-            <Link href={`/streams/${m.id}`}>← {m.name}</Link>
-          </span>
-          <h1 className={`${r.title} ah-display`}>Stream NFT {nftLabel(m.id)}</h1>
-        </div>
-        <div className={s.headEnd}>
-          <Chip variant={variant}>{label}</Chip>
-          <TokenChip token={m.token} />
-        </div>
-      </header>
+      <PageHead
+        back={[`/streams/${m.id}`, m.name]}
+        title={`Stream NFT ${nftLabel(m.id)}`}
+        sub="A CIP-68 pair: whoever holds the (222) user token is the recipient."
+        actions={
+          <>
+            <Chip variant={variant}>{label}</Chip>
+            <TokenChip token={m.token} />
+          </>
+        }
+      />
 
       <div className={r.cols}>
         <div className={`${r.col} ${n.stage}`}>
           <StreamNft stream={m} now={now} />
         </div>
         <div className={r.col}>
-          <Panel index="01" title="Metadata" right="CIP-68">
+          <Panel title="Metadata" right="CIP-68">
             <dl className={s.kv}>
               {kv.map(([k, v]) => (
                 <div key={k} className={s.kvRow}>

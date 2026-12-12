@@ -3,13 +3,15 @@ import { TOKEN_INFO, type Token } from "@/lib/tokens";
 import { TokenIcon } from "./TokenIcon";
 import s from "./Chip.module.css";
 
-/** The four ledger states, plus resting for plain facts. Repaid is the only lime chip. */
+/** The four stream states, plus resting for plain facts, each a pastel pill. Repaid is the only green-family chip. */
 export type ChipVariant = "resting" | "owed" | "pending" | "repaid" | "blocked";
+export type ChipTone = "pink" | "blue" | "mint" | "yellow" | "salmon" | "green";
+const TONE: Record<ChipTone, string> = { pink: s.tonePink, blue: s.toneBlue, mint: s.toneMint, yellow: s.toneYellow, salmon: s.toneSalmon, green: s.toneGreen };
 
-export function Chip({ variant = "resting", children }: { variant?: ChipVariant; children: ReactNode }) {
+export function Chip({ variant = "resting", tone, children }: { variant?: ChipVariant; tone?: ChipTone; children: ReactNode }) {
   const swatch = variant === "pending" || variant === "blocked";
   return (
-    <span className={`${s.chip} ${variant === "resting" ? "" : s[variant]}`}>
+    <span className={`${s.chip} ${variant === "resting" ? "" : s[variant]} ${tone ? TONE[tone] : ""}`}>
       {swatch && <span className={s.swatch} aria-hidden="true" />}
       <span className={s.text}>{children}</span>
     </span>

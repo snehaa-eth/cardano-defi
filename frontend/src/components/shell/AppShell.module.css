@@ -17,7 +17,7 @@
   --ah-ink: #0f0f0f;
   --ah-ink-2: #4b4f4b;
   --ah-ink-3: #6e726e;
-  --ah-line: #dcdfd8;
+  --ah-line: var(--hf-line, #e3e6e0);
   /* accent: the landing's green */
   --ah-accent: #05c92f;
   --ah-on-accent: #0f0f0f;
@@ -49,7 +49,7 @@
 /* The landing's display type: medium-heavy and tightly tracked. */
 .frame :global(:is(h1, h2, h3)),
 .frame :global(.ah-display) { letter-spacing: -0.035em; }
-.frame :global(.ah-label) { letter-spacing: 0.04em; }
+.frame :global(.ah-label) { letter-spacing: 0.06em; }
 
 /* ----- Sidebar ----- */
 .side {
@@ -81,7 +81,7 @@
 
 .nav { position: relative; display: flex; flex-direction: column; gap: var(--ah-s6); }
 .navGroup { position: static; display: flex; flex-direction: column; gap: 6px; }
-.navGroup + .navGroup { padding-top: var(--ah-s4); border-top: 2px dashed var(--ah-line); }
+.navGroup + .navGroup { padding-top: var(--ah-s4); border-top: 1px solid var(--hf-line, #e3e6e0); }
 /* The gliding pill: green with a black outline, it follows the pointer and settles back on the current page. */
 .navPill {
   position: absolute;
@@ -223,10 +223,16 @@
     border-right: 0;
     border-bottom: 1px solid #eceee9;
   }
-  .nav { order: 3; width: 100%; flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  /* A scrolling row, with fade masks at the edges so a cut-off link reads as "more this way". */
+  .nav {
+    order: 3; width: 100%; flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    -webkit-mask: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 24px), transparent 100%);
+            mask: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 24px), transparent 100%);
+    padding-right: 24px;
+  }
   .nav::-webkit-scrollbar { display: none; }
   .navGroup { flex-direction: row; gap: 6px; }
-  .navGroup + .navGroup { padding: 0 0 0 6px; border-top: 0; border-left: 2px dashed var(--ah-line); }
+  .navGroup + .navGroup { padding: 0 0 0 6px; border-top: 0; border-left: 1px solid var(--hf-line, #e3e6e0); }
   .navLink { height: 40px; padding: 0 14px; white-space: nowrap; }
   .sideFoot { margin: 0 0 0 auto; padding: 0; flex-direction: row; align-items: center; }
   .sideFoot > div:nth-child(2) { width: auto; }
@@ -234,6 +240,40 @@
   .netNote { display: none; }
   .topbar { padding: var(--ah-s2) var(--ah-s4); flex-wrap: wrap; position: static; }
   .foot { margin: 0 var(--ah-s4); flex-direction: column; gap: var(--ah-s1); }
+}
+/* Phones: the destinations become a bottom tab bar, five icons with short labels, always all visible. */
+@media (max-width: 640px) {
+  .column { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    width: auto;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    overflow: visible;
+    -webkit-mask: none;
+            mask: none;
+    background: rgb(255 255 255 / 0.94);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--hf-line, #e3e6e0);
+  }
+  .navGroup { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .navLink {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    height: 56px;
+    padding: 0 2px;
+    border-radius: 18px;
+    font-size: 11px;
+    letter-spacing: 0;
+    text-align: center;
+    animation: none;
+  }
+  .navText { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .navPill { border-radius: 18px; }
 }
 @media (max-width: 520px) {
   .crumbs { max-width: 100%; }

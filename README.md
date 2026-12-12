@@ -21,8 +21,38 @@ withdraws. Every stream is an NFT: whoever holds it receives the stream, so a st
 
 ---
 
+## Screenshots
+
+![Landing page: every payment, one stream](docs/screenshots/landing.png)
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/dashboard.png" alt="Dashboard with net flow, protocol stats and live streams" />
+      <p align="center"><b>Dashboard</b>: net flow, protocol-wide stats and your live streams</p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/new-stream.png" alt="Create stream form with a plain-language prompt and NFT preview" />
+      <p align="center"><b>New stream</b>: describe it in a sentence or pick a template, then review and sign</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/stream.png" alt="Stream detail with accrual progress, withdraw breakdown and sell-now value" />
+      <p align="center"><b>Stream detail</b>: per-second accrual, pause/cancel/withdraw, and what the stream is worth today</p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/stream-nft.png" alt="Stream NFT card with CIP-68 metadata" />
+      <p align="center"><b>Stream NFT</b>: the CIP-68 pair; whoever holds the (222) user token is the recipient</p>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Live deployment](#live-deployment)
 - [Architecture](#architecture)
 - [The stream contract](#the-stream-contract)

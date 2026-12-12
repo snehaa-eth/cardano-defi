@@ -10,6 +10,10 @@ const network = (process.env.CARDANO_NETWORK || "preview").toLowerCase();
 
 const config: NextConfig = {
   env: { NEXT_PUBLIC_CARDANO_NETWORK: network },
+  // /api/blueprint reads ../blueprint/plutus.json at runtime: trace from the repo root so the file ships with the
+  // serverless function (e.g. on Vercel, where the project's Root Directory is `frontend`).
+  outputFileTracingRoot: path.resolve(process.cwd(), ".."),
+  outputFileTracingIncludes: { "/api/blueprint": ["../blueprint/plutus.json"] },
 };
 
 export default config;

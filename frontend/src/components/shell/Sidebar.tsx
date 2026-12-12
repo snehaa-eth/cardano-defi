@@ -146,7 +146,7 @@ export function Sidebar() {
           <span className={a.netNoteDot} aria-hidden="true" />
           <span>
             <b>Cardano {NETWORKS[network].label}</b>
-            <small>Test funds only</small>
+            <small>{network === "mainnet" ? "Real funds · beta" : "Test funds only"}</small>
           </span>
         </div>
         <button

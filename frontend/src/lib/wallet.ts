@@ -41,6 +41,11 @@ export interface WalletRead {
   utxoTxs: string[];
   /** The extension's CIP-30 API, as the transaction builder takes a signer. */
   signer: TxWallet;
+  /**
+   * A cheap snapshot of what the wallet is on (network id, change address, UTxOs), straight from CIP-30. It changes
+   * when the user switches network or account in the extension; it throws when the extension revoked this session.
+   */
+  fingerprint: () => Promise<string>;
 }
 
 /** The wallets the product names, in this order, whether installed or not; `ids` are their `window.cardano` keys. */
@@ -132,7 +137,6 @@ export async function connectWallet(id: string): Promise<WalletRead> {
     wallet.getBalance(),
     wallet.getUtxos().catch(() => []),
   ]);
-  if (networkId !== 0) throw new Error("This wallet is on mainnet. Switch it to Preview or Preprod and connect again.");
   const known = (await BrowserWallet.getAvailableWallets()).find((w) => w.id === id);
   return {
     session: { id, name: await displayName(id), icon: known?.icon ?? "", address, networkId, balances: balancesFrom(balance) },
@@ -140,5 +144,37 @@ export async function connectWallet(id: string): Promise<WalletRead> {
     units: balance.map((a) => a.unit),
     utxoTxs: [...new Set(utxos.map((u) => u.input.txHash))].slice(0, 3),
     signer: wallet.walletInstance as unknown as TxWallet,
+    fingerprint: () => fingerprintOf(wallet.walletInstance),
   };
+}
+
+interface Cip30Probe {
+  getNetworkId(): Promise<number>;
+  getChangeAddress(): Promise<string>;
+  getUtxos(): Promise<string[] | undefined>;
+}
+
+/**
+ * CIP-30 gives a dApp no way to switch the wallet's network, nor an event when the user does it. So the app looks:
+ * Preview and Preprod share network id 0 and the same addresses, so the UTxOs are what tell them apart.
+ */
+async function fingerprintOf(api: Cip30Probe): Promise<string> {
+  const [id, change, utxos] = await Promise.all([api.getNetworkId(), api.getChangeAddress(), api.getUtxos().catch(() => [])]);
+  return `${id}|${change}|${(utxos ?? []).slice(0, 8).join(",")}`;
+}
+
+/** Where each wallet keeps its network setting, for the "switch your wallet" prompt. */
+export function switchSteps(walletName: string, target: string): string {
+  switch (walletName) {
+    case "Eternl":
+      return `In Eternl, open Settings → Network and pick ${target}.`;
+    case "Lace":
+      return `In Lace, open the menu (your avatar) → Network and pick ${target}.`;
+    case "Typhon":
+      return `In Typhon, open Settings → Network and pick ${target}.`;
+    case "Nami":
+      return `In Nami, open Settings → Network and pick ${target}.`;
+    default:
+      return `Open ${walletName}'s settings and switch its network to ${target}.`;
+  }
 }

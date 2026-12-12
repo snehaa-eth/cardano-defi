@@ -80,7 +80,7 @@ export function shortAddress(a: string): string {
 }
 
 /** A testnet bech32 address, by shape (bech32 has no 1, b, i or o after the separator); the transaction build checks the rest. */
-export const looksLikeAddress = (a: string) => /^addr_test1[02-9ac-hj-np-z]{50,}$/.test(a);
+export const looksLikeAddress = (a: string, mainnet = false) => (mainnet ? /^addr1[02-9ac-hj-np-z]{50,}$/ : /^addr_test1[02-9ac-hj-np-z]{50,}$/).test(a);
 
 /** A transaction or policy hash: `9f3a…c21e`. */
 export function shortHash(h: string): string {

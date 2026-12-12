@@ -1,4 +1,4 @@
-import { NETWORK_IDS, type Network } from "./networks.ts";
+import { TESTNETS, type Network } from "./networks";
 
 /**
  * The browser's view of the chain, through the server-side proxy at /api/chain/<network>/… (which holds the provider
@@ -49,28 +49,32 @@ export async function awaitTx(n: Network, txHash: string, timeoutMs = 240_000): 
 }
 
 /**
- * Which testnet a wallet is on, from the transaction that made one of its UTxOs: it exists on one chain only.
- * Null when the wallet has no UTxOs or neither chain answers.
+ * Which network a wallet is on. CIP-30's network id says mainnet (1) or "a testnet" (0); which testnet comes from the
+ * transaction that made one of its UTxOs, since it exists on one chain only. Null when that can't be told.
  */
-export async function detectWalletNetwork(txHashes: string[]): Promise<Network | null> {
+export async function detectWalletNetwork(txHashes: string[], networkId: number): Promise<Network | null> {
+  if (networkId === 1) return "mainnet";
   const hash = txHashes[0];
   if (!hash) return null;
-  for (const n of NETWORK_IDS) if (await txOnChain(n, hash)) return n;
+  for (const n of TESTNETS) if (await txOnChain(n, hash)) return n;
   return null;
 }
 
 /**
  * The stream validator's deployment parameters (on-chain/validators/stream.ak): the treasury the 1% fee goes to and
- * the fee itself. With the blueprint's code they fix the script hash and address, the same on Preview and Preprod.
- * They match TREASURY_ADDRESS in off-chain/.env.local, which off-chain's deploy-stream applies.
+ * the fee itself. The validator takes the treasury's key and stake credentials, not its bech32, so the testnet and
+ * mainnet addresses below (one key, network id 0 and 1) give the same script hash and NFT policy everywhere; only the
+ * script address differs by network. They match TREASURY_ADDRESS in off-chain/.env.local and off-chain/deployments/.
  */
 export const STREAM_PARAMS = {
-  treasury: "addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl",
   feeBps: 100,
 } as const;
+const TESTNET_TREASURY = "addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl";
+const MAINNET_TREASURY = "addr1q9euecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumks9rafmq";
+export const treasuryOf = (n: Network) => (n === "mainnet" ? MAINNET_TREASURY : TESTNET_TREASURY);
 
-/** The policy of the tUSDM / tUSDCx test tokens (a one-signature native script of the deploy wallet), on both testnets. */
-export const TEST_TOKEN_POLICY = "d0e8da5e2bf496457281e83925b573a861d29d08be8a7dd6bc788b7d";
+/** The test stablecoins' policy; defined with the other token units in ./tokens. */
+export { TEST_TOKEN_POLICY } from "./tokens";
 
 /** The unapplied stream validator from blueprint/plutus.json, via /api/blueprint. Null when it hasn't been built. */
 export async function fetchValidatorCode(): Promise<string | null> {

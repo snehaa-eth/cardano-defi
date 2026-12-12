@@ -1,9 +1,9 @@
 "use client";
 
 import { BlockfrostProvider, deserializeAddress, pubKeyAddress, serializeAddressObj, type TxWallet } from "@meshsdk/core";
-import { chainBase, chainGet, STREAM_PARAMS } from "./chain";
+import { chainBase, chainGet, STREAM_PARAMS, treasuryOf } from "./chain";
 import { metadataName, refName, StreamContract, userName, type StreamUtxo } from "./contract";
-import type { Network } from "./networks";
+import { NETWORKS, type Network } from "./networks";
 import type { Stream, StreamEvent } from "./stream";
 import { STREAM_TOKENS, TOKEN_INFO, tokenOf, tokenUnit, unitString } from "./tokens";
 
@@ -17,18 +17,18 @@ export { tokenOf, tokenUnit };
 /** A read-only (no wallet) or signing contract for `network`, its provider going through /api/chain/<network>. */
 export function openContract(network: Network, compiledCode: string, wallet?: TxWallet): StreamContract {
   const provider = new BlockfrostProvider(chainBase(network));
-  return new StreamContract({ provider, network, compiledCode, treasury: STREAM_PARAMS.treasury, feeBps: STREAM_PARAMS.feeBps, wallet });
+  return new StreamContract({ provider, network, compiledCode, treasury: treasuryOf(network), feeBps: STREAM_PARAMS.feeBps, wallet });
 }
 
 /** The payment key hash of a bech32 address. */
 export const keyHashOf = (address: string) => deserializeAddress(address).pubKeyHash;
 
-/** The enterprise testnet address of a key: how a sender is shown when it isn't the connected wallet. */
-export const keyAddress = (keyHash: string) => serializeAddressObj(pubKeyAddress(keyHash), 0);
+/** The enterprise address of a key on `network`: how a sender is shown when it isn't the connected wallet. */
+export const keyAddress = (keyHash: string, network: Network) => serializeAddressObj(pubKeyAddress(keyHash), NETWORKS[network].networkId);
 
-export const isAddress = (a: string) => {
+export const isAddress = (a: string, network: Network) => {
   try {
-    return /^addr_test1/.test(a) && Boolean(deserializeAddress(a).pubKeyHash || deserializeAddress(a).scriptHash);
+    return (network === "mainnet" ? /^addr1/ : /^addr_test1/).test(a) && Boolean(deserializeAddress(a).pubKeyHash || deserializeAddress(a).scriptHash);
   } catch {
     return false;
   }
@@ -69,7 +69,7 @@ const ms = (t: bigint) => Number(t / 1000n);
 /** A stream UTxO as the UI's Stream. */
 export function toStream(
   su: StreamUtxo,
-  ctx: { policyId: string; me: { address: string; keyHash: string } | null; held?: boolean; extra?: Extra; log: ActionLog; batch: string | null },
+  ctx: { network: Network; policyId: string; me: { address: string; keyHash: string } | null; held?: boolean; extra?: Extra; log: ActionLog; batch: string | null },
 ): Stream | null {
   const s = su.stream;
   const token = tokenOf(s.tokenPolicy, s.tokenName);
@@ -87,7 +87,7 @@ export function toStream(
   return {
     id: s.nft,
     name: metadataName(su.metadata) ?? `Stream #${s.nft.slice(0, 6)}`,
-    sender: ctx.me && ctx.me.keyHash === s.senderKeyHash ? ctx.me.address : keyAddress(s.senderKeyHash),
+    sender: ctx.me && ctx.me.keyHash === s.senderKeyHash ? ctx.me.address : keyAddress(s.senderKeyHash, ctx.network),
     recipient: ctx.held && ctx.me ? ctx.me.address : (ctx.extra?.recipient ?? ""),
     token,
     deposit: s.amount,
@@ -111,8 +111,8 @@ export function heldIds(policyId: string, units: string[]): Set<string> {
 
 /** The treasury's stablecoin holdings: the fees the protocol has collected (less anything moved out). */
 export async function feesCollected(network: Network): Promise<bigint> {
-  const info = await chainGet<{ amount: { unit: string; quantity: string }[] }>(network, `addresses/${STREAM_PARAMS.treasury}`);
-  const units = STREAM_TOKENS.filter((t) => TOKEN_INFO[t].stable).map(unitString);
+  const info = await chainGet<{ amount: { unit: string; quantity: string }[] }>(network, `addresses/${treasuryOf(network)}`);
+  const units = STREAM_TOKENS.filter((t) => TOKEN_INFO[t].stable).map((t) => unitString(t, network));
   return (info?.amount ?? []).filter((a) => units.includes(a.unit)).reduce((t, a) => t + BigInt(a.quantity), 0n);
 }
 
@@ -122,7 +122,7 @@ export function txError(e: unknown): string {
   const info = (e as { info?: string })?.info;
   const msg = info ?? raw;
   if (/declin|reject|refus|cancel|denied|user/i.test(msg) && /sign|declin|reject|user/i.test(msg)) return "You declined to sign in the wallet.";
-  if (/insufficient|not enough|UTxO Balance|balance/i.test(msg)) return "Not enough funds in the wallet for this transaction (tokens plus test ada for fees and deposits).";
+  if (/insufficient|not enough|UTxO Balance|balance/i.test(msg)) return "Not enough funds in the wallet for this transaction (tokens plus ada for fees and deposits).";
   if (/collateral/i.test(msg)) return "The wallet has no collateral. Set collateral in the wallet (about 5 tADA), then try again.";
   if (/BadInputs|already been spent|ValueNotConserved/i.test(msg)) return "The chain moved on since this was built. Wait for the last transaction to settle, then try again.";
   if (/OutsideValidityInterval/i.test(msg)) return "The transaction's time window passed before it landed. Try again.";

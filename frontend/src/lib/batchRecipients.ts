@@ -69,22 +69,24 @@ export function bech32Decode(s: string): { hrp: string; bytes: number[] } | null
   return { hrp, bytes };
 }
 
-/** Why `address` can't receive a testnet stream, or null if it can. */
-export function addressProblem(address: string, networkLabel = "this testnet"): string | null {
+/** Why `address` can't receive a stream on the network (a testnet, or mainnet when `mainnet`), or null if it can. */
+export function addressProblem(address: string, networkLabel = "this testnet", mainnet = false): string | null {
   const a = address.trim();
+  const prefix = mainnet ? "addr1" : "addr_test1";
   if (!a) return "Enter an address.";
-  if (/^stake(_test)?1/i.test(a)) return "That's a stake address. Paste a payment address (addr_test1…).";
-  if (/^addr1/i.test(a)) return `That's a mainnet address. This app runs on ${networkLabel}: use addr_test1…`;
-  if (!/^addr_test1/i.test(a)) return "A Cardano testnet address starts with addr_test1.";
+  if (/^stake(_test)?1/i.test(a)) return `That's a stake address. Paste a payment address (${prefix}…).`;
+  if (!mainnet && /^addr1/i.test(a)) return `That's a mainnet address. This app runs on ${networkLabel}: use addr_test1…`;
+  if (mainnet && /^addr_test1/i.test(a)) return "That's a testnet address. On Mainnet use an addr1… address.";
+  if (!a.toLowerCase().startsWith(prefix)) return `A Cardano ${mainnet ? "mainnet" : "testnet"} address starts with ${prefix}.`;
   const d = bech32Decode(a);
-  if (!d || d.hrp !== "addr_test") return "Not a valid address: a character is wrong or missing.";
+  if (!d || d.hrp !== prefix.slice(0, -1)) return "Not a valid address: a character is wrong or missing.";
   const header = d.bytes[0];
   if (header === undefined) return "Not a valid address.";
   const type = header >> 4;
   const net = header & 0x0f;
-  // Shelley payment addresses: base (0–3), pointer (4–5), enterprise (6–7). Network id 0 is every testnet.
+  // Shelley payment addresses: base (0–3), pointer (4–5), enterprise (6–7). Network id 0 is every testnet, 1 mainnet.
   if (type > 7) return "That address can't hold tokens. Paste a payment address.";
-  if (net !== 0) return "That address is for another network.";
+  if (net !== (mainnet ? 1 : 0)) return "That address is for another network.";
   const want = type <= 3 ? 57 : type <= 5 ? null : 29;
   if (want !== null && d.bytes.length !== want) return "Not a valid address: wrong length.";
   return null;
@@ -185,13 +187,13 @@ export function mergeRows(current: RecipientRow[], incoming: { address: string; 
 }
 
 /** Per-row field errors, keyed by row id. A row with no errors is absent. */
-export function validateRows(rows: RecipientRow[], networkLabel?: string): Record<string, RowErrors> {
+export function validateRows(rows: RecipientRow[], networkLabel?: string, mainnet = false): Record<string, RowErrors> {
   const errors: Record<string, RowErrors> = {};
   const firstAt = new Map<string, number>();
   rows.forEach((r, i) => {
     const e: RowErrors = {};
     const address = r.address.trim();
-    e.address = addressProblem(address, networkLabel) ?? undefined;
+    e.address = addressProblem(address, networkLabel, mainnet) ?? undefined;
     if (!e.address) {
       const first = firstAt.get(address);
       if (first !== undefined) e.address = `Already in row ${first + 1}.`;
@@ -204,8 +206,8 @@ export function validateRows(rows: RecipientRow[], networkLabel?: string): Recor
 }
 
 /** The rows as stream inputs, amounts in raw units. Throws if any row is invalid: validate first. */
-export function toStreamInputs(rows: RecipientRow[]): { recipient: string; amount: bigint }[] {
-  const errors = validateRows(rows);
+export function toStreamInputs(rows: RecipientRow[], mainnet = false): { recipient: string; amount: bigint }[] {
+  const errors = validateRows(rows, undefined, mainnet);
   const bad = rows.findIndex((r) => errors[r.id]);
   if (bad >= 0) throw new Error(`Row ${bad + 1}: ${errors[rows[bad]!.id]!.address ?? errors[rows[bad]!.id]!.amount}`);
   return rows.map((r) => ({ recipient: r.address.trim(), amount: tryRaw(r.amount.replace(/,/g, ""))! }));

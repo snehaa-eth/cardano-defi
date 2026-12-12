@@ -17,6 +17,7 @@ import { readPayrollPrefill } from "@/lib/prefill";
 import { useStore } from "@/lib/store";
 import { BATCH_MAX, feeOn, nftLabel, type StreamToken } from "@/lib/stream";
 import { TEMPLATES } from "@/lib/templates";
+import { testTicker } from "@/lib/tokens";
 import c from "./Create.module.css";
 
 const DAY = 86_400;
@@ -117,6 +118,7 @@ function PayrollForm() {
   const [pasteText, setPasteText] = useState("");
   const [pasteNote, setPasteNote] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
   const addFromText = (text: string, source: string) => {
     const parsed = parseRecipientList(text);
     if (parsed.rows.length === 0) return setPasteNote(`No recipients found in ${source}. Put one per line: an address and an amount.`);
@@ -136,6 +138,7 @@ function PayrollForm() {
     void file.text().then((t) => addFromText(t, file.name));
   };
 
+  const mainnet = network === "mainnet";
   const set = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const total = lines.reduce((a, l) => a + (tryRaw(l.amount) ?? 0n), 0n);
   const streamFee = feeOn(total);
@@ -143,10 +146,10 @@ function PayrollForm() {
   const problem =
     script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
     lines.length === 0 ? "Add at least one recipient." :
-    lines.some((l) => !looksLikeAddress(l.recipient)) ? `Every row needs a ${NETWORKS[network].label} address (addr_test1…).` :
+    lines.some((l) => !looksLikeAddress(l.recipient, mainnet)) ? `Every row needs a ${NETWORKS[network].label} address (${mainnet ? "addr1…" : "addr_test1…"}).` :
     lines.some((l) => !tryRaw(l.amount)) ? "Every row needs an amount above zero." :
     new Set(lines.map((l) => l.recipient)).size !== lines.length ? "One row per recipient." :
-    total > balances[token] ? `Not enough ${token} in the wallet.` : null;
+    total > balances[token] ? `Not enough ${testTicker(token, network)} in the wallet.` : null;
 
   const submit = async () => {
     if (problem) return;
@@ -219,7 +222,7 @@ function PayrollForm() {
                         className={`${c.input} ${c.mono}`}
                         value={l.recipient}
                         onChange={(e) => set(i, { recipient: e.target.value.trim() })}
-                        placeholder="addr_test1…"
+                        placeholder={mainnet ? "addr1…" : "addr_test1…"}
                         spellCheck={false}
                         aria-label={`Recipient address ${i + 1}`}
                       />
@@ -274,7 +277,7 @@ function PayrollForm() {
                       e.preventDefault();
                       readFile(e.dataTransfer.files?.[0]);
                     }}
-                    placeholder={"addr_test1… , 1200\naddr_test1… , 900"}
+                    placeholder={mainnet ? "addr1… , 1200\naddr1… , 900" : "addr_test1… , 1200\naddr_test1… , 900"}
                     aria-label="Paste recipients: one address and amount per line"
                     spellCheck={false}
                   />
@@ -291,7 +294,7 @@ function PayrollForm() {
                   {pasteNote}
                 </p>
               )}
-              <p className={c.small}>v1 caps a batch at {BATCH_MAX}: 50 would exceed Cardano&apos;s tx size limit.</p>
+              <p className={f.note}>v1 caps a batch at {BATCH_MAX}: 50 would exceed Cardano&apos;s tx size limit.</p>
             </div>
           </section>
 

@@ -156,6 +156,8 @@
 .sideFoot > :not(:first-child) { position: relative; z-index: 1; }
 .sideFoot > div:nth-child(2) { display: flex; width: 100%; background: #eef0ec; border-radius: 999px; padding: 4px; }
 .sideFoot > div:nth-child(2) > button { flex: 1; justify-content: center; border-radius: 999px; }
+/* Three networks share the sidebar's width: tighter pills, never wider than their share. */
+.sideFoot > div:nth-child(2) > button { min-width: 0; padding-inline: 6px; gap: 5px; font-size: 11px; letter-spacing: 0.02em; }
 .netNote {
   display: flex;
   align-items: flex-start;

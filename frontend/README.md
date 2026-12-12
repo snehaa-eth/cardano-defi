@@ -18,6 +18,8 @@ it follows the wallet, and if they differ later a banner offers to switch. Signi
 ```bash
 DEMETER_API_KEY_PREVIEW=…   # Demeter Blockfrost-compatible keys, one per network
 DEMETER_API_KEY_PREPROD=…   # (or one shared DEMETER_API_KEY)
+DEMETER_API_KEY_MAINNET=…   # mainnet project key (the shared key is never used for mainnet)
+NEXT_PUBLIC_ENABLE_MAINNET=1  # show Mainnet in the network switch (real funds: beta)
 FAUCET_MNEMONIC=…           # optional: the test-token policy's key (off-chain MNEMONIC); turns on "Get test tokens"
 ```
 

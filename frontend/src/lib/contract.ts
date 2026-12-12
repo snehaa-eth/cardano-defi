@@ -289,7 +289,7 @@ export class StreamContract {
     if (streams.length > 255) throw new Error("At most 255 streams per transaction");
     // One spent wallet UTxO seeds every NFT id of the batch.
     const seed = (await this.walletUtxos()).find((u) => u.input.outputIndex <= 255);
-    if (!seed) throw new Error("This wallet has no UTxO to seed the stream NFTs. Fund it with test ada first.");
+    if (!seed) throw new Error("This wallet has no UTxO to seed the stream NFTs. Fund it with some ada first.");
     const ids = streams.map((_, i) => nftId(seed.input, i));
     const parts: TxPart[] = [spend.pubKey({ utxo: seed })];
     const minted: Record<string, bigint> = {};

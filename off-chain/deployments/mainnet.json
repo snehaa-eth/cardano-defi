@@ -1,0 +1,29 @@
+{
+  "network": "mainnet",
+  "status": "beta: not yet smoke-tested on mainnet; enable in the app with NEXT_PUBLIC_ENABLE_MAINNET=1",
+  "validator": "stream.stream (spend + mint)",
+  "scriptHash": "5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3",
+  "nftPolicyId": "5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3",
+  "scriptAddress": "addr1w90gn8zpzgfvavahyjds05cujc89dvxvc4r7t9fgtlpqfucwtzpn6",
+  "treasury": "addr1q9euecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumks9rafmq",
+  "feeBps": 100,
+  "note": "Same treasury key as the testnets, so the script hash and NFT policy equal preview's; the script is attached to every transaction, so no deploy transaction was needed.",
+  "tokens": {
+    "USDM": {
+      "policyId": "c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad",
+      "assetName": "0014df105553444d"
+    },
+    "USDCx": {
+      "policyId": "1f3aec8bfe7ea4fe14c5f121e2a92e301afe414147860d557cac7e34",
+      "assetName": "5553444378"
+    },
+    "DJED": {
+      "policyId": "8db269c3ec630e06ae29f74bc39edd1f87c819f1056206e879a1cd61",
+      "assetName": "446a65644d6963726f555344"
+    },
+    "iUSD": {
+      "policyId": "f66d78b4a3cb3d37afa0ec36461e51ecbde00f26c8f0a68f94b69880",
+      "assetName": "69555344"
+    }
+  }
+}

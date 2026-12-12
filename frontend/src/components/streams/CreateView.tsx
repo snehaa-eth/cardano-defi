@@ -21,6 +21,7 @@ import { type CreatePrefill, readCreatePrefill } from "@/lib/prefill";
 import { useStore } from "@/lib/store";
 import { feeOn, type Stream, type StreamToken } from "@/lib/stream";
 import { TEMPLATES, templateHref } from "@/lib/templates";
+import { testTicker } from "@/lib/tokens";
 import c from "./Create.module.css";
 
 const DAY = 86_400;
@@ -175,8 +176,8 @@ function CreateForm() {
     !me ? "Connect a wallet to sign." :
     script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
     raw === null || raw === 0n ? "Enter an amount above zero." :
-    raw > balances[token] ? `More than your ${withUnit(amt(balances[token], "headline"), token)}.` :
-    !looksLikeAddress(recipient) ? `The recipient must be a ${NETWORKS[network].label} address (addr_test1…).` :
+    raw > balances[token] ? `More than your ${withUnit(amt(balances[token], "headline"), testTicker(token, network))}.` :
+    !looksLikeAddress(recipient, network === "mainnet") ? `The recipient must be a ${NETWORKS[network].label} address (${network === "mainnet" ? "addr1" : "addr_test1"}…).` :
     new TextEncoder().encode(name).length > 60 ? "Keep the name under 60 bytes." :
     !startDate || !endDate || span <= 0 ? "The end date must be after the start date." :
     end <= today ? "The end date must be in the future." :
@@ -278,11 +279,8 @@ function CreateForm() {
                   ref={recipientRef}
                   className={`${c.input} ${c.mono}${wantRecipient && !recipient ? ` ${c.want}` : ""}`}
                   value={recipient}
-                  onChange={(e) => {
-                    setRecipient(e.target.value.trim());
-                    if (e.target.value.trim()) setWantRecipient(false);
-                  }}
-                  placeholder="addr_test1…"
+                  onChange={(e) => setRecipient(e.target.value.trim())}
+                  placeholder={network === "mainnet" ? "addr1…" : "addr_test1…"}
                   spellCheck={false}
                   aria-invalid={wantRecipient && !recipient ? true : undefined}
                 />
@@ -313,7 +311,7 @@ function CreateForm() {
                   </span>
                 </span>
                 <span className={f.fieldFoot}>
-                  <span className={f.help}>Balance {withUnit(amt(balances[token], "headline"), token)}</span>
+                  <span className={f.help}>Balance {withUnit(amt(balances[token], "headline"), testTicker(token, network))}</span>
                   <button type="button" className={f.textAction} onClick={() => setAmount(amt(balances[token], "headline").replace(/,/g, ""))}>
                     Max
                   </button>

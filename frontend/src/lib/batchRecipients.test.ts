@@ -70,3 +70,13 @@ test("stream inputs are raw units, exact", () => {
   ]);
   assert.throws(() => toStreamInputs([row(A, "x")]), /Row 1/);
 });
+
+test("on mainnet, addr1 addresses pass and testnet ones don't", () => {
+  const M = "addr1q9euecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumks9rafmq";
+  assert.equal(addressProblem(M, "Mainnet", true), null);
+  assert.match(addressProblem(A, "Mainnet", true)!, /testnet address/);
+  assert.match(addressProblem(M, "Preview")!, /mainnet address/);
+  const rows = [row(M, "10")];
+  assert.deepEqual(validateRows(rows, "Mainnet", true), {});
+  assert.equal(toStreamInputs(rows, true)[0]!.amount, 10_000_000n);
+});

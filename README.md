@@ -320,7 +320,8 @@ only `CARDANO_NETWORK`.
 | | `MNEMONIC` | the deploy / signer wallet |
 | | `TREASURY_ADDRESS` | fee recipient, applied as a script parameter |
 | | `TREASURY_MNEMONIC` | used by the smoke test to act as the NFT buyer |
-| `frontend/.env.local` | `DEMETER_API_KEY_PREVIEW`, `DEMETER_API_KEY_PREPROD` | used by the server-side `/api/chain` proxy |
+| `frontend/.env.local` | `DEMETER_API_KEY_PREVIEW`, `DEMETER_API_KEY_PREPROD`, `DEMETER_API_KEY_MAINNET` | used by the server-side `/api/chain` proxy |
+| `frontend/.env.local` | `NEXT_PUBLIC_ENABLE_MAINNET=1` | offers Mainnet in the network switch (beta, real funds; see `off-chain/deployments/mainnet.json`) |
 | | `FAUCET_MNEMONIC` | optional: turns on the test-token faucet (the test-token policy's key) |
 
 When a local devnet is running (`just -f devnet/Justfile dev`), it writes `INDEXER_URL` into `.env`, and the off-chain

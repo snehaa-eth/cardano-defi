@@ -1,4 +1,4 @@
-import { NETWORK_IDS, type Network } from "./networks";
+import { NETWORK_IDS, type Network } from "./networks.ts";
 
 /**
  * The browser's view of the chain, through the server-side proxy at /api/chain/<network>/… (which holds the provider

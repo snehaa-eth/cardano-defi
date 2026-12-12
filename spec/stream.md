@@ -18,7 +18,9 @@ Composed from [contracts-library](https://github.com/input-output-hk/contracts-l
 
 ## Assets
 
-- **The streamed asset** (`token_policy`, `token_name`): USDM, USDCx, or ada (`""`, `""`). One per stream.
+- **The streamed asset** (`token_policy`, `token_name`): any one native asset, or ada (`""`, `""`). One per stream.
+  The validator keeps no list of allowed assets: it streams whatever the datum names. The app offers USDM, USDCx,
+  DJED and iUSD (test tokens from its faucet on Preview and Preprod).
 - **The stream NFT**, a CIP-68 pair under this script's own policy (the policy id is the script hash), named by the
   stream's 28-byte `id`:
   - reference token `000643b0 ‖ id` (label 100): locked in the stream UTxO for its whole life;

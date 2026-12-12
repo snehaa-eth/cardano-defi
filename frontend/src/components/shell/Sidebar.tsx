@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HyperfluidMark } from "@/components/landing/HyperfluidMark";
 import { LiquidWaves } from "@/components/landing/LiquidWaves";
@@ -37,13 +37,22 @@ const under = (path: string, base: string) => path === base || path.startsWith(b
 
 type Pill = { x: number; y: number; w: number; h: number; on: boolean };
 
+/** Where the collapsed choice is kept, so the sidebar opens the way it was left. */
+const COLLAPSED_KEY = "hf.sidebar.collapsed";
+
+const CHEVRON = I(<path d="m15 6-6 6 6 6" />);
+const LOGOUT = I(<><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" /></>);
+
 /**
  * The app's left sidebar: the liquid mark, the destinations with a pill that glides to whichever one the pointer is
- * on (the landing navbar's hover), and at the foot the network switch over a small pool of moving water.
+ * on (the landing navbar's hover), and at the foot the network switch over a small pool of moving water and a log out.
+ * The chevron slides it to a rail of icons alone (labels become tooltips); log out disconnects the wallet and goes home.
  */
 export function Sidebar() {
   const pathname = usePathname();
-  const { network } = useStore();
+  const router = useRouter();
+  const { network, wallet, disconnect } = useStore();
+  const [collapsed, setCollapsed] = useState(false);
   const navRef = useRef<HTMLElement | null>(null);
   const [pill, setPill] = useState<Pill>({ x: 0, y: 0, w: 0, h: 0, on: false });
 
@@ -59,12 +68,50 @@ export function Sidebar() {
     return () => window.removeEventListener("resize", toActive);
   }, [toActive]);
 
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(COLLAPSED_KEY) === "1") setCollapsed(true);
+    } catch {}
+  }, []);
+  const toggle = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSED_KEY, c ? "0" : "1");
+      } catch {}
+      return !c;
+    });
+  // The links change width as the sidebar slides, so the pill follows them while it moves.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const ro = new ResizeObserver(() => toActive());
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [toActive]);
+
+  const logOut = () => {
+    if (wallet) disconnect();
+    router.push("/");
+  };
+
   return (
-    <aside className={a.side}>
-      <Link href="/" className={a.brand}>
-        <HyperfluidMark size={36} animated />
-        <span>{BRAND}</span>
-      </Link>
+    <aside className={a.side} data-collapsed={collapsed || undefined}>
+      <div className={a.sideHead}>
+        <Link href="/" className={a.brand} aria-label={`${BRAND} home`}>
+          <HyperfluidMark size={36} animated />
+          <span className={a.label}>{BRAND}</span>
+        </Link>
+        <button
+          type="button"
+          className={a.collapse}
+          onClick={toggle}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand" : "Collapse"}
+        >
+          {CHEVRON}
+        </button>
+      </div>
 
       <nav aria-label="Main" className={a.nav} ref={navRef} onMouseLeave={toActive}>
         <span
@@ -80,10 +127,12 @@ export function Sidebar() {
                 href={n.href}
                 className={a.navLink}
                 aria-current={[n.href, ...(n.also ?? [])].some((h) => under(pathname, h)) ? "page" : undefined}
+                aria-label={collapsed ? n.label : undefined}
+                title={collapsed ? n.label : undefined}
                 onMouseEnter={(e) => moveTo(e.currentTarget)}
               >
                 {n.icon}
-                <span className={a.navText}>{n.label}</span>
+                <span className={`${a.navText} ${a.label}`}>{n.label}</span>
               </Link>
             ))}
           </div>
@@ -100,6 +149,16 @@ export function Sidebar() {
             <small>Test funds only</small>
           </span>
         </div>
+        <button
+          type="button"
+          className={a.logout}
+          onClick={logOut}
+          aria-label={wallet ? "Log out: disconnect the wallet and go home" : "Log out: go home"}
+          title={collapsed ? "Log out" : undefined}
+        >
+          {LOGOUT}
+          <span className={a.label}>Log out</span>
+        </button>
       </div>
     </aside>
   );

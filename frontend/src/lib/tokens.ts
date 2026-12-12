@@ -1,4 +1,4 @@
-import { TEST_TOKEN_POLICY } from "./chain";
+import { TEST_TOKEN_POLICY } from "./chain.ts";
 
 /**
  * Every token the app knows, in one place. A stream can carry any Cardano asset: the validator only compares the

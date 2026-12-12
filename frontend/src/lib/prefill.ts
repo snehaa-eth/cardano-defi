@@ -1,4 +1,4 @@
-import { STREAM_TOKENS, type StreamToken } from "@/lib/tokens";
+import { STREAM_TOKENS, type StreamToken } from "./tokens.ts";
 
 /**
  * The shared seam between features that pre-fill a form (templates, the AI "type a sentence" box) and the forms that

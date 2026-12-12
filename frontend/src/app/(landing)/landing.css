@@ -3474,3 +3474,10 @@ html:has(.accord-landing) { scroll-behavior: smooth; }
   animation: accordHfCtaWave 2.6s linear infinite;
 }
 @keyframes accordHfCtaWave { from { background-position: 0 0; } to { background-position: -120px 0; } }
+
+/* ----- Hyperfluid brand face: Space Grotesk, the wordmark's font, for display and text ----- */
+.accord-landing {
+  --font-display: var(--font-space-grotesk, "Space Grotesk"), -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-space-grotesk, "Space Grotesk"), -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}
+.accord-landing .accord-header__brand { letter-spacing: -0.02em; }

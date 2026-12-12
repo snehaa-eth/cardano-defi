@@ -1,5 +1,5 @@
-import { type CliffDays, createHref, payrollHref } from "@/lib/prefill";
-import type { StreamToken } from "@/lib/tokens";
+import { type CliffDays, createHref, payrollHref } from "./prefill.ts";
+import type { StreamToken } from "./tokens.ts";
 
 /**
  * Stream templates: presets for the common shapes of a stream (README: payroll, grants, vesting). A template only

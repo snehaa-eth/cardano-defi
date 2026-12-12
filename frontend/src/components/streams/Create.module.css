@@ -240,3 +240,18 @@
   .pulse, .liveDot { animation: none; }
   .tpl:hover { transform: none; }
 }
+
+/* ---- payroll: paste a list / upload a CSV (lib/batchRecipients) ---- */
+.paste { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding: 16px; border-radius: var(--hf-r-inner, 14px); background: var(--hf-panel, #f3f4f0); animation: pasteIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pasteArea { min-height: 128px; padding: 12px 16px; border: 0; border-radius: 12px; resize: vertical; background: #ffffff; line-height: 1.5; font-family: var(--hf-font-mono, ui-monospace, monospace); font-size: 13px; white-space: pre; color: var(--hf-ink, #0f0f0f); }
+.pasteArea:focus-visible { outline: 2px solid var(--hf-green, #05c92f); outline-offset: 2px; }
+.pasteFoot { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.pasteNote { margin: 12px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--hf-mint, #c8ebcf); font-size: 13.5px; line-height: 1.4; width: fit-content; max-width: 100%; }
+@keyframes pasteIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 520px) { .pasteFoot { flex-direction: column; align-items: stretch; } }
+@media (prefers-reduced-motion: reduce) { .paste { animation: none; } }
+.payFoot { justify-content: flex-start; }
+.payFoot .schedule { margin-left: auto; }
+.paste { background: #ffffff; border: 1px solid var(--hf-line, #e3e6e0); }
+.pasteArea { background: var(--hf-panel, #f3f4f0); }
+.pasteFoot > :last-child { flex: none; }

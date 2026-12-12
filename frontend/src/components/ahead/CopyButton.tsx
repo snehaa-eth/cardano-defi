@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { CopyGlyph } from "./glyphs";
 import s from "./TxRef.module.css";
 
-/** Copies `value` exactly. A ✓ replaces the glyph for a moment; status lives where it happened, never a toast. */
+/** Copies `value` exactly. A ✓ replaces the glyph for a moment; the feedback stays on the button. */
 export function CopyButton({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);
   useEffect(() => {

@@ -1,6 +1,6 @@
 # Public assets
 
-- `favicon.svg`: the notched ticket mark, ink version.
+- `mark.svg`: the Flow H mark (also the favicon). `logo.svg`: mark and wordmark on light. `logo-dark.svg`: the same on a black plate. The wordmark is Space Grotesk Bold, tracked -0.02em, as outlines.
 - `icons/`: the only four inline icons the design system allows (copy, external, chevron, wallet). 16px, 1.5px stroke, square caps, `currentColor`.
 
-Colours: ink `#17150F`, paper `#EFE9DD`. Lime is never used in a logo: in this app it means only money streamed to a recipient.
+Colours: tile yellow `#FBE74E`, ink `#0F0F0F`, wave blue `#2A5CD3`.

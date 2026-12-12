@@ -11,6 +11,7 @@ import { TokenPicker } from "@/components/form/TokenPicker";
 import r from "@/components/region/Region.module.css";
 import { amt, looksLikeAddress, shortAddress, tryRaw, withUnit } from "@/lib/format";
 import { NETWORKS } from "@/lib/networks";
+import { mergeRows, newRowId, parseRecipientList } from "@/lib/batchRecipients";
 import { readPayrollPrefill } from "@/lib/prefill";
 import { useStore } from "@/lib/store";
 import { BATCH_MAX, feeOn, nftLabel, type StreamToken } from "@/lib/stream";
@@ -95,6 +96,30 @@ function PayrollForm() {
     if (pulseTimer.current) clearTimeout(pulseTimer.current);
     pulseTimer.current = setTimeout(() => setPulse({ token: false, lines: false }), 950);
   }, [query]);
+
+  // Paste a list / upload a CSV (lib/batchRecipients): blank rows fill first, repeated addresses are skipped, the cap holds.
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const addFromText = (text: string, source: string) => {
+    const parsed = parseRecipientList(text);
+    if (parsed.rows.length === 0) return setPasteNote(`No recipients found in ${source}. Put one per line: an address and an amount.`);
+    const current = lines.map((l) => ({ id: newRowId(), address: l.recipient, amount: l.recipient.trim() ? l.amount : "" }));
+    const m = mergeRows(current, parsed.rows);
+    setLines(m.rows.map((r) => ({ recipient: r.address, amount: r.amount || EMPTY.amount })));
+    const bits = [`Added ${m.added} ${m.added === 1 ? "recipient" : "recipients"} from ${source}.`];
+    if (m.dropped) bits.push(`${m.dropped} didn't fit: a batch holds ${BATCH_MAX}.`);
+    if (m.duplicates) bits.push(`${m.duplicates} already in the list.`);
+    if (parsed.skipped.length) bits.push(`Skipped line ${parsed.skipped.map((x) => x.line).join(", ")} (${parsed.skipped[0]!.reason}).`);
+    setPasteNote(bits.join(" "));
+    if (m.added > 0) setPasteText("");
+  };
+  const readFile = (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 200_000) return setPasteNote("That file is too big for a payroll list.");
+    void file.text().then((t) => addFromText(t, file.name));
+  };
 
   const set = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const total = lines.reduce((a, l) => a + (tryRaw(l.amount) ?? 0n), 0n);
@@ -196,8 +221,52 @@ function PayrollForm() {
                 <Button size="small" kind="outline" glyph="+" disabled={lines.length >= BATCH_MAX} onClick={() => setLines((ls) => [...ls, EMPTY])}>
                   {lines.length >= BATCH_MAX ? `${BATCH_MAX} max` : "Add recipient"}
                 </Button>
+                <Button size="small" kind="outline" onClick={() => setPasteOpen((o) => !o)} aria-expanded={pasteOpen}>
+                  {pasteOpen ? "Hide paste box" : "Paste list"}
+                </Button>
+                <Button size="small" kind="outline" onClick={() => fileRef.current?.click()}>
+                  Upload CSV
+                </Button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".csv,.tsv,.txt,text/csv,text/plain"
+                  hidden
+                  onChange={(e) => {
+                    readFile(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
                 <span className={c.schedule}>Each stream: 30 days, from when you sign</span>
               </div>
+              {pasteOpen && (
+                <div className={c.paste}>
+                  <textarea
+                    className={c.pasteArea}
+                    value={pasteText}
+                    onChange={(e) => setPasteText(e.target.value)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      readFile(e.dataTransfer.files?.[0]);
+                    }}
+                    placeholder={"addr_test1… , 1200\naddr_test1… , 900"}
+                    aria-label="Paste recipients: one address and amount per line"
+                    spellCheck={false}
+                  />
+                  <div className={c.pasteFoot}>
+                    <span className={c.small}>One per line: address and amount, split by a comma, tab or space. Copy two columns from a sheet, or drop a CSV here.</span>
+                    <Button size="small" disabled={!pasteText.trim()} onClick={() => addFromText(pasteText, "the list")}>
+                      Add to list
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {pasteNote && (
+                <p className={c.pasteNote} role="status">
+                  {pasteNote}
+                </p>
+              )}
               <p className={c.small}>v1 caps a batch at {BATCH_MAX}: 50 would exceed Cardano&apos;s tx size limit.</p>
             </div>
           </section>

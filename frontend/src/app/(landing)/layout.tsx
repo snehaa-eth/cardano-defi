@@ -4,6 +4,7 @@ import "./landing.css";
 
 export const metadata: Metadata = {
   title: { absolute: "Hyperfluid: stream stablecoins by the second on Cardano" },
+  alternates: { canonical: "/" },
   description:
     "Per-second stablecoin streams on Cardano for payroll, vesting and grants. Each stream is an NFT: whoever holds it withdraws.",
 };

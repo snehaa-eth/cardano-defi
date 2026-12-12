@@ -1,17 +1,16 @@
 "use client";
 
 import { Button } from "@/components/ahead/Button";
-import { shortHash } from "@/lib/format";
-import { NETWORKS, txUrl } from "@/lib/networks";
+import { NETWORKS } from "@/lib/networks";
 import { useStore } from "@/lib/store";
 import s from "./Shell.module.css";
 
 /**
  * Under the navbar, only when something needs saying: the wallet is on the other testnet, the contract isn't built,
- * the chain can't be read, or a transaction is on its way (with its explorer link).
+ * or the chain can't be read. Transactions show as toasts instead (TxToasts).
  */
 export function StatusBar() {
-  const { network, setNetwork, wallet, walletNetwork, script, chainError, lastTx, dismissTx } = useStore();
+  const { network, setNetwork, wallet, walletNetwork, script, chainError } = useStore();
   const lines: React.ReactNode[] = [];
 
   if (wallet && walletNetwork && walletNetwork !== network) {
@@ -40,25 +39,6 @@ export function StatusBar() {
     lines.push(
       <div key="chain" className={s.status} data-tone="warn" role="alert">
         <span>{chainError}</span>
-      </div>,
-    );
-  }
-  if (lastTx) {
-    const what =
-      lastTx.state === "pending" ? "submitted, waiting for a block…" : lastTx.state === "confirmed" ? "confirmed on chain." : "not seen on chain yet. It may still land.";
-    lines.push(
-      <div key="tx" className={s.status} data-tone={lastTx.state === "confirmed" ? "ok" : "info"} role="status">
-        <span>
-          {lastTx.label} · {what}{" "}
-          <a href={txUrl(lastTx.network, lastTx.hash)} target="_blank" rel="noreferrer">
-            {shortHash(lastTx.hash)} on {NETWORKS[lastTx.network].label} ↗
-          </a>
-        </span>
-        {lastTx.state !== "pending" && (
-          <button type="button" className={s.statusClose} onClick={dismissTx} aria-label="Dismiss">
-            ×
-          </button>
-        )}
       </div>,
     );
   }

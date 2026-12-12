@@ -6,7 +6,7 @@ withdraws. Every stream is an NFT: whoever holds it receives the stream, so a st
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 ![Aiken](https://img.shields.io/badge/Aiken-v1.1.24-blue)
 ![Plutus](https://img.shields.io/badge/Plutus-V3-blue)
-![Networks](https://img.shields.io/badge/live%20on-Preview%20%7C%20Preprod-orange)
+![Networks](https://img.shields.io/badge/live%20on-Preview%20%7C%20Preprod%20%7C%20Mainnet%20beta-orange)
 
 - **Per-second streaming** of any of four test stablecoins (tUSDM, tUSDCx, tDJED, tiUSD), with an optional cliff.
   On Preprod you can also stream Moneta's own test USDM (`tUSDM`, policy
@@ -70,7 +70,7 @@ withdraws. Every stream is an NFT: whoever holds it receives the stream, so a st
 ## Live deployment
 
 The stream contract is live on **Preview** and **Preprod**. Both networks run the same script, so the hash and the
-address are the same on each.
+address are the same on each. It is also live on **Mainnet** as a beta; see [Mainnet (beta)](#mainnet-beta).
 
 | | Value |
 |---|---|
@@ -111,6 +111,22 @@ Every step below is a real transaction on each network. The run is recorded in
 | Holder withdraw | the **new** holder takes the rest; the NFT is burned | [`4cbba5a5…`](https://preview.cardanoscan.io/transaction/4cbba5a5dde75296edc9a9e47ebba1790329612b208bdc162456ac0e9be6f0dd) | [`dc37ddc9…`](https://preprod.cardanoscan.io/transaction/dc37ddc9b8db20384161201e11f54db490daa2b6d9ae734fdb8c15b2ac6f0200) |
 | Batch create | three streams and three NFTs in one transaction | [`b5399fbb…`](https://preview.cardanoscan.io/transaction/b5399fbbbf75d12f153a4a93d11d33783f516784a399726703080b0e0939b52e) | [`43e68019…`](https://preprod.cardanoscan.io/transaction/43e6801944df96f56241c45deb0cbeecd2853475a41044cb517888be6a3e3051) |
 | Batch cancel ×3 | cancel before start: each stream closes and its NFT is burned | [`04b454cf…`](https://preview.cardanoscan.io/transaction/04b454cf23520d689f6d48d8723f54db5f01b00adae27f464f9f34c58cdec5f2) [`ed012228…`](https://preview.cardanoscan.io/transaction/ed01222829ff3492a57a39bd4a37d096d1e21689bd80edd84666abbe0966a9b1) [`ca324ded…`](https://preview.cardanoscan.io/transaction/ca324ded9e6a265432fe68b5f65266c93286ffdb1b3b2ef1cf35204ee7448ca4) | [`13c3a864…`](https://preprod.cardanoscan.io/transaction/13c3a86458bc04a3a2286ade88afaf7668e42ca2eb117d60a168229a8b694556) [`62aebb9c…`](https://preprod.cardanoscan.io/transaction/62aebb9c3f1b0d8f1ee7bb203bbcd4e1b69f957569d214865b5ec518007c53a0) [`233b1dda…`](https://preprod.cardanoscan.io/transaction/233b1ddae9ce2b9d5ae54b094949f142548d832f61666723a193a33b7111957f) |
+
+### Mainnet (beta)
+
+The same script runs on mainnet, with real stablecoins. It has the same hash and NFT policy ID as the testnets; only
+the address differs, because mainnet addresses have their own prefix. The contract has **not been audited**, so keep
+mainnet amounts small. The parameters are recorded in [`off-chain/deployments/mainnet.json`](off-chain/deployments/mainnet.json).
+
+| | Value |
+|---|---|
+| Stream script address | `addr1w90gn8zpzgfvavahyjds05cujc89dvxvc4r7t9fgtlpqfucwtzpn6` |
+| Stream script hash / NFT policy ID | `5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3` |
+| Treasury | `addr1q9euecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumks9rafmq` |
+
+| Step | What happened | Mainnet |
+|---|---|---|
+| Create | 10 USDM locked in a stream and its NFT pair minted (block 14,321,100, 12 Dec 2026) | [`d197aea5…`](https://cardanoscan.io/transaction/d197aea54a9b74085c9d01c2b0f6d9d4f88a2796d98ba6cb43aae6383f432abf) |
 
 ---
 

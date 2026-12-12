@@ -1,6 +1,6 @@
 {
   "network": "mainnet",
-  "status": "beta: not yet smoke-tested on mainnet; enable in the app with NEXT_PUBLIC_ENABLE_MAINNET=1",
+  "status": "beta: live on mainnet (first stream created); not audited, keep amounts small. Enable in the app with NEXT_PUBLIC_ENABLE_MAINNET=1",
   "validator": "stream.stream (spend + mint)",
   "scriptHash": "5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3",
   "nftPolicyId": "5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3",
@@ -25,5 +25,15 @@
       "policyId": "f66d78b4a3cb3d37afa0ec36461e51ecbde00f26c8f0a68f94b69880",
       "assetName": "69555344"
     }
+  },
+  "transactions": {
+    "create": "d197aea54a9b74085c9d01c2b0f6d9d4f88a2796d98ba6cb43aae6383f432abf"
+  },
+  "firstStream": {
+    "id": "5e450bcdaeadeb92aed4e71d450742274e4038ba35ede7522e52f055",
+    "token": "USDM",
+    "amount": "10000000",
+    "block": 14321100,
+    "time": "2026-12-12T23:01:13Z"
   }
 }

@@ -1,117 +1,296 @@
 "use client";
 
-import { useId, useState, type CSSProperties } from "react";
-import { Chip } from "@/components/ahead/Chip";
-import { Ticker, tokens, useNow } from "@/components/motion/Ticker";
+import { useId, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Ticker, formatTicker, tokens, useNow } from "@/components/motion/Ticker";
 import { Panel } from "@/components/region/Region";
-import { amt, withUnit } from "@/lib/format";
+import { amt, dayMonth, dayMonthYear, withUnit } from "@/lib/format";
 import type { Stream } from "@/lib/stream";
-import { DEFAULT_ASSUMPTIONS, valueStream } from "@/lib/valuation";
+import { DEFAULT_ASSUMPTIONS, TRUST_PRESETS, trustOf, valueSeries, valueStream, type Valuation } from "@/lib/valuation";
 import p from "./PriceCard.module.css";
 
 /** Who is looking: the NFT holder (who could sell it), the sender, or anyone else (a public page). */
 export type PriceView = "holder" | "sender" | "viewer";
 
-const SUB: Record<PriceView, string> = {
-  holder: "What a buyer would pay you for your Stream NFT right now.",
-  sender: "What your recipient could sell it for.",
-  viewer: "What a buyer would pay for this Stream NFT right now.",
+const WHO: Record<PriceView, string> = {
+  holder: "You get",
+  sender: "Your recipient could get",
+  viewer: "The holder can get",
+};
+
+const TRUST_Q: Record<PriceView, string> = {
+  holder: "How much do you trust the sender?",
+  sender: "How much would a buyer trust you?",
+  viewer: "How much do you trust the sender?",
 };
 
 /**
- * "A stream is an asset": the Stream NFT's fair value today (src/lib/valuation.ts), against its face value, with the
- * two assumptions on sliders so the price moves live. Shown only; selling and borrowing are v2.
+ * "A stream is an asset": what the Stream NFT is worth today (src/lib/valuation.ts). The hero is a like-with-like
+ * choice, both net of the 1% fee: sell now for the fair value, or wait until the end for everything still owed. A mini
+ * line shows the value rising to the wait amount; one trust control moves the price live. Shown only; selling is v2.
  */
 export function PriceCard({ stream: m, view = "viewer" }: { stream: Stream; view?: PriceView }) {
   const now = useNow(250);
-  const [rate, setRate] = useState(DEFAULT_ASSUMPTIONS.rate * 100);
-  const [hazard, setHazard] = useState(DEFAULT_ASSUMPTIONS.hazard * 100);
-  const tipId = useId();
+  const [rate, setRate] = useState(Math.round(DEFAULT_ASSUMPTIONS.rate * 100));
+  const [hazard, setHazard] = useState(Math.round(DEFAULT_ASSUMPTIONS.hazard * 100));
+  const ids = useId();
   if (now === null) return null;
 
-  const v = valueStream(m, now, { rate: rate / 100, hazard: hazard / 100 });
+  const a = { rate: rate / 100, hazard: hazard / 100 };
+  const v = valueStream(m, now, a);
   const u = (x: bigint) => withUnit(amt(x, "headline"), m.token);
-  const b = v.breakdown;
-  const face = v.faceValue;
-  const pct = (x: bigint) => (face > 0n ? (Number(x) / Number(face)) * 100 : 0);
-  const segments = [
-    { key: "claim", label: "Claimable now", value: b.claimableNow, cls: p.segClaim },
-    { key: "future", label: "Future, discounted", value: b.futurePV, cls: p.segFuture },
-    { key: "time", label: "Lost to time", value: b.timeDiscount, cls: p.segTime },
-    { key: "risk", label: v.basis === "accruedOnly" ? "Lost to the pause" : "Lost to cancel risk", value: b.cancelRiskDiscount, cls: p.segRisk },
-    { key: "fee", label: "Fee · 1%", value: b.fee, cls: p.segFee },
-  ];
-  const tunable = v.basis === "full";
+  const title = view === "holder" || view === "sender" ? "What your stream is worth" : "What this stream is worth";
 
   const help = (
-    <span className={p.help}>
-      <button type="button" className={p.helpBtn} aria-describedby={tipId} aria-label="How this price is worked out">
-        ?
-      </button>
-      <span role="tooltip" id={tipId} className={p.tip}>
-        What you can withdraw now counts in full, since a cancel never takes back what has accrued. Every future
-        second&apos;s payment is discounted by e<sup>−(r+h)·t</sup>, r for waiting and h for the chance the sender
-        cancels, and 1% goes to the protocol on every withdrawal.
-      </span>
-    </span>
+    <Tip id={`${ids}-help`} label="Why it's worth less than the full amount" mark="?">
+      A buyer pays a little less than the full amount, because they have to wait for it and the sender might stop the
+      stream early. What&apos;s already earned is safe: stopping a stream never takes it back.
+    </Tip>
   );
 
+  if (v.basis === "empty") {
+    return (
+      <Panel title={title} right={help} className={p.card}>
+        <p className={p.nothing}>Nothing left to sell: everything in this stream has been withdrawn.</p>
+      </Panel>
+    );
+  }
+
+  const full = v.basis === "full";
+  const w = v.wait;
+  const chars = Math.max(formatTicker(tokens(v.fairValue)).length, formatTicker(tokens(w.value)).length);
+  const endLabel = v.until !== null ? (new Date(v.until * 1000).getUTCFullYear() === new Date(now * 1000).getUTCFullYear() ? dayMonth(v.until) : dayMonthYear(v.until)) : "";
+  const nothingEarned = full && w.earned === 0n;
+  const trust = trustOf(a.hazard);
+  const trustLabel = TRUST_PRESETS.find((t) => t.id === trust)?.label ?? "custom";
+
   return (
-    <Panel title="What this stream is worth today" right={help} className={p.card}>
-      <p className={p.sub}>{SUB[view]}</p>
+    <Panel title={title} right={help} className={p.card}>
+      <p className={p.who}>{WHO[view]}</p>
 
-      <div className={p.hero}>
-        <Ticker className={p.value} value={tokens(v.fairValue)} decimals={2} roll={2} unit={m.token} />
-        <div className={p.vs}>
-          <span className={p.face}>
-            Face value <s>{u(face)}</s>
-          </span>
-          {face > 0n && <Chip tone="yellow">−{v.discountPct.toFixed(v.discountPct < 10 ? 2 : 1)}% vs face</Chip>}
-        </div>
-      </div>
-
-      {face > 0n && (
+      {full ? (
         <>
-          <div className={p.bar} role="img" aria-label={segments.map((x) => `${x.label} ${u(x.value)}`).join(", ")}>
-            {segments.map((x) =>
-              x.value > 0n ? <span key={x.key} className={`${p.seg} ${x.cls}`} style={{ width: `${pct(x.value)}%` }} /> : null,
-            )}
+          <div className={p.compare} style={{ "--chars": chars } as CSSProperties}>
+            <div className={`${p.tile} ${p.sell}`}>
+              <span className={p.kicker}>
+                <i aria-hidden="true" />
+                Sell now
+              </span>
+              <Ticker className={p.big} value={tokens(v.fairValue)} decimals={2} roll={2} />
+              <span className={p.unit}>{m.token} today</span>
+            </div>
+            <div className={`${p.tile} ${p.wait}`}>
+              <span className={p.kicker}>
+                <i aria-hidden="true" />
+                Wait until {endLabel}
+              </span>
+              <Ticker className={p.big} value={tokens(w.value)} decimals={2} roll={2} />
+              <span className={p.unit}>{m.token} by then</span>
+            </div>
+            <span className={p.gap} aria-label={`Selling now costs ${u(w.gap)}, ${pct(w.gapPct)}`}>
+              −{gapAmt(w.gap)} {m.token} <span>· {pct(w.gapPct)}</span>
+            </span>
           </div>
-          <ul className={p.legend}>
-            {segments.filter((x) => tunable || x.value > 0n).map((x) => (
-              <li key={x.key} className={x.value === 0n ? p.zero : undefined}>
-                <span className={`${p.dot} ${x.cls}`} aria-hidden="true" />
-                <span className={p.legendLabel}>{x.label}</span>
-                <span className={p.legendValue}>{amt(x.value, "headline")}</span>
-              </li>
-            ))}
-          </ul>
+          <p className={p.gapCaption}>the price of getting it today</p>
+          {nothingEarned && (
+            <p className={p.status}>
+              <span>
+                <b>Nothing earned yet</b> — all of the value is in the future, so the gap is bigger.
+              </span>
+            </p>
+          )}
+          <ValueLine stream={m} now={now} v={v} a={a} endLabel={endLabel} />
+          <div className={p.trust}>
+            <div className={p.trustHead} id={`${ids}-trust`}>
+              {TRUST_Q[view]}
+            </div>
+            <TrustChips labelledBy={`${ids}-trust`} value={trust} onChange={(h) => setHazard(Math.round(h * 100))} />
+            <p className={p.hint}>
+              {trust ? `Assumes ${TRUST_PRESETS.find((t) => t.id === trust)!.hint}.` : `Custom: ${hazard}% a year chance they stop it.`}
+            </p>
+            <details className={`${p.disclosure} ${p.adv}`}>
+              <summary>Advanced</summary>
+              <div className={p.sliders}>
+                <Slider label="Waiting cost" value={rate} max={30} onChange={setRate} suffix="/yr" />
+                <Slider label="Stop risk" value={hazard} max={60} onChange={setHazard} suffix="/yr" />
+              </div>
+            </details>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className={p.compare} style={{ "--chars": formatTicker(tokens(v.fairValue)).length, gridTemplateColumns: "1fr", marginBottom: 0 } as CSSProperties}>
+            <div className={`${p.tile} ${p.sell} ${p.single}`}>
+              <span className={p.kicker}>
+                <i aria-hidden="true" />
+                Worth now
+              </span>
+              <Ticker className={p.big} value={tokens(v.fairValue)} decimals={2} roll={2} />
+              <span className={p.unit}>{m.token}, already earned and safe</span>
+            </div>
+          </div>
+          <p className={p.status}>
+            <span>
+              {v.basis === "accruedOnly" ? (
+                <>
+                  <b>Paused</b> — valued at what&apos;s already earned.
+                  {w.onHold > 0n && ` Another ${u(w.onHold)} streams again if the sender resumes.`}
+                </>
+              ) : v.state === "cancelled" ? (
+                <>
+                  <b>Cancelled</b> — only what&apos;s already earned remains, ready to withdraw.
+                </>
+              ) : (
+                <>
+                  <b>Finished</b> — what&apos;s left is earned and ready to withdraw.
+                </>
+              )}
+            </span>
+          </p>
         </>
       )}
 
-      <p className={p.sentence}>{v.sentence}</p>
+      <details className={`${p.disclosure} ${p.mathWrap}`}>
+        <summary>See the math</summary>
+        <dl className={p.math}>
+          <dt>Already earned · safe</dt>
+          <dd>{amt(w.earned, "headline")}</dd>
+          {full && (
+            <>
+              <dt>Still to come</dt>
+              <dd>{amt(w.toCome, "headline")}</dd>
+              <dt className={p.total}>If you wait until {endLabel}</dt>
+              <dd className={p.total}>{amt(w.value, "headline")}</dd>
+              <dt>Waiting cost · {rate}%/yr</dt>
+              <dd className={p.minus}>−{amt(w.timeCost, "headline")}</dd>
+              <dt>
+                Stop risk · {trustLabel}, {hazard}%/yr
+              </dt>
+              <dd className={p.minus}>−{amt(w.riskCost, "headline")}</dd>
+              <dt className={p.total}>Sell now</dt>
+              <dd className={p.total}>{amt(v.fairValue, "headline")}</dd>
+            </>
+          )}
+          {v.basis === "accruedOnly" && w.onHold > 0n && (
+            <>
+              <dt>On hold, if resumed · not counted</dt>
+              <dd className={p.muted}>{amt(w.onHold, "headline")}</dd>
+            </>
+          )}
+        </dl>
+        <p className={p.foot}>
+          All in {m.token}. The 1% fee ({u(w.fee)}) is paid either way, so it&apos;s already taken out of both sides.
+          {full && ` Before fees: ${u(v.faceValue)}.`}
+        </p>
+      </details>
 
-      {tunable && (
-        <div className={p.sliders}>
-          <Slider label="Discount rate" value={rate} max={30} onChange={setRate} />
-          <Slider label="Cancel risk" value={hazard} max={50} onChange={setHazard} suffix="/yr" />
-        </div>
-      )}
-
-      {view === "holder" && face > 0n && (
-        <div className={p.v2}>
-          <div className={p.pills}>
-            <button type="button" className={p.pill} disabled>
-              Sell this stream · coming in v2
-            </button>
-            <button type="button" className={p.pill} disabled>
-              Borrow against it · v2
-            </button>
-          </div>
-          <p className={p.note}>Your Stream NFT is the right to the rest of this stream — it can be sold or used as collateral.</p>
+      {view === "holder" && (
+        <div className={p.actions}>
+          <button type="button" className={p.pill} disabled>
+            List for sale <span className={p.tag}>v2</span>
+          </button>
+          <Tip id={`${ids}-v2`} label="About selling your stream" mark="i" up>
+            Your Stream NFT is the right to the rest of this stream — v2 lets you sell it or borrow against it.
+          </Tip>
         </div>
       )}
     </Panel>
+  );
+}
+
+const gapAmt = (x: bigint) => (x > 0n && x < 10_000n ? "<0.01" : amt(x, "headline"));
+const pct = (x: number) => `${x < 1 ? x.toFixed(2) : x.toFixed(1)}%`;
+
+/**
+ * What it would sell for on each day from now to the end, if the sender keeps paying: rising to the wait amount (the
+ * dashed line). The yellow gap between them is the price of selling early, shrinking to nothing at the end. The scale
+ * is fixed to at least 30% below the wait amount, so a 2-day stream's sliver reads calm and a year-long one dramatic.
+ */
+function ValueLine({ stream: m, now, v, a, endLabel }: { stream: Stream; now: number; v: Valuation; a: { rate: number; hazard: number }; endLabel: string }) {
+  const pts = valueSeries(m, now, a, 40);
+  if (pts.length < 2 || v.until === null) return null;
+  const top = Number(v.wait.value);
+  if (top <= 0) return null;
+  const span = Math.max(0.3, (v.wait.gapPct / 100) * 1.2);
+  const lo = top * (1 - span);
+  const W = 300;
+  const H = 76;
+  const X0 = 6;
+  const X1 = W - 6;
+  const Y0 = 8;
+  const Y1 = H - 6;
+  const x = (t: number) => X0 + ((t - now) / (v.until! - now)) * (X1 - X0);
+  const y = (val: bigint) => Y0 + (1 - Math.min(1, Math.max(0, (Number(val) - lo) / (top - lo)))) * (Y1 - Y0);
+  const line = pts.map((q, i) => `${i ? "L" : "M"}${x(q.t).toFixed(2)},${y(q.value).toFixed(2)}`).join(" ");
+  const area = `${line} L${X1},${Y0} L${X0},${Y0} Z`;
+  const pathStyle = (d: string) => ({ d: `path("${d}")` }) as CSSProperties;
+  const y0pct = (y(pts[0]!.value) / H) * 100;
+
+  return (
+    <figure className={p.chart} style={{ margin: 0 }} aria-label={`Value rises from ${amt(v.fairValue, "headline")} today to ${amt(v.wait.value, "headline")} ${m.token} on ${endLabel}, if the sender keeps paying.`}>
+      <div className={p.plot}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          <path className={p.area} d={area} style={pathStyle(area)} />
+          <line className={p.target} x1={X0} x2={X1} y1={Y0} y2={Y0} vectorEffect="non-scaling-stroke" />
+          <path className={p.line} d={line} style={pathStyle(line)} pathLength={1} vectorEffect="non-scaling-stroke" />
+        </svg>
+        <span className={p.now} style={{ left: `${(X0 / W) * 100}%`, top: `${y0pct}%` }} aria-hidden="true" />
+        <span className={p.end} style={{ left: `${(X1 / W) * 100}%`, top: `${(Y0 / H) * 100}%` }} aria-hidden="true" />
+      </div>
+      <figcaption className={p.axis}>
+        <b>Today</b>
+        <span className={p.key}>price of selling early</span>
+        <b>{endLabel}</b>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** "Trusted / Normal / Unknown": a radiogroup of three chips; arrow keys move between them. */
+function TrustChips({ labelledBy, value, onChange }: { labelledBy: string; value: string | null; onChange: (hazard: number) => void }) {
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+    e.preventDefault();
+    const i = Math.max(0, TRUST_PRESETS.findIndex((t) => t.id === value));
+    const step = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1;
+    const next = TRUST_PRESETS[(i + step + TRUST_PRESETS.length) % TRUST_PRESETS.length]!;
+    onChange(next.hazard);
+    const btn = e.currentTarget.querySelector<HTMLButtonElement>(`[data-trust="${next.id}"]`);
+    btn?.focus();
+  };
+  return (
+    <div role="radiogroup" aria-labelledby={labelledBy} className={p.chips} onKeyDown={onKey}>
+      {TRUST_PRESETS.map((t, i) => {
+        const on = t.id === value;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            tabIndex={on || (value === null && i === 1) ? 0 : -1}
+            data-trust={t.id}
+            className={p.chip}
+            title={`Assumes ${t.hint}`}
+            onClick={() => onChange(t.hazard)}
+          >
+            {t.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Tip({ id, label, mark, up = false, children }: { id: string; label: string; mark: string; up?: boolean; children: ReactNode }) {
+  return (
+    <span className={p.help}>
+      <button type="button" className={p.helpBtn} aria-describedby={id} aria-label={label}>
+        {mark}
+      </button>
+      <span role="tooltip" id={id} className={`${p.tip} ${up ? p.tipUp : ""}`}>
+        {children}
+      </span>
+    </span>
   );
 }
 

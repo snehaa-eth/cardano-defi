@@ -9,7 +9,7 @@
   border-radius: 16px;
   background: #ffffff;
 }
-.icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; color: #0f0f0f; font-size: 14px; font-weight: 700; }
+.icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; color: #0f0f0f; font-size: 17px; font-weight: 700; line-height: 1; }
 .body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .what { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .what b { font-variant-numeric: tabular-nums; }

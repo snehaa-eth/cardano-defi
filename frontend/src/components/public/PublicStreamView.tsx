@@ -7,7 +7,7 @@ import { CopyButton } from "@/components/ahead/CopyButton";
 import tank from "@/components/motion/Tank.module.css";
 import { Ticker, tokens } from "@/components/motion/Ticker";
 import { Water } from "@/components/motion/Water";
-import { STREAM_PARAMS } from "@/lib/chain";
+import { STREAM_PARAMS, treasuryOf } from "@/lib/chain";
 import { amt, clock, countdown, dayMonthYear, percent, ratePerDay, shortAddress, shortHash, withUnit } from "@/lib/format";
 import { addressUrl, NETWORKS, txUrl, type Network } from "@/lib/networks";
 import { dayOf, nftLabel } from "@/lib/stream";
@@ -62,7 +62,7 @@ export function PublicStreamView({
     running.current = true;
     setLoading(true);
     try {
-      const next = await loadPublicStream(browserFetch(network), { network, policyId, id, treasury: STREAM_PARAMS.treasury, scriptAddress: scriptAddress ?? undefined });
+      const next = await loadPublicStream(browserFetch(network), { network, policyId, id, treasury: treasuryOf(network), scriptAddress: scriptAddress ?? undefined });
       // A failed poll keeps the stream on screen; only a page with nothing yet shows the error.
       setResult((prev) => (next.kind === "error" && prev.kind === "found" ? prev : next));
     } finally {

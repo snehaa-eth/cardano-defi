@@ -25,7 +25,7 @@ type Ctx = { params: Promise<{ path: string[] }> };
 
 async function route(req: NextRequest, ctx: Ctx, allowed: RegExp[]) {
   const [network, ...rest] = (await ctx.params).path;
-  if (!isNetwork(network)) return Response.json({ error: "Unknown network: use preview or preprod." }, { status: 404 });
+  if (!isNetwork(network)) return Response.json({ error: "Unknown network: use preview, preprod or (when enabled) mainnet." }, { status: 404 });
   const sub = rest.join("/");
   if (!allowed.some((r) => r.test(sub))) return Response.json({ error: "Not an allowed chain path." }, { status: 404 });
 

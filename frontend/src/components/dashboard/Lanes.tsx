@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { StreamMeter, type MeterMode } from "@/components/ahead/StreamMeter";
 import { TokenIcon } from "@/components/ahead/TokenIcon";
 import { Ticker, tokens } from "@/components/motion/Ticker";
 import { contactName } from "@/lib/contacts";
@@ -8,6 +9,8 @@ import { countdown, ratePerDay, shortAddress } from "@/lib/format";
 import { streamed } from "@/lib/stream";
 import type { Lane } from "./dashMath";
 import l from "./Lanes.module.css";
+
+const METER: Record<Lane["state"], MeterMode> = { scheduled: "draft", cliff: "cliff", streaming: "streaming", paused: "paused", done: "done", cancelled: "cancelled" };
 
 const who = (a: string) => (a ? (contactName(a) ?? shortAddress(a)) : "·");
 
@@ -66,13 +69,12 @@ function LaneRow({ lane, now }: { lane: Lane; now: number }) {
           </span>
         </span>
 
-        <span className={l.track} aria-hidden="true">
-          {lane.cliff > 0 && <span className={l.cliff} style={{ width: `${lane.cliff * 100}%` }} />}
-          <span className={l.fill} style={{ transform: `scaleX(${lane.share})` }} />
-          <span className={l.runner} style={{ transform: `translate3d(${lane.share * 100}%, 0, 0)` }}>
-            <span className={l.dot} />
-            <span className={l.tip}>{tip}</span>
+        {/* Neeraj's cell meter from the single stream page, one slim row: green streamed, yellow behind a cliff, pink frozen. */}
+        <span className={`${l.track} ${l.meterWrap}`} aria-hidden="true" title={tip}>
+          <span className={l.meter}>
+            <StreamMeter compact deposit={s.deposit} streamed={streamed(s, now)} token={s.token} mode={METER[lane.state]} />
           </span>
+          <span className={l.meta}>{tip}</span>
         </span>
 
         <span className={l.amount}>

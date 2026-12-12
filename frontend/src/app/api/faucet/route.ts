@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { network?: unknown; address?: unknown };
   if (!isNetwork(body.network)) return Response.json({ error: "Unknown network." }, { status: 400 });
   const network: Network = body.network;
+  if (network === "mainnet") return Response.json({ error: "There is no faucet on mainnet." }, { status: 400 });
   const address = typeof body.address === "string" ? body.address.trim() : "";
   if (!/^addr_test1[0-9a-z]{50,}$/.test(address)) return Response.json({ error: "Not a testnet address." }, { status: 400 });
 

@@ -72,7 +72,7 @@ export function WalletModal() {
             ))}
           </dl>
         </div>
-        {empty && (
+        {empty && network !== "mainnet" && (
           <p className={s.note}>
             No test ada yet. Get some for {NETWORKS[network].label} from the{" "}
             <a href={NETWORKS[network].faucet} target="_blank" rel="noreferrer">

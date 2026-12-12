@@ -1,13 +1,24 @@
-import { TEST_TOKEN_POLICY } from "./chain.ts";
+import type { Network } from "./networks";
 
 /**
  * Every token the app knows, in one place. A stream can carry any Cardano asset: the validator only compares the
  * datum's token_policy and token_name with the UTxO (spec/stream.md). This list is what the app offers and can name.
  *
  * On Preview and Preprod each stablecoin is a test stand-in, minted under the pinned test policy (TEST_TOKEN_POLICY,
- * a one-signature native script of the deploy wallet) with a `t` asset name, and handed out by /api/faucet. Adding a
- * stable is one entry here: the faucet mints it, the pickers offer it, balances and streams pick it up.
+ * a one-signature native script of the deploy wallet) with a `t` asset name, and handed out by /api/faucet. On Mainnet
+ * they are the real assets (MAINNET_TOKENS, each checked on chain: ticker and 6 decimals in the token registry).
  */
+
+/** The policy of the test stablecoins (a one-signature native script of the deploy wallet), on both testnets. */
+export const TEST_TOKEN_POLICY = "d0e8da5e2bf496457281e83925b573a861d29d08be8a7dd6bc788b7d";
+
+/** The real stablecoins on mainnet. A unit is policy id + hex asset name. */
+export const MAINNET_TOKENS = {
+  USDM: { policyId: "c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad", assetName: "0014df105553444d" },
+  USDCx: { policyId: "1f3aec8bfe7ea4fe14c5f121e2a92e301afe414147860d557cac7e34", assetName: "5553444378" },
+  DJED: { policyId: "8db269c3ec630e06ae29f74bc39edd1f87c819f1056206e879a1cd61", assetName: "446a65644d6963726f555344" },
+  iUSD: { policyId: "f66d78b4a3cb3d37afa0ec36461e51ecbde00f26c8f0a68f94b69880", assetName: "69555344" },
+} as const;
 
 export const STREAM_TOKENS = ["USDM", "USDCx", "DJED", "iUSD"] as const;
 /** The streamable stablecoins. */
@@ -48,26 +59,35 @@ export const ADA_SIGN = "₳";
 
 const hex = (s: string) => Array.from(new TextEncoder().encode(s), (b) => b.toString(16).padStart(2, "0")).join("");
 
-/** A token's policy and hex asset name on the testnets. Ada is the empty policy and name. */
-export function tokenUnit(t: Token): { policy: string; name: string } {
-  return t === "ADA" ? { policy: "", name: "" } : { policy: TEST_TOKEN_POLICY, name: hex(TOKEN_INFO[t].testName) };
+/** A token's policy and hex asset name on `network`: the test stand-in on the testnets, the real asset on mainnet. */
+export function tokenUnit(t: Token, network: Network): { policy: string; name: string } {
+  if (t === "ADA") return { policy: "", name: "" };
+  if (network === "mainnet") return { policy: MAINNET_TOKENS[t].policyId, name: MAINNET_TOKENS[t].assetName };
+  return { policy: TEST_TOKEN_POLICY, name: hex(TOKEN_INFO[t].testName) };
 }
 
 /** The provider's unit string: policy + hex name, or `lovelace`. */
-export const unitString = (t: Token) => (t === "ADA" ? "lovelace" : TEST_TOKEN_POLICY + hex(TOKEN_INFO[t].testName));
+export const unitString = (t: Token, network: Network) => {
+  const u = tokenUnit(t, network);
+  return t === "ADA" ? "lovelace" : u.policy + u.name;
+};
 
-/** Which token a policy and asset name are, or null for one the app doesn't know. */
+/**
+ * Which token a policy and asset name are, or null for one the app doesn't know. Test and mainnet units never share a
+ * policy, so no network is needed to tell.
+ */
 export function tokenOf(policy: string, name: string): Token | null {
   const p = policy.toLowerCase();
   const n = name.toLowerCase();
-  return TOKENS.find((t) => {
-    const u = tokenUnit(t);
+  return TOKENS.find((t) => (["preview", "mainnet"] as const).some((net) => {
+    const u = tokenUnit(t, net);
     return u.policy === p && u.name === n;
-  }) ?? null;
+  })) ?? null;
 }
 
-/** As the wallet holds it: `tUSDM`, or `tADA` for test ada. */
-export const testTicker = (t: Token) => (t === "ADA" ? "tADA" : TOKEN_INFO[t].testName);
+/** As the wallet holds it: `tUSDM` / `tADA` on the testnets, `USDM` / `ADA` on mainnet. */
+export const testTicker = (t: Token, network: Network = "preview") =>
+  network === "mainnet" ? TOKEN_INFO[t].ticker : t === "ADA" ? "tADA" : TOKEN_INFO[t].testName;
 
 /** Zero of every token. */
 export const zeroBalances = (): Record<Token, bigint> => Object.fromEntries(TOKENS.map((t) => [t, 0n])) as Record<Token, bigint>;

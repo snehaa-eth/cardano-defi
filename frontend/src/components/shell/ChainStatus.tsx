@@ -1,11 +1,11 @@
 "use client";
 
-import { NETWORK_IDS, NETWORKS } from "@/lib/networks";
+import { ENABLED_NETWORKS, NETWORKS } from "@/lib/networks";
 import { useStore } from "@/lib/store";
 import s from "./Shell.module.css";
 
 /**
- * The network switch: Preview and Preprod, the selected one with a live dot while its provider answers and the tip
+ * The network switch: Preview and Preprod (and Mainnet when the build enables it), the selected one with a live dot while its provider answers and the tip
  * block beside it. Switching re-reads every stream from that chain; the wallet must be on the same testnet to sign.
  */
 /** `compact` leaves the block height to the tooltip, for narrow places like the sidebar. */
@@ -14,7 +14,7 @@ export function ChainStatus({ compact = false }: { compact?: boolean }) {
   const state = tip === undefined ? "wait" : tip ? "up" : "down";
   return (
     <div className={s.netSwitch} role="radiogroup" aria-label="Network">
-      {NETWORK_IDS.map((n) => {
+      {ENABLED_NETWORKS.map((n) => {
         const on = n === network;
         const title = on
           ? tip
@@ -31,6 +31,7 @@ export function ChainStatus({ compact = false }: { compact?: boolean }) {
             aria-checked={on}
             className={s.netOption}
             data-state={on ? state : undefined}
+            data-mainnet={n === "mainnet" || undefined}
             title={title}
             disabled={busy !== null && !on}
             onClick={() => setNetwork(n)}

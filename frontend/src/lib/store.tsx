@@ -6,7 +6,7 @@ import { awaitTx, chainTip, detectWalletNetwork, fetchValidatorCode, type Tip } 
 import { registerSelf } from "./contacts";
 import type { StreamContract, StreamUtxo } from "./contract";
 import type { ActionLog, Extra } from "./live";
-import { DEFAULT_NETWORK, isNetwork, NETWORKS, type Network } from "./networks";
+import { DEFAULT_NETWORK, ENABLED_NETWORKS, isNetwork, NETWORKS, type Network } from "./networks";
 import { feeOn, withdrawable, type Stream, type StreamToken, type Token } from "./stream";
 import { zeroBalances } from "./tokens";
 import { alreadyEnabled, connectWallet, type WalletRead, type WalletSession } from "./wallet";
@@ -69,6 +69,8 @@ interface Store {
   wallet: ConnectedWallet | null;
   /** Which testnet the wallet is on, from its UTxOs; null when it can't tell (an empty wallet). */
   walletNetwork: Network | null;
+  /** Set for a few seconds after the app switched network to follow the wallet. */
+  followed: Network | null;
   connecting: string | null;
   walletError: string | null;
   balances: Record<Token, bigint>;
@@ -140,6 +142,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [protocol, setProtocol] = useState<Protocol | null>(null);
   const [wallet, setWallet] = useState<WalletRead | null>(null);
   const [walletNetwork, setWalletNetwork] = useState<Network | null>(null);
+  const [followed, setFollowed] = useState<Network | null>(null);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
   const [walletOpen, setWalletOpen] = useState(false);
@@ -154,6 +157,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   netRef.current = network;
   const walletRef = useRef(wallet);
   walletRef.current = wallet;
+  const walletNetRef = useRef(walletNetwork);
+  walletNetRef.current = walletNetwork;
   const codeRef = useRef(code);
   codeRef.current = code;
   const extras = useRef(new Map<string, Extra>());
@@ -169,11 +174,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /** Read the wallet again (balances, held NFTs, which testnet it is on). */
+  const lastPrint = useRef<string | null>(null);
   const readWallet = useCallback(async (id: string) => {
     const read = await connectWallet(id);
+    lastPrint.current = await read.fingerprint().catch(() => null);
     registerSelf(read.session.address);
     setWallet(read);
-    const on = await detectWalletNetwork(read.utxoTxs);
+    const on = await detectWalletNetwork(read.utxoTxs, read.session.networkId);
     setWalletNetwork(on);
     return { read, on };
   }, []);
@@ -213,7 +220,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const ui = mine.flatMap((su) => {
         const extra = extras.current.get(`${n}:${su.stream.nft}`);
         const first = extra?.history[0]?.txHash;
-        const s = lv.toStream(su, {
+        const s = lv.toStream(su, { network: n,
           policyId: contract.policyId,
           me,
           held: held.has(su.stream.nft),
@@ -236,7 +243,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         persist();
       }
       setStreams(shown);
-      setProtocol({ streams: all.flatMap((su) => lv.toStream(su, { policyId: contract.policyId, me, log, batch: null }) ?? []), fees });
+      setProtocol({ streams: all.flatMap((su) => lv.toStream(su, { network: n, policyId: contract.policyId, me, log, batch: null }) ?? []), fees });
       setChainError(null);
     } catch (e) {
       if (run === reading.current) setChainError(`Couldn't read the chain: ${e instanceof Error ? e.message : String(e)}`);
@@ -312,6 +319,57 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   /**
+   * Follow the wallet. CIP-30 can't switch a wallet's network from the page and sends no event when the user switches
+   * it in the extension, so look every few seconds and whenever the tab regains focus (the user is back from the
+   * extension). When the wallet's network changed and the app offers it, the app switches to match.
+   */
+  const walletId = wallet?.session.id ?? null;
+  useEffect(() => {
+    if (!walletId) return;
+    let stopped = false;
+    let looking = false;
+    const look = async () => {
+      const w = walletRef.current;
+      if (!w || looking || stopped || document.visibilityState === "hidden") return;
+      looking = true;
+      try {
+        const print = await w.fingerprint().catch(() => null);
+        // Same snapshot: nothing changed. A throw (null) means the extension dropped the session: read it again.
+        if (print !== null && print === lastPrint.current) return;
+        const before = walletNetRef.current;
+        const { on } = await readWallet(walletId);
+        if (stopped) return;
+        if (on && on !== before && on !== netRef.current && ENABLED_NETWORKS.includes(on)) {
+          setNetwork(on);
+          setFollowed(on);
+        }
+      } catch {
+        // Locked or revoked: the next look, or the next signature, says so.
+      } finally {
+        looking = false;
+      }
+    };
+    const t = setInterval(() => void look(), 5_000);
+    const onFocus = () => void look();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      stopped = true;
+      clearInterval(t);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [walletId, readWallet, setNetwork]);
+
+  // The "switched to match your wallet" note clears itself, and as soon as the user picks another network.
+  useEffect(() => {
+    if (!followed) return;
+    if (followed !== network) return setFollowed(null);
+    const t = setTimeout(() => setFollowed(null), 6_000);
+    return () => clearTimeout(t);
+  }, [followed, network]);
+
+  /**
    * Build, sign, submit and wait. `build` gets a contract with the wallet as signer. The ledger log records what each
    * stream's transaction was, since the chain alone can't name it.
    */
@@ -322,7 +380,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const compiled = codeRef.current;
       if (!w) throw new Error("Connect a wallet to sign.");
       if (!compiled) throw new Error("The stream contract isn't built: blueprint/plutus.json is missing.");
-      const wn = await detectWalletNetwork(w.utxoTxs);
+      // CIP-30's network id first: a mainnet wallet can never sign for a testnet, nor the reverse.
+      if (w.session.networkId !== NETWORKS[n].networkId)
+        throw new Error(n === "mainnet" ? "Switch your wallet to Mainnet to sign here." : `Switch your wallet to ${NETWORKS[n].label} (it is on Mainnet).`);
+      const wn = await detectWalletNetwork(w.utxoTxs, w.session.networkId);
       if (wn && wn !== n) throw new Error(`Your wallet is on ${NETWORKS[wn].label}, the app on ${NETWORKS[n].label}. Switch one so they match.`);
       setBusy(tag);
       const lv = await live();
@@ -385,6 +446,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       me: wallet?.session.address ?? null,
       wallet: wallet ? (({ balances: _b, ...rest }) => rest)(wallet.session) : null,
       walletNetwork,
+      followed,
       connecting,
       walletError,
       balances: wallet?.session.balances ?? ZERO,
@@ -447,6 +509,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const w = walletRef.current;
         if (!w) throw new Error("Connect a wallet to sign.");
         const lv = await live();
+        const n = netRef.current;
         let ids: string[] = [];
         await transact(batch ? "batch" : "create", items.length > 1 ? `Create ${items.length} streams` : "Create stream", async (c) => {
           const made = await c.create(
@@ -454,8 +517,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               label: it.name.slice(0, 60),
               recipient: it.recipient,
               senderKeyHash: w.keyHash,
-              tokenPolicy: lv.tokenUnit(it.token).policy,
-              tokenName: lv.tokenUnit(it.token).name,
+              tokenPolicy: lv.tokenUnit(it.token, n).policy,
+              tokenName: lv.tokenUnit(it.token, n).name,
               amount: it.deposit,
               startTime: BigInt(it.start) * 1000n,
               cliffTime: BigInt(it.cliff) * 1000n,
@@ -467,11 +530,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }, event("created", items.length > 1 ? `Created in a payroll batch of ${items.length} · Stream NFTs minted` : "Deposit locked · Stream NFT minted"));
         return ids;
       },
-      faucet,
+      // The faucet hands out test tokens: never on mainnet.
+      faucet: faucet && network !== "mainnet",
       faucetAmount,
       requestTokens: async () => {
         if (!wallet) throw new Error("Connect a wallet first.");
         const n = netRef.current;
+        if (n === "mainnet") throw new Error("There is no faucet on mainnet.");
         setBusy("faucet");
         try {
           const res = await fetch("/api/faucet", {
@@ -490,7 +555,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [ready, network, setNetwork, tip, script, chainError, streams, protocol, wallet, walletNetwork, connecting, walletError, walletOpen, refresh, busy, lastTx, transact, pick, readWallet, persist, faucet, faucetAmount]);
+  }, [ready, network, setNetwork, tip, script, chainError, streams, protocol, wallet, walletNetwork, followed, connecting, walletError, walletOpen, refresh, busy, lastTx, transact, pick, readWallet, persist, faucet, faucetAmount]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

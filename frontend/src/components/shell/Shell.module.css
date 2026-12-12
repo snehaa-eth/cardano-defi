@@ -347,8 +347,15 @@
 .netOption { border-radius: 999px; color: #6e726e; }
 .netOption[aria-checked="true"] { background: #0f0f0f; color: #ffffff; }
 .netOption[aria-checked="true"] .netDot { background: #05c92f; }
+.netOption:hover:not(:disabled) { color: #0f0f0f; }
+.netOption[aria-checked="true"]:hover:not(:disabled) { color: #ffffff; }
 
 .status { border-radius: 16px; border: 0; background: #eef0ec; }
 .status[data-tone="warn"] { background: #fff6c7; }
 .status[data-tone="ok"] { border-color: #05c92f; background: rgb(5 201 47 / 0.08); }
 .statusBar { padding: 0 clamp(1.25rem, 3vw, 2.5rem); max-width: none; }
+
+/* The Mainnet option: real funds, so it reads differently from the testnets: a yellow pill when picked. */
+.netOption[data-mainnet][aria-checked="true"] { background: #fbe74e; color: #0f0f0f; }
+.netOption[data-mainnet][aria-checked="true"]:hover:not(:disabled) { color: #0f0f0f; }
+.netOption[data-mainnet][aria-checked="true"] .netDot { background: #0f0f0f; }

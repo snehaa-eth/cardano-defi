@@ -111,3 +111,8 @@
   .fill, .runner, .lane, .tip { transition: none; }
   .dot { animation: none; }
 }
+
+/* The cell meter in place of the track (from the stream page's StreamMeter). */
+.meterWrap { height: auto; background: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.meter { display: block; min-width: 0; }
+.meta { font-size: 12px; color: var(--hf-muted, #6e726e); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }

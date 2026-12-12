@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { cache } from "react";
-import { STREAM_PARAMS } from "@/lib/chain";
+import { STREAM_PARAMS, treasuryOf } from "@/lib/chain";
 import { DEFAULT_NETWORK, NETWORK_IDS, type Network } from "@/lib/networks";
 import { providerBase } from "@/lib/provider.server";
 import { loadPublicStream, type ChainFetch, type PublicResult } from "./streamData";
@@ -32,7 +32,7 @@ export function streamScriptInfo(): Promise<StreamScriptInfo | null> {
       const code = bp.validators?.find((v) => v.title === "stream.spend" || v.title.endsWith(".stream.spend"))?.compiledCode;
       if (!code) return null;
       const m = await import("@meshsdk/core");
-      const t = m.deserializeAddress(STREAM_PARAMS.treasury);
+      const t = m.deserializeAddress(treasuryOf("preview"));
       const applied = m.applyParamsToScript(code, [m.pubKeyAddress(t.pubKeyHash, t.stakeCredentialHash || undefined), m.integer(STREAM_PARAMS.feeBps)], "JSON");
       return {
         hash: m.resolveScriptHash(applied, "V3"),
@@ -74,7 +74,7 @@ export const resolvePublicStream = cache(async (id: string, requested: Network |
   const first = requested ?? DEFAULT_NETWORK;
   const sc = await streamScriptInfo();
   if (!sc) return { network: first, script: null, elsewhere: null, result: { kind: "error", message: "The stream contract isn't built on this server (blueprint/plutus.json is missing)." } };
-  const load = (n: Network) => loadPublicStream(serverFetch(n), { network: n, policyId: sc.hash, id, treasury: STREAM_PARAMS.treasury, scriptAddress: sc.address });
+  const load = (n: Network) => loadPublicStream(serverFetch(n), { network: n, policyId: sc.hash, id, treasury: treasuryOf(n), scriptAddress: n === "mainnet" ? undefined : sc.address });
 
   const result = await load(first);
   if (result.kind !== "missing") return { network: first, script: sc, elsewhere: null, result };

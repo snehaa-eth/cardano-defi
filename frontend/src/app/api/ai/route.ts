@@ -1,7 +1,7 @@
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { generateText, Output, type LanguageModel } from "ai";
+import { generateText, Output } from "ai";
 import { z } from "zod";
 import { STREAM_TOKENS } from "@/lib/tokens";
+import { models, why } from "./models";
 import { fallbackParse, isDate, MAX_INPUT, validate, type Draft } from "./parse";
 
 /**
@@ -13,9 +13,6 @@ import { fallbackParse, isDate, MAX_INPUT, validate, type Draft } from "./parse"
  * or the Vercel OIDC token, automatic on Vercel and in .env.local via `vercel env pull`); else, or if they fail, a
  * regex parser for the common shapes (`source: "fallback"`). Keys stay on the server.
  */
-
-const ANTHROPIC_MODEL = "claude-haiku-5-5";
-const GATEWAY_MODEL = "anthropic/claude-haiku-5.5";
 
 const schema = z.object({
   kind: z.enum(["create", "payroll"]).describe("payroll for several recipients or when the user says payroll/batch; create for one stream"),
@@ -43,20 +40,6 @@ Rules:
 - Leave anything not stated as null. Do not guess.`;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-
-/** Which models to try, in order, given the server's environment. */
-function models(): { id: string; model: LanguageModel }[] {
-  const out: { id: string; model: LanguageModel }[] = [];
-  const key = process.env.ANTHROPIC_API_KEY?.trim();
-  if (key) out.push({ id: ANTHROPIC_MODEL, model: createAnthropic({ apiKey: key })(ANTHROPIC_MODEL) });
-  if (process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim() || process.env.VERCEL) {
-    out.push({ id: GATEWAY_MODEL, model: GATEWAY_MODEL });
-  }
-  return out;
-}
-
-/** An error's message, short and one line, for logs and (in development) the response. */
-const why = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e)).replace(/\s+/g, " ").slice(0, 300);
 
 export async function POST(request: Request) {
   let body: { text?: unknown; kind?: unknown; today?: unknown };

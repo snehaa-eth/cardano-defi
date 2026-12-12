@@ -1,0 +1,38 @@
+/* "Explain before you sign": a mint card under the review breakdown. Never blocks the sign button. */
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--hf-r-inner, 14px);
+  background: color-mix(in srgb, var(--hf-mint, #c8ebcf) 55%, #ffffff);
+}
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--hf-size-kicker, 12px);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hf-ink-2, #4b4f4b);
+}
+.spark { color: var(--hf-green-deep, #03991f); font-size: 13px; letter-spacing: 0; }
+.text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--hf-ink, #0f0f0f); font-variant-numeric: tabular-nums; animation: explainIn 0.35s ease-out both; }
+@keyframes explainIn { from { opacity: 0; transform: translateY(3px); } }
+
+/* The loading shimmer: three lines of the paragraph's shape. */
+.lines { display: flex; flex-direction: column; gap: 8px; padding: 3px 0; }
+.line {
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgb(15 15 15 / 0.07) 0%, rgb(15 15 15 / 0.13) 40%, rgb(15 15 15 / 0.07) 80%) 0 0 / 300% 100%;
+  animation: explainShimmer 1.4s linear infinite;
+}
+.line:nth-child(2) { width: 92%; }
+.line:nth-child(3) { width: 64%; }
+@keyframes explainShimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .line, .text { animation: none; }
+}

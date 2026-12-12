@@ -7,6 +7,9 @@ import { useStore } from "@/lib/store";
 import type { StreamToken } from "@/lib/tokens";
 import s from "./SentenceFill.module.css";
 
+/** Where another page leaves a sentence for the bar to read on arrival (see dashboard/Dock). */
+export const PENDING_KEY = "hf.ai.pending";
+
 /**
  * The AI command bar: "describe the stream in a sentence". The server (/api/ai) reads the sentence into form fields and
  * returns a /create or /payroll link carrying them (lib/prefill.ts); the bar navigates there and the form fills itself.
@@ -293,6 +296,23 @@ export function SentenceFill({ kind, onFill }: { kind: Kind; onFill?: (fill: AiF
     const ex = examples.find((x) => x.label === text.trim());
     void run(ex ? ex.text : text, text.trim());
   };
+
+  // A sentence typed elsewhere (the dashboard's "Describe a stream…" field) waits in sessionStorage: run it once here.
+  const pendingRan = useRef(false);
+  useEffect(() => {
+    if (pendingRan.current) return;
+    pendingRan.current = true;
+    try {
+      const pending = sessionStorage.getItem(PENDING_KEY);
+      if (!pending) return;
+      sessionStorage.removeItem(PENDING_KEY);
+      setText(pending);
+      void run(pending, pending);
+    } catch {
+      /* storage off: nothing waiting */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const edit = () => {
     if (collapseRef.current) clearTimeout(collapseRef.current);

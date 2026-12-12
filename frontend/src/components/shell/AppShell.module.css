@@ -120,6 +120,28 @@
 .navLink:hover { color: #0f0f0f; }
 .navLink:active { transform: scale(0.97); }
 .navLink[aria-current="page"] { color: #0f0f0f; font-weight: 700; }
+/* The pulse: a 1px droplet that runs down the current page's pill every 4 s, like a drop in the pipe. Deep green on
+   the green pill. Not in the collapsed rail or the phone bar (no room), and not under reduced motion. */
+.navLink[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 30px;
+  width: 1px;
+  height: 12px;
+  border-radius: 0 0 1px 1px;
+  background: linear-gradient(to bottom, rgb(3 153 31 / 0), #03991f);
+  box-shadow: 0 1px 0 0.5px rgb(3 153 31 / 0.55);
+  opacity: 0;
+  pointer-events: none;
+  animation: hfNavDrop 4s cubic-bezier(0.55, 0, 0.75, 0.4) 1.2s infinite;
+}
+@keyframes hfNavDrop {
+  0% { transform: translateY(-4px); opacity: 0; }
+  4% { opacity: 1; }
+  20% { transform: translateY(24px); opacity: 0.9; }
+  24%, 100% { transform: translateY(28px); opacity: 0; }
+}
 .navLink svg { transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .navLink:hover svg { transform: rotate(-8deg) scale(1.12); }
 
@@ -210,6 +232,7 @@
 .side[data-collapsed] .sideFoot { margin-inline: -14px; padding-inline: 14px; }
 .side[data-collapsed] .sideFoot > div:nth-child(2),
 .side[data-collapsed] .netNote { display: none; }
+.side[data-collapsed] .navLink[aria-current="page"]::after { content: none; }
 
 /* ----- Top bar and the page column ----- */
 .column { min-width: 0; display: flex; flex-direction: column; }
@@ -338,8 +361,13 @@
   }
   .navText { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .navPill { border-radius: 18px; }
+  .navLink[aria-current="page"]::after { content: none; }
 }
 @media (max-width: 520px) {
   .crumbs { max-width: 100%; }
   .topActions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navLink[aria-current="page"]::after { content: none; }
 }

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ExplainStream } from "@/components/ai/Explain";
 import { type AiFill, SentenceFill } from "@/components/ai/SentenceFill";
 import { Button } from "@/components/ahead/Button";
 import btn from "@/components/ahead/Button.module.css";
@@ -12,6 +13,7 @@ import { StreamNft } from "@/components/nft/StreamNft";
 import f from "@/components/form/Form.module.css";
 import { TokenPicker } from "@/components/form/TokenPicker";
 import { TokenIcon } from "@/components/ahead/TokenIcon";
+import { morphName, TemplateMorph } from "@/components/templates/TemplateMorph";
 import r from "@/components/region/Region.module.css";
 import { amt, dayMonthYear, looksLikeAddress, shortAddress, tryRaw, withUnit } from "@/lib/format";
 import { NETWORKS } from "@/lib/networks";
@@ -47,24 +49,27 @@ export function CreateView() {
   );
 }
 
-function CreateHead() {
+/** The page header. `morph` names it after the template that opened it, so that template's card morphs into it. */
+function CreateHead({ morph }: { morph?: string | null }) {
   const { network } = useStore();
   return (
-    <header className={`${r.head} ${c.head}`}>
-      <div className={r.headText}>
-        <span className={c.kickerPill}>
-          <span className={c.liveDot} aria-hidden="true" />
-          New stream · Cardano {NETWORKS[network].label}
-        </span>
-        <h1 className={`${c.h1} ah-display`}>Create stream</h1>
-        <p className={c.sub}>Lock a deposit once; it streams to the recipient every second.</p>
-      </div>
-      <div className={r.headEnd}>
-        <Link href="/payroll" className={`${btn.button} ${btn.outline} ${c.headLink}`}>
-          <span className={btn.label}>Batch payroll →</span>
-        </Link>
-      </div>
-    </header>
+    <TemplateMorph name={morph}>
+      <header className={`${r.head} ${c.head}`}>
+        <div className={r.headText}>
+          <span className={c.kickerPill}>
+            <span className={c.liveDot} aria-hidden="true" />
+            New stream · Cardano {NETWORKS[network].label}
+          </span>
+          <h1 className={`${c.h1} ah-display`}>Create stream</h1>
+          <p className={c.sub}>Lock a deposit once; it streams to the recipient every second.</p>
+        </div>
+        <div className={r.headEnd}>
+          <Link href="/payroll" className={`${btn.button} ${btn.outline} ${c.headLink}`}>
+            <span className={btn.label}>Batch payroll →</span>
+          </Link>
+        </div>
+      </header>
+    </TemplateMorph>
   );
 }
 
@@ -82,7 +87,15 @@ const chipName = (name: string, category: string) => (category === "Contractor" 
 function CreateForm() {
   const router = useRouter();
   const query = useSearchParams().toString();
-  const { me, balances, busy, create, openWallet, network, script } = useStore();
+  const { me, balances, busy, create, openWallet, network, script, lastTx } = useStore();
+  // The latest transaction, read after `create` resolves (the closure's copy would be the one before signing).
+  const lastTxRef = useRef(lastTx);
+  lastTxRef.current = lastTx;
+  // The template this page was opened from (its title is in the query), for the card → header morph.
+  const fromTemplate = useMemo(() => {
+    const title = new URLSearchParams(query).get("title");
+    return TEMPLATES.find((t) => t.kind === "create" && t.title === title)?.id ?? null;
+  }, [query]);
   const [title, setTitle] = useState("");
   const [recipient, setRecipient] = useState("");
   const [token, setToken] = useState<StreamToken>("USDCx");
@@ -191,9 +204,16 @@ function CreateForm() {
     if (problem || raw === null) return;
     setError(null);
     try {
-      const [id] = await create([{ name, recipient, token, deposit: raw, start, end, cliff: start + cliffDays * DAY }]);
+      const ids = await create([{ name, recipient, token, deposit: raw, start, end, cliff: start + cliffDays * DAY }]);
       setReview(false);
-      router.push(`/streams/${id}`);
+      // The celebration overlay and the "new stream" banner listen for this (components/motion).
+      const tx = lastTxRef.current;
+      window.dispatchEvent(
+        new CustomEvent("hf:streams-created", {
+          detail: { ids, ...(tx && tx.label.startsWith("Create") ? { txHash: tx.hash } : {}), token, amount: amt(raw, "headline") },
+        }),
+      );
+      router.push(`/streams/${ids[0]}?new=1`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -203,7 +223,7 @@ function CreateForm() {
 
   return (
     <main className={`${r.page} ${c.page}`}>
-      <CreateHead />
+      <CreateHead morph={fromTemplate ? morphName(fromTemplate) : null} />
 
       <section className={c.start} aria-label="Start">
         <SentenceFill kind="create" onFill={onFill} />
@@ -425,6 +445,7 @@ function CreateForm() {
               ["You lock now", withUnit(amt(raw, "headline"), token)],
             ]}
           />
+          <ExplainStream stream={preview} />
           {error && <p className={ms.note}>{error}</p>}
           <div className={ms.actions}>
             <Button kind="outline" size="small" onClick={() => setReview(false)}>

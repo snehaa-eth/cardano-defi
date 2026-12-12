@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Button } from "@/components/ahead/Button";
 import { Chip, TokenChip } from "@/components/ahead/Chip";
 import { StreamTicket } from "@/components/ahead/StreamTicket";
@@ -11,9 +11,12 @@ import { StreamNft } from "@/components/nft/StreamNft";
 import r from "@/components/region/Region.module.css";
 import { Empty, Loading, Notice, Panel } from "@/components/region/Region";
 import { PageHead } from "@/components/region/PageHead";
+import lf from "@/components/motion/LiveFigures.module.css";
+import { NewStreamBanner } from "@/components/motion/NewStreamBanner";
+import { Ticker, tokens } from "@/components/motion/Ticker";
 import { amt, clock, dayMonthYear, ratePerDay, weekdayDayMonth, withUnit } from "@/lib/format";
 import { useNow, useStore } from "@/lib/store";
-import { dayOf, feeOn, locked, nftLabel, ratePerDayRaw, role, state, streamed, unstreamed, withdrawable, type Stream } from "@/lib/stream";
+import { dayOf, feeOn, locked, nftLabel, ratePerDayRaw, role, roles, state, streamed, unstreamed, withdrawable, type Stream } from "@/lib/stream";
 import { STATE_CHIP } from "./StreamList";
 import s from "./Streams.module.css";
 
@@ -31,6 +34,9 @@ export function StreamDetail({ id }: { id: string }) {
   if (!m) {
     return (
       <main className={r.page}>
+        <Suspense>
+          <NewStreamBanner />
+        </Suspense>
         <Panel title="Stream not found">
           <Empty action={<Link href="/streams">My streams →</Link>}>
             No stream {nftLabel(id)} for this wallet on this network. Streams show to their sender and to whoever holds
@@ -47,11 +53,16 @@ function Detail({ m }: { m: Stream }) {
   const { me, busy } = useStore();
   const now = useNow(100);
   const who = role(m, me);
+  const can = roles(m, me);
   const st = now === null ? null : state(m, now);
   const [variant, label] = st ? STATE_CHIP[st] : (["resting", "···"] as const);
+  const createdTx = m.events.find((e) => e.kind === "created")?.txHash;
 
   return (
     <main className={r.page}>
+      <Suspense>
+        <NewStreamBanner txHash={createdTx} />
+      </Suspense>
       <PageHead
         back={["/streams", "My streams"]}
         title={m.name}
@@ -60,7 +71,11 @@ function Detail({ m }: { m: Stream }) {
           <>
             <Chip variant={variant}>{label}</Chip>
             <TokenChip token={m.token} />
-            {who !== "viewer" && <Chip tone={who === "sender" ? "blue" : "mint"}>{who === "sender" ? "You send" : "You receive"}</Chip>}
+            {can.sender && can.recipient ? (
+              <Chip tone="mint">You send &amp; receive</Chip>
+            ) : (
+              who !== "viewer" && <Chip tone={who === "sender" ? "blue" : "mint"}>{who === "sender" ? "You send" : "You receive"}</Chip>
+            )}
           </>
         }
       />
@@ -92,6 +107,16 @@ function Figures({ m, now }: { m: Stream; now: number | null }) {
   const u = (x: bigint) => withUnit(amt(x, "headline"), m.token);
   return (
     <Panel title="If withdrawn now" right={day === 0 ? "Not started" : `Day ${day} of ${total}`}>
+      <div className={lf.figs}>
+        <div className={lf.fig}>
+          <span className={lf.label}>Streamed so far</span>
+          <Ticker className={lf.value} value={tokens(streamed(m, now))} decimals={6} roll={4} unit={m.token} />
+        </div>
+        <div className={lf.fig}>
+          <span className={lf.label}>Withdrawable now</span>
+          <Ticker className={lf.value} value={tokens(free)} decimals={6} roll={4} unit={m.token} />
+        </div>
+      </div>
       <Breakdown
         rows={[
           ["Rate", `${ratePerDay(ratePerDayRaw(m, now))} ${m.token} / day`],
@@ -118,7 +143,8 @@ function Actions({ m }: { m: Stream }) {
   const [modal, setModal] = useState<"withdraw" | "cancel" | "pause" | "resume" | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (now === null) return null;
-  const who = role(m, me);
+  // Permissions by `roles`: a stream to your own wallet makes you both sender and recipient.
+  const can = roles(m, me);
   const st = state(m, now);
   const free = withdrawable(m, now);
   const isBusy = busy === m.id;
@@ -139,7 +165,7 @@ function Actions({ m }: { m: Stream }) {
   }
 
   const withdrawLabel =
-    who !== "recipient" ? "Withdraw · recipient only" :
+    !can.recipient ? "Withdraw · recipient only" :
     isBusy ? "Confirming…" :
     free > 0n ? `Withdraw ${withUnit(amt(free, "headline"), m.token)}` :
     st === "cliff" ? "Locked until cliff" :
@@ -150,16 +176,16 @@ function Actions({ m }: { m: Stream }) {
       {error && <Notice>{error}</Notice>}
       <Button
         kind="outline"
-        busy={busy === "admin" && who === "sender"}
-        disabled={who !== "sender" || ended || busy !== null}
+        busy={busy === "admin" && can.sender}
+        disabled={!can.sender || ended || busy !== null}
         onClick={() => setModal(m.pausedAt !== null ? "resume" : "pause")}
       >
-        {who !== "sender" ? "Pause · sender only" : busy === "admin" ? "Confirming…" : m.pausedAt !== null ? "Resume" : "Pause"}
+        {!can.sender ? "Pause · sender only" : busy === "admin" ? "Confirming…" : m.pausedAt !== null ? "Resume" : "Pause"}
       </Button>
-      <Button kind="outline" disabled={who !== "sender" || ended || busy !== null} onClick={() => setModal("cancel")}>
-        {who !== "sender" ? "Cancel · sender only" : "Cancel"}
+      <Button kind="outline" disabled={!can.sender || ended || busy !== null} onClick={() => setModal("cancel")}>
+        {!can.sender ? "Cancel · sender only" : "Cancel"}
       </Button>
-      <Button glyph="→" busy={isBusy && who === "recipient"} disabled={who !== "recipient" || free <= 0n || busy !== null} onClick={() => setModal("withdraw")}>
+      <Button glyph="→" busy={isBusy && can.recipient} disabled={!can.recipient || free <= 0n || busy !== null} onClick={() => setModal("withdraw")}>
         {withdrawLabel}
       </Button>
 

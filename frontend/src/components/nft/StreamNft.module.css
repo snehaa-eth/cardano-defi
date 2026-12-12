@@ -43,7 +43,7 @@
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--ah-on-slab-2);
 }
 .row { display: flex; justify-content: space-between; align-items: center; gap: var(--ah-s3); }
-.no { font-size: clamp(48px, 24cqi, 104px); line-height: 0.92; letter-spacing: -0.02em; white-space: nowrap; }
+.no { font-size: clamp(34px, 17cqi, 96px); max-width: 100%; overflow: hidden; text-overflow: clip; line-height: 0.92; letter-spacing: -0.02em; white-space: nowrap; }
 .amount { font-size: clamp(22px, 8.5cqi, 36px); line-height: 1.15; }
 .unit { font-size: var(--ah-size-body); font-weight: var(--ah-weight-strong); font-variation-settings: "wdth" var(--ah-wdth-body); margin-left: var(--ah-s2); }
 .route { font-family: var(--hf-font-mono); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }

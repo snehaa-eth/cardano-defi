@@ -34,7 +34,7 @@ a.hero { color: #ffffff; }
 
 /* ----- Hero ----- */
 .heroName { font-size: 22px; font-weight: 650; letter-spacing: -0.03em; }
-.heroUnit { margin-left: 10px; font-size: 22px; letter-spacing: -0.02em; color: #a9ada6; }
+.heroUnit { white-space: nowrap; margin-left: 10px; font-size: 22px; letter-spacing: -0.02em; color: #a9ada6; }
 .heroSide { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 16px; margin-right: 44px; }
 
 /* The water follows the pointer quickly while scrubbing (the dashboard's slow rise would lag behind it). */
@@ -129,7 +129,6 @@ a.hero { color: #ffffff; }
   inset: 0 auto 0 0;
   border-radius: 999px;
   background: #0f0f0f;
-  transition: width 0.18s ease-out;
 }
 .personHead {
   position: absolute;
@@ -224,6 +223,55 @@ a.hero { color: #ffffff; }
 .notes p { margin: 0; font-size: 13px; line-height: 1.5; color: #6e726e; max-width: 80ch; }
 .notes sup { font-weight: 700; }
 
+/* ----- Autoplay: the "▶ preview" chip on an idle card that is playing its stream (see useAutoplay) ----- */
+.previewChip {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(15 15 15 / 0.72);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -4px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.previewDark { background: rgb(15 15 15 / 0.85); }
+.hero .previewChip { background: rgb(255 255 255 / 0.16); }
+.previewOn { opacity: 1; transform: translate(-50%, 0); }
+.previewIcon { font-size: 8px; color: #05c92f; }
+/* While autoplaying the fills follow the eased loop directly; the short scrub transition would only blur it. */
+.autoplay .fill, .autoplay .personFill { transition: none; }
+
+/* ----- A tile's live rate: "+0.001929 /s", green, last digits rolling ----- */
+.liveRate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #03991f;
+  font-variant-numeric: tabular-nums;
+}
+.liveDot { align-self: center; width: 6px; height: 6px; border-radius: 50%; background: #05c92f; box-shadow: 0 0 0 0 rgb(5 201 47 / 0.5); animation: tplPulse 1.6s ease-out infinite; }
+.liveNum { font-weight: 700; line-height: 1.2; }
+/* The rolling digit slots clip (overflow: hidden), which puts an inline-block's baseline at its bottom edge and lifts
+   them above the static digits; aligning every character's top keeps the figure on one line. */
+.liveNum > span > span { vertical-align: top; }
+.liveUnit { font-weight: 600; }
+.liveSince { font-weight: 500; color: rgb(15 15 15 / 0.55); }
+.liveSince .liveNum { color: #03991f; font-weight: 650; }
+
 @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) {
   .tiles { grid-template-columns: minmax(0, 1fr); }
@@ -235,5 +283,6 @@ a.hero { color: #ffffff; }
 @media (max-width: 520px) { .inkLayer { padding: 22px; } }
 @media (prefers-reduced-motion: reduce) {
   .interactive, .arrow, .goArrow, .iconBox { transition: none; }
-  .tile, .personHead { animation: none; }
+  .tile, .personHead, .liveDot { animation: none; }
+  .previewChip { transition: none; }
 }

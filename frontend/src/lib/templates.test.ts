@@ -49,3 +49,11 @@ test("lengths read the way people say them", () => {
   assert.equal(templateLength(365), "1 year");
   assert.equal(templateLength(1461), "4 years");
 });
+
+test("templatePerSecond is the contract's per-second rate, rounded down", async () => {
+  const { templatePerSecond } = await import("./templates.ts");
+  const salary = TEMPLATES.find((t) => t.id === "salary")!;
+  // 5000 over 30 days: 5_000_000_000 raw / 2_592_000 s = 1929 raw/s.
+  assert.equal(templatePerSecond(salary), 0.001929);
+  for (const t of TEMPLATES) assert.ok(templatePerSecond(t) > 0, t.id);
+});

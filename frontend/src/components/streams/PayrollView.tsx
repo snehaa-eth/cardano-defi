@@ -2,19 +2,21 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { SentenceFill } from "@/components/ai/SentenceFill";
 import { Button } from "@/components/ahead/Button";
 import btn from "@/components/ahead/Button.module.css";
 import f from "@/components/form/Form.module.css";
 import { TokenPicker } from "@/components/form/TokenPicker";
 import r from "@/components/region/Region.module.css";
+import { morphName, TemplateMorph } from "@/components/templates/TemplateMorph";
 import { amt, looksLikeAddress, shortAddress, tryRaw, withUnit } from "@/lib/format";
 import { NETWORKS } from "@/lib/networks";
 import { mergeRows, newRowId, parseRecipientList } from "@/lib/batchRecipients";
 import { readPayrollPrefill } from "@/lib/prefill";
 import { useStore } from "@/lib/store";
 import { BATCH_MAX, feeOn, nftLabel, type StreamToken } from "@/lib/stream";
+import { TEMPLATES } from "@/lib/templates";
 import c from "./Create.module.css";
 
 const DAY = 86_400;
@@ -47,30 +49,43 @@ export function PayrollView() {
   );
 }
 
-function PayrollHead() {
+/** The page header. `morph` names it after the template that opened it, so that template's card morphs into it. */
+function PayrollHead({ morph }: { morph?: string | null }) {
   const { network } = useStore();
   return (
-    <header className={`${r.head} ${c.head}`}>
-      <div className={r.headText}>
-        <span className={c.kickerPill}>
-          <span className={c.liveDot} aria-hidden="true" />
-          Batch payroll · Cardano {NETWORKS[network].label}
-        </span>
-        <h1 className={`${c.h1} ah-display`}>Batch payroll</h1>
-        <p className={c.sub}>Up to {BATCH_MAX} streams in one signature; each recipient gets their own Stream NFT.</p>
-      </div>
-      <div className={r.headEnd}>
-        <Link href="/create" className={`${btn.button} ${btn.outline} ${c.headLink}`}>
-          <span className={btn.label}>Single stream →</span>
-        </Link>
-      </div>
-    </header>
+    <TemplateMorph name={morph}>
+      <header className={`${r.head} ${c.head}`}>
+        <div className={r.headText}>
+          <span className={c.kickerPill}>
+            <span className={c.liveDot} aria-hidden="true" />
+            Batch payroll · Cardano {NETWORKS[network].label}
+          </span>
+          <h1 className={`${c.h1} ah-display`}>Batch payroll</h1>
+          <p className={c.sub}>Up to {BATCH_MAX} streams in one signature; each recipient gets their own Stream NFT.</p>
+        </div>
+        <div className={r.headEnd}>
+          <Link href="/create" className={`${btn.button} ${btn.outline} ${c.headLink}`}>
+            <span className={btn.label}>Single stream →</span>
+          </Link>
+        </div>
+      </header>
+    </TemplateMorph>
   );
 }
 
 function PayrollForm() {
   const query = useSearchParams().toString();
-  const { me, balances, busy, create, openWallet, network, script } = useStore();
+  const { me, balances, busy, create, openWallet, network, script, lastTx } = useStore();
+  // The latest transaction, read after `create` resolves (the closure's copy would be the one before signing).
+  const lastTxRef = useRef(lastTx);
+  lastTxRef.current = lastTx;
+  // Opened from the payroll template (its lines and amounts are in the query): the card morphs into the header.
+  const fromTemplate = useMemo(() => {
+    const p = readPayrollPrefill(new URLSearchParams(query));
+    const tpl = TEMPLATES.find((t) => t.kind === "payroll");
+    if (!tpl || tpl.kind !== "payroll" || !p.lines) return null;
+    return p.lines.length === tpl.lines && p.lines.every((l) => l.amount === tpl.amount) ? tpl.id : null;
+  }, [query]);
   const [lines, setLines] = useState<Line[]>([EMPTY]);
   const [token, setToken] = useState<StreamToken>("USDCx");
   const [made, setMade] = useState<string[] | null>(null);
@@ -153,12 +168,21 @@ function PayrollForm() {
       setError(e instanceof Error ? e.message : String(e));
       return null;
     });
-    if (ids) setMade(ids);
+    if (ids) {
+      setMade(ids);
+      // The celebration overlay listens for this (components/motion); the page keeps its own "streams created" card.
+      const tx = lastTxRef.current;
+      window.dispatchEvent(
+        new CustomEvent("hf:streams-created", {
+          detail: { ids, ...(tx && tx.label.startsWith("Create") ? { txHash: tx.hash } : {}), token, amount: amt(total, "headline") },
+        }),
+      );
+    }
   };
 
   return (
     <main className={`${r.page} ${c.page}`}>
-      <PayrollHead />
+      <PayrollHead morph={fromTemplate ? morphName(fromTemplate) : null} />
 
       <section className={c.start} aria-label="Start">
         <SentenceFill kind="payroll" />

@@ -5,14 +5,13 @@ import { useState } from "react";
 import btn from "@/components/ahead/Button.module.css";
 import { Button } from "@/components/ahead/Button";
 import { CalendarView } from "@/components/calendar/CalendarView";
-import f from "@/components/form/Form.module.css";
 import r from "@/components/region/Region.module.css";
-import { Empty, Loading, Panel } from "@/components/region/Region";
+import { Loading, Panel } from "@/components/region/Region";
 import { PageHead } from "@/components/region/PageHead";
 import { NETWORKS } from "@/lib/networks";
 import { useNow, useStore } from "@/lib/store";
 import { finished, withdrawable, type Stream } from "@/lib/stream";
-import { StreamRow } from "./StreamList";
+import { EmptyTank, StreamRow } from "./StreamList";
 import s from "./Streams.module.css";
 
 type Tab = "received" | "sent" | "finished";
@@ -98,17 +97,32 @@ export function StreamsView({ view = "list" }: { view?: StreamsViewMode }) {
           {!ready || now === null ? (
             <Loading heights={[64, 64, 64]} />
           ) : !me ? (
-            <Empty
+            <EmptyTank
               action={
-                <button type="button" className={f.textAction} onClick={openWallet}>
+                <Button glyph="→" onClick={openWallet}>
                   Connect wallet
-                </button>
+                </Button>
               }
             >
-              Connect a wallet to see your streams.
-            </Empty>
+              Connect a wallet to see the streams you send and receive, ticking every second.
+            </EmptyTank>
           ) : rows.length === 0 ? (
-            <Empty>{tab === "finished" ? "No finished streams yet." : "No streams here yet."}</Empty>
+            <EmptyTank
+              action={
+                <Link href="/create" className={`${btn.button} ${s.linkButton}`}>
+                  <span className={btn.stub} aria-hidden="true">
+                    <span className="ah-glyph">→</span>
+                  </span>
+                  <span className={btn.label}>New stream</span>
+                </Link>
+              }
+            >
+              {tab === "received"
+                ? "Nothing is streaming to you yet. When someone sends you a stream it shows up here, or send one to yourself to try it."
+                : tab === "sent"
+                  ? "You haven't sent a stream yet. Lock a deposit once and it pays out every second."
+                  : "No finished streams yet. Streams land here once they've fully paid out or closed."}
+            </EmptyTank>
           ) : (
             <div className={s.list}>
               {rows.map((x) => (

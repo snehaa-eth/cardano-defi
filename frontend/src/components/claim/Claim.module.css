@@ -187,3 +187,79 @@ section.card { flex-direction: column; align-items: stretch; }
 
 .headLink { font-size: 14px; font-weight: 600; color: var(--hf-ink, #0f0f0f); text-decoration: none; }
 .headLink:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ----- Motion (Phase 2C): water in the dark cards, the withdraw pour, the wallet figure ----- */
+
+/* No wallet: a small dark tank at ~10% water with a ghost of the per-second ticker. */
+.connect { position: relative; overflow: hidden; isolation: isolate; min-height: 300px; }
+.connectBody { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.ghost {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: clamp(36px, 4.6vw, 60px);
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: rgb(255 255 255 / 0.16);
+}
+.ghostUnit { font-size: 0.4em; letter-spacing: 0; }
+.connect .connectButton { background: #ffffff; color: #0f0f0f; height: 52px; padding: 0 26px 0 22px; font-size: 16px; }
+.connect .connectButton:hover:not(:disabled) { color: #0f0f0f; }
+
+/* The live card holds water: withdrawable now, as a share of what is still locked. Its text sits above. */
+.hero { position: relative; overflow: hidden; isolation: isolate; }
+.hero > :not([aria-hidden="true"]) { position: relative; z-index: 1; }
+.hero .heroNote { background: rgb(15 15 15 / 0.72); }
+
+/* The wallet figure, top right: where the pour lands, counting up to the new balance. */
+.wallet {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: #f3f4f0;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.walletLabel { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6e726e; }
+.walletValue { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+.walletValue [class*="unit"] { font-size: 12px; font-weight: 600; color: #6e726e; letter-spacing: 0; }
+.catching { animation: walletCatch 1.5s ease both; }
+@keyframes walletCatch {
+  0%, 30% { transform: none; }
+  55% { transform: scale(1.08); }
+  75% { transform: scale(0.98); }
+  100% { transform: none; }
+}
+
+/* Droplets: fixed over the page; the outer runs x linearly, the inner y ease-in, so each arcs up then over. */
+.pour { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.dropX { position: absolute; width: 0; height: 0; animation: dropX 0.9s linear both; }
+.dropY {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50% 50% 50% 0;
+  background: #05c92f;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+  animation: dropY 0.9s cubic-bezier(0.55, 0, 0.75, 0.4) both;
+}
+@keyframes dropX {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translate3d(var(--dx), 0, 0); opacity: 0; }
+}
+@keyframes dropY {
+  0% { transform: translate3d(0, 0, 0) scale(0.6); }
+  35% { transform: translate3d(0, -40px, 0) scale(1); }
+  100% { transform: translate3d(0, var(--dy), 0) scale(0.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pour { display: none; }
+  .catching { animation: none; }
+}

@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { Button } from "@/components/ahead/Button";
 import { Chip, TokenChip } from "@/components/ahead/Chip";
 import { TokenIcon } from "@/components/ahead/TokenIcon";
 import { TxRef } from "@/components/ahead/TxRef";
+import { useCountUp } from "@/components/motion/hooks";
+import { Ticker as Live, tokens } from "@/components/motion/Ticker";
+import { Water } from "@/components/motion/Water";
 import r from "@/components/region/Region.module.css";
 import { Loading, Notice } from "@/components/region/Region";
 import { PageHead } from "@/components/region/PageHead";
@@ -14,21 +17,52 @@ import { claimSummary, nextUnlock, WITHDRAW_MAX, type TokenTotal } from "@/lib/c
 import { amt, clock, countdown, exact, weekdayDayMonth, withUnit } from "@/lib/format";
 import { NETWORKS } from "@/lib/networks";
 import { useNow, useStore } from "@/lib/store";
-import { state, withdrawable, type Stream } from "@/lib/stream";
+import { locked, state, withdrawable, type Stream, type Token } from "@/lib/stream";
 import { testTicker } from "@/lib/tokens";
 import c from "./Claim.module.css";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** `312.44` big, then the remaining micro-units small, so the second-by-second accrual is visible. */
+/** `312.44` big, then the remaining micro-units small and rolling, so the second-by-second accrual is visible. */
 export function Ticker({ raw }: { raw: bigint }) {
-  const full = exact(raw);
-  const dot = full.indexOf(".");
+  return <Live value={tokens(raw)} decimals={6} roll={4} rollClassName={c.tickTail} />;
+}
+
+/** How long the withdraw "pour" plays: the tank drains, droplets run to the wallet figure, it counts up. */
+const POUR_MS = 1500;
+
+/**
+ * The wallet's balance of `token`, top right of the page: where the pour lands. It counts up (real values between the
+ * old and new balance) when the wallet is read again after a withdrawal.
+ */
+function WalletFigure({ token, raw, catching, innerRef }: { token: Token; raw: bigint; catching: boolean; innerRef: Ref<HTMLSpanElement> }) {
+  const shown = useCountUp(tokens(raw), 1100);
   return (
-    <>
-      {full.slice(0, dot + 3)}
-      <span className={c.tickTail}>{full.slice(dot + 3)}</span>
-    </>
+    <span ref={innerRef} className={`${c.wallet} ${catching ? c.catching : ""}`} title={`${exact(raw)} ${testTicker(token)} in this wallet`}>
+      <span className={c.walletLabel}>In wallet</span>
+      <Live className={c.walletValue} value={shown} decimals={2} roll={4} unit={testTicker(token)} />
+    </span>
+  );
+}
+
+/** Droplets from the claim card to the wallet figure: each runs its x linearly and its y eased, so they arc. */
+function Pour({ from, to }: { from: DOMRect; to: DOMRect }) {
+  const x0 = from.left + from.width * 0.5;
+  const y0 = from.top + from.height * 0.35;
+  const x1 = to.left + to.width * 0.5;
+  const y1 = to.top + to.height * 0.5;
+  return (
+    <div className={c.pour} aria-hidden="true">
+      {Array.from({ length: 9 }, (_, i) => (
+        <span
+          key={i}
+          className={c.dropX}
+          style={{ left: x0, top: y0, "--dx": `${x1 - x0}px`, "--dy": `${y1 - y0}px`, animationDelay: `${i * 70}ms` } as CSSProperties}
+        >
+          <span className={c.dropY} style={{ animationDelay: `${i * 70}ms` }} />
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -41,20 +75,46 @@ export const totalsText = (totals: TokenTotal[]) => totals.map((t) => withUnit(a
  * withdrawAll: up to 5 streams in one transaction, largest first.
  */
 export function ClaimView() {
-  const { ready, streams, me, busy, withdrawAll, openWallet, lastTx, network, wallet, walletNetwork } = useStore();
+  const { ready, streams, me, busy, withdrawAll, openWallet, lastTx, network, wallet, walletNetwork, balances } = useStore();
   const now = useNow(1000);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
-  const head = (
+  // The pour: once this page's withdrawal is confirmed, the tank drains and droplets run to the wallet figure.
+  const heroRef = useRef<HTMLElement>(null);
+  const walletRef = useRef<HTMLSpanElement>(null);
+  const [pour, setPour] = useState<{ from: DOMRect; to: DOMRect } | null>(null);
+  const [draining, setDraining] = useState(false);
+  const poured = useRef<string | null>(null);
+  const lastToken = useRef<Token | null>(null);
+  const confirmedHash = submitted && lastTx && /^Withdraw/.test(lastTx.label) && lastTx.state === "confirmed" ? lastTx.hash : null;
+  useEffect(() => {
+    if (!confirmedHash || poured.current === confirmedHash) return;
+    poured.current = confirmedHash;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hero = heroRef.current?.getBoundingClientRect();
+    const wallet = walletRef.current?.getBoundingClientRect();
+    setDraining(true);
+    if (!reduced && hero && wallet) setPour({ from: hero, to: wallet });
+    const t = window.setTimeout(() => {
+      setPour(null);
+      setDraining(false);
+    }, reduced ? 0 : POUR_MS + 400);
+    return () => clearTimeout(t);
+  }, [confirmedHash]);
+
+  const head = (extra?: ReactNode) => (
     <PageHead
       kicker={`Live · Cardano ${NETWORKS[network].label}`}
       title="Claim"
       sub="Everything your streams have earned so far, withdrawn in one transaction."
       actions={
-        <Link href="/streams" className={c.headLink}>
-          My streams →
-        </Link>
+        <>
+          <Link href="/streams" className={c.headLink}>
+            My streams →
+          </Link>
+          {extra}
+        </>
       }
     />
   );
@@ -62,13 +122,20 @@ export function ClaimView() {
   if (!me) {
     return (
       <main className={`${r.page} ${c.page}`}>
-        {head}
+        {head()}
         <section className={c.connect} aria-label="Connect a wallet">
-          <span className={c.kicker}>Withdrawable now</span>
-          <p className={c.connectText}>Connect the wallet that holds your Stream NFTs to see what you can claim.</p>
-          <Button glyph="→" onClick={openWallet} className={c.bigButton}>
-            Connect wallet
-          </Button>
+          <Water level={10} />
+          <div className={c.connectBody}>
+            <span className={c.kicker}>Withdrawable now</span>
+            <span className={`${c.ghost} ah-display`} aria-hidden="true">
+              <Live value={0} decimals={6} roll={4} />
+              <span className={c.ghostUnit}>/ s</span>
+            </span>
+            <p className={c.connectText}>Connect the wallet that holds your Stream NFTs to see what you can claim.</p>
+            <Button glyph="→" onClick={openWallet} className={c.connectButton}>
+              Connect wallet
+            </Button>
+          </div>
         </section>
       </main>
     );
@@ -77,7 +144,7 @@ export function ClaimView() {
   if (!ready || now === null) {
     return (
       <main className={`${r.page} ${c.page}`}>
-        {head}
+        {head()}
         <Loading heights={[260, 120]} />
       </main>
     );
@@ -89,6 +156,13 @@ export function ClaimView() {
   const isBusy = busy === "all";
   const inBatch = new Set(sum.batch);
   const myTx = submitted && lastTx && /^Withdraw/.test(lastTx.label) ? lastTx : null;
+  // The token the wallet figure follows: the largest claimable, else the first stream paying this wallet, else the last.
+  const walletToken = sum.totals[0]?.token ?? sum.received[0]?.token ?? lastToken.current;
+  lastToken.current = walletToken;
+  // The water: what is withdrawable now as a share of everything still locked in the streams paying this wallet.
+  const lockedIn = sum.received.reduce((t, x) => t + locked(x), 0n);
+  const freeIn = sum.received.reduce((t, x) => t + withdrawable(x, now), 0n);
+  const level = draining ? 5 : 10 + (lockedIn > 0n ? Number((freeIn * 1000n) / lockedIn) / 1000 : 0) * 55;
 
   const label = isBusy
     ? "Withdrawing…"
@@ -110,10 +184,12 @@ export function ClaimView() {
 
   return (
     <main className={`${r.page} ${c.page}`}>
-      {head}
+      {head(walletToken && <WalletFigure token={walletToken} raw={balances[walletToken] ?? 0n} catching={pour !== null} innerRef={walletRef} />)}
+      {pour && <Pour from={pour.from} to={pour.to} />}
 
       <div className={c.heroRow}>
-        <section className={c.hero} aria-label="Withdrawable now" aria-live="off">
+        <section ref={heroRef} className={`${c.hero} ${draining ? c.draining : ""}`} aria-label="Withdrawable now" aria-live="off">
+          <Water level={level} fillMs={draining ? POUR_MS : 1200} fast={draining} />
           <span className={c.kicker}>
             Withdrawable now · {sum.claimable.length === 0 ? "nothing yet" : `from ${plural(sum.claimable.length, "stream")}`}
           </span>

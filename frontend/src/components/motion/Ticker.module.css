@@ -1,0 +1,40 @@
+/* A live figure: static characters, then the last few digits as vertical strips that roll to the new digit. Only
+   transform moves, so a second-by-second tick never reflows the line. */
+.ticker {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.num { display: inline-block; white-space: pre; }
+
+/* One rolling digit: an invisible copy of the digit gives the slot its width, height and baseline; the 0–9 column
+   is absolutely placed over it and moved by --d tenths of its own height. */
+.slot {
+  position: relative;
+  display: inline-block;
+  vertical-align: baseline;
+  /* Clipped with clip-path, not overflow: an inline-block with overflow:hidden takes its bottom edge as its baseline,
+     which would lift the rolling digits above the rest of the number. */
+  clip-path: inset(0);
+}
+.ghost { visibility: hidden; }
+.column {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 1000%;
+  transform: translate3d(0, calc(var(--d, 0) * -10%), 0);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.column > span { flex: 1 1 0; display: block; text-align: center; }
+
+.unit { margin-left: 0.3em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .column { transition: none; }
+}

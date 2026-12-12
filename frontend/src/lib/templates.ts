@@ -159,3 +159,13 @@ export function templateLength(days: number): string {
   if (days % 7 === 0) return days === 7 ? "1 week" : `${days / 7} weeks`;
   return `${days} days`;
 }
+
+/**
+ * What a template streams each second, in whole tokens: the contract's per-second rate for a deposit of `amount` over
+ * `days` (raw 6-decimal units, divided and rounded down like lib/stream), so the tiles' "+0.001929 /s" is the real one.
+ */
+export function templatePerSecond(t: Template): number {
+  const [whole = "0", frac = ""] = t.amount.split(".");
+  const raw = BigInt(whole) * 1_000_000n + BigInt(frac.padEnd(6, "0").slice(0, 6));
+  return Number(raw / BigInt(t.days * 86_400)) / 1_000_000;
+}

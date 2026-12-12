@@ -1,0 +1,61 @@
+/* The dashboard tank's water (Dashboard.module.css .water), as a reusable layer: a green body whose height is
+   --level, two drifting wave crests and rising bubbles. The height change is animated as transform: scaleY on the
+   body would squash the waves, so the whole layer is translated instead (transform only, no reflow). */
+.water {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  transform: translate3d(0, calc(100% - var(--level, 20%)), 0);
+  transition: transform var(--fill-ms, 1.2s) var(--fill-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  background: #05c92f;
+}
+.waveBack,
+.waveFront {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 26px;
+  background-repeat: repeat-x;
+}
+.waveBack {
+  top: -20px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='26' viewBox='0 0 240 26' preserveAspectRatio='none'%3E%3Cpath d='M0 13 Q30 0 60 13 T120 13 T180 13 T240 13 V26 H0Z' fill='%2303991f'/%3E%3C/svg%3E");
+  background-size: 300px 26px;
+  animation: waterWave 9s linear infinite reverse;
+}
+.waveFront {
+  top: -14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='26' viewBox='0 0 240 26' preserveAspectRatio='none'%3E%3Cpath d='M0 13 Q30 2 60 13 T120 13 T180 13 T240 13 V26 H0Z' fill='%2305C92F'/%3E%3C/svg%3E");
+  background-size: 240px 26px;
+  animation: waterWave 5s linear infinite;
+}
+.fast .waveFront { animation-duration: 1.6s; }
+.fast .waveBack { animation-duration: 2.6s; }
+@keyframes waterWave { from { background-position: 0 0; } to { background-position: -240px 0; } }
+
+.bubble {
+  position: absolute;
+  top: 40px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+  animation: waterBubble 5s ease-in infinite;
+}
+.b1 { left: 18%; }
+.b2 { left: 52%; width: 7px; height: 7px; animation-delay: 1.7s; animation-duration: 6s; }
+.b3 { left: 81%; width: 13px; height: 13px; animation-delay: 3.1s; }
+.b4 { left: 34%; width: 6px; height: 6px; animation-delay: 0.6s; animation-duration: 4s; }
+@keyframes waterBubble {
+  0% { transform: translate3d(0, 60px, 0) scale(0.5); opacity: 0; }
+  15% { opacity: 1; }
+  80% { opacity: 0.9; }
+  100% { transform: translate3d(8px, -30px, 0) scale(1.1); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water { transition: none; }
+  .waveBack, .waveFront, .bubble { animation: none; }
+  .bubble { opacity: 0; }
+}

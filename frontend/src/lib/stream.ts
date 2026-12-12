@@ -136,6 +136,15 @@ export function finished(s: Stream, now: number): boolean {
 }
 
 /** Who the connected wallet is to this stream. The validator lets only the sender cancel, only the NFT holder withdraw. */
+/**
+ * What the wallet may do with a stream. A wallet can be both: a stream to yourself (a demo, or a vesting you hold)
+ * is sent and received by the same address, so the sender's controls and the holder's withdraw both apply.
+ */
+export function roles(s: Stream, me: string | null): { sender: boolean; recipient: boolean } {
+  return { sender: me !== null && me === s.sender, recipient: me !== null && me === s.recipient };
+}
+
+/** The wallet's main role, for labels; see `roles` for permissions (a self-stream is both). */
 export function role(s: Stream, me: string | null): "sender" | "recipient" | "viewer" {
   if (me === s.sender) return "sender";
   if (me === s.recipient) return "recipient";

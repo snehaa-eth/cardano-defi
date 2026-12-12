@@ -1,0 +1,61 @@
+/* The green "Stream live" line at the top of a just-created stream's page (/streams/[id]?new=1). */
+.banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 12px 12px 20px;
+  border-radius: 20px;
+  background: #05c92f;
+  color: #0f0f0f;
+  font-size: 15px;
+  font-weight: 600;
+  animation: bannerIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes bannerIn { from { opacity: 0; transform: translate3d(0, -10px, 0); } }
+.text { flex: 1 1 260px; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #0f0f0f; flex: 0 0 auto; }
+.sep { opacity: 0.45; }
+.tx { color: #0f0f0f; text-decoration: none; border-bottom: 1.5px solid currentColor; }
+.tx:hover { color: #0f0f0f; opacity: 0.75; }
+.actions { display: inline-flex; align-items: center; gap: 8px; }
+.copy {
+  position: relative;
+  display: inline-grid;
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #0f0f0f;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+}
+/* Both labels share one cell, so "Copied" never changes the button's width. */
+.copy > span { grid-area: 1 / 1; align-self: center; transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+.copy .done { opacity: 0; transform: translate3d(0, 100%, 0); color: #05c92f; }
+.copied .idle { opacity: 0; transform: translate3d(0, -100%, 0); }
+.copied .done { opacity: 1; transform: none; }
+.close {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+  color: #0f0f0f;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.close:hover { background: #ffffff; }
+.copy:focus-visible, .close:focus-visible, .tx:focus-visible { outline: 2px solid #0f0f0f; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .banner { animation: none; }
+  .copy > span { transition: none; }
+}

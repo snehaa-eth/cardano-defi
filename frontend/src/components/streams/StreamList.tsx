@@ -1,12 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
+import dash from "@/components/dashboard/Dashboard.module.css";
+import tank from "@/components/motion/Tank.module.css";
+import { Ticker } from "@/components/motion/Ticker";
 import { Chip, type ChipVariant, TokenChip } from "@/components/ahead/Chip";
 import { ChevronGlyph } from "@/components/ahead/glyphs";
 import { amt, countdown, shortAddress } from "@/lib/format";
 import { contactName } from "@/lib/contacts";
 import { dayOf, state, streamed, withdrawable, type Stream, type StreamState } from "@/lib/stream";
 import s from "./Streams.module.css";
+
+/** The page frame from the dashboard; the tank, water and flow card from the shared motion styles. */
+const d: Record<string, string> = { ...dash, ...tank };
 
 export const STATE_CHIP: Record<StreamState, [ChipVariant, string]> = {
   scheduled: ["owed", "Scheduled"],
@@ -74,5 +81,28 @@ export function StreamRow({ stream: m, me, now }: { stream: Stream; me: string |
         <ChevronGlyph />
       </span>
     </Link>
+  );
+}
+
+/**
+ * An empty list, in the dashboard's language: a small dark tank with a little water, a ghost "$0.000000 / s" where the
+ * live rate would tick, one line saying why it's empty, and the one thing to do about it.
+ */
+export function EmptyTank({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className={s.emptyTank}>
+      <div className={s.emptyText}>
+        <span className={`${s.emptyGhost} ah-display`} aria-hidden="true">
+          <Ticker value={0} decimals={6} roll={0} prefix="$" />
+          <span className={s.emptyGhostUnit}>/ s</span>
+        </span>
+        <p className={s.emptyLine}>{children}</p>
+        {action && <div className={s.emptyAction}>{action}</div>}
+      </div>
+      <div className={`${d.water} ${s.emptyWater}`} aria-hidden="true">
+        <span className={`${d.waveBack} ${s.still}`} />
+        <span className={`${d.waveFront} ${s.still}`} />
+      </div>
+    </div>
   );
 }

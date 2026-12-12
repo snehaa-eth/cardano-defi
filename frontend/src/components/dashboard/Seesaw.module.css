@@ -1,0 +1,89 @@
+/* The seesaw card, on the landing's yellow: a net figure, then a beam on a fulcrum with a pan at each end. Only
+   transform moves: the beam rotates, the pans counter-rotate so they hang upright. */
+.card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 26px 26px 22px;
+  border-radius: 28px;
+  background: #fbe74e;
+  color: #0f0f0f;
+}
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.kicker { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgb(15 15 15 / 0.6); }
+.meta { font-size: 12.5px; color: rgb(15 15 15 / 0.55); }
+.net { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.netValue { font-size: clamp(32px, 3.2vw, 44px); line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.netLabel { font-size: 14px; color: rgb(15 15 15 / 0.7); }
+
+.stage { position: relative; height: 150px; margin-top: auto; }
+.beam {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 46px;
+  z-index: 1;
+  height: 10px;
+  transform: rotate(var(--tilt, 0deg));
+  transform-origin: 50% 50%;
+  transition: transform 1.4s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.bar { position: absolute; inset: 0; border-radius: 999px; background: #0f0f0f; }
+.pan {
+  position: absolute;
+  top: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateX(-50%) rotate(var(--counter, 0deg));
+  transform-origin: 50% 0;
+  transition: transform 1.4s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.panIn { left: 10%; }
+.panOut { left: 90%; }
+.hang { width: 2px; height: 16px; background: #0f0f0f; }
+.weight {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 108px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  white-space: nowrap;
+  box-shadow: 0 10px 20px -14px rgb(15 15 15 / 0.6);
+}
+.panIn .weight { background: #c8ebcf; }
+.panOut .weight { background: #ffcadc; }
+.weight b { font-size: 17px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.weight small { font-size: 11.5px; color: rgb(15 15 15 / 0.65); }
+/* The fulcrum: an ink triangle under the beam's centre; the green pivot is the bar's ::after. */
+.fulcrum {
+  position: absolute;
+  left: 50%;
+  top: 51px;
+  width: 44px;
+  height: 52px;
+  transform: translateX(-50%);
+  background: #0f0f0f;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.bar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #05c92f;
+  box-shadow: 0 0 0 3px #0f0f0f;
+  transform: translate(-50%, -50%);
+}
+.foot { display: flex; justify-content: space-between; font-size: 12.5px; color: rgb(15 15 15 / 0.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .beam, .pan { transition: none; }
+}

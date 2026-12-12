@@ -1,0 +1,8 @@
+/* Two live figures side by side (stream detail: accrued and withdrawable), ticking every second. */
+.figs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.fig { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 18px; background: #0f0f0f; color: #ffffff; min-width: 0; }
+.fig:nth-child(2) { background: #c8ebcf; color: #0f0f0f; }
+.label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.65; }
+.value { font-size: clamp(20px, 2.2vw, 26px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.value [class*="unit"] { font-size: 13px; font-weight: 600; letter-spacing: 0; opacity: 0.7; }
+@media (max-width: 520px) { .figs { grid-template-columns: 1fr; } }

@@ -181,3 +181,30 @@
 .tabRow { display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s3); flex-wrap: wrap; margin-bottom: var(--ah-s4); }
 .sideLink { font-size: 14px; font-weight: 600; color: var(--hf-ink, #0f0f0f); text-decoration: none; white-space: nowrap; }
 .sideLink:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---- /streams empty states: a small dark tank at ~10% water, a ghost $0 / s ticker, one line and one action ---- */
+.emptyTank {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 210px;
+  padding: 26px 28px 34px;
+  border-radius: var(--hf-r-card, 24px);
+  background: #0f0f0f;
+  color: #ffffff;
+}
+.emptyText { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.emptyGhost { font-size: clamp(30px, 4vw, 44px); line-height: 1; letter-spacing: -0.04em; color: rgb(255 255 255 / 0.18); }
+.emptyGhostUnit { margin-left: 8px; font-size: 0.5em; letter-spacing: 0; color: rgb(255 255 255 / 0.22); }
+.emptyLine { margin: 0; max-width: 46ch; font-size: 15px; line-height: 1.45; color: #d6d9d3; }
+.emptyAction { margin-top: 6px; }
+/* The app's black pill would vanish on the dark tank: here it is white, its green stub unchanged. */
+.emptyAction > :is(a, button) { background: #ffffff; color: #0f0f0f; }
+.emptyWater { --level: 12%; }
+@media (prefers-reduced-motion: reduce) {
+  .still { animation: none !important; }
+}

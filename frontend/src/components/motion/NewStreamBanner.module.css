@@ -18,7 +18,7 @@
 .sep { opacity: 0.45; }
 .tx { color: #0f0f0f; text-decoration: none; border-bottom: 1.5px solid currentColor; }
 .tx:hover { color: #0f0f0f; opacity: 0.75; }
-.actions { display: inline-flex; align-items: center; gap: 8px; }
+.actions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .copy {
   position: relative;
   display: inline-grid;
@@ -37,6 +37,9 @@
 /* Both labels share one cell, so "Copied" never changes the button's width. */
 .copy > span { grid-area: 1 / 1; align-self: center; transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
 .copy .done { opacity: 0; transform: translate3d(0, 100%, 0); color: #05c92f; }
+/* The public link: the same pill, light, so "Copy claim link" stays the main one. */
+.share { background: #ffffff; color: #0f0f0f; }
+.share .done { color: #03991f; }
 .copied .idle { opacity: 0; transform: translate3d(0, -100%, 0); }
 .copied .done { opacity: 1; transform: none; }
 .close {

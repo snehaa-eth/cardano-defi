@@ -1,0 +1,152 @@
+/* "What your stream is worth": sell now vs wait as two tiles, a mini value-over-time line, a trust control, the math
+   folded away, one v2 action. Lives in a ~360px column; nothing here may overflow a 390px phone. */
+.card { position: relative; display: flex; flex-direction: column; gap: var(--ah-s4); }
+.card > header { margin-bottom: 0; }
+
+/* Who the figures are for: "You get" / "Your recipient could get" / "The holder can get". */
+.who { margin: calc(var(--ah-s2) * -1) 0 0; font-size: var(--hf-size-body-s, 14px); line-height: 20px; color: var(--hf-ink-2, #4b4f4b); }
+
+/* ---- The two options. --chars (the longer figure's length) sizes both numbers alike to fit their tile. */
+.compare { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.tile {
+  container-type: inline-size; min-width: 0; display: flex; flex-direction: column; gap: 6px;
+  padding: 14px 14px 20px; border-radius: 18px; background: #ffffff; box-shadow: inset 0 0 0 1px var(--hf-line, #e3e6e0);
+}
+.sell { background: var(--hf-mint, #c8ebcf); box-shadow: none; }
+.single { padding-bottom: 14px; }
+.kicker { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--hf-ink-2, #4b4f4b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kicker i { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--hf-green, #05c92f); }
+.wait .kicker i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--hf-ink-2, #4b4f4b); }
+.big {
+  font-size: min(34px, calc(100cqi / (var(--chars, 6) * 0.62))); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05;
+  color: var(--hf-ink, #0f0f0f);
+}
+.wait .big { color: var(--hf-ink-2, #4b4f4b); }
+.unit { font-size: 12px; line-height: 16px; color: var(--hf-ink-2, #4b4f4b); }
+
+/* The connector: what selling early costs, straddling the seam under both tiles. */
+.gap {
+  position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); z-index: 1;
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--hf-r-pill, 999px);
+  background: var(--hf-yellow, #fbe74e); box-shadow: 0 0 0 3px var(--hf-panel, #f3f4f0);
+  font-size: 12px; line-height: 16px; font-weight: 700; color: var(--hf-ink, #0f0f0f); white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.gap span { font-weight: 500; }
+.gapCaption { margin: 0; text-align: center; font-size: 12px; line-height: 16px; color: var(--hf-muted, #6e726e); }
+
+/* A status line for the states with no choice to make (cliff, paused, cancelled, done). */
+.status { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13px; line-height: 18px; color: var(--hf-ink-2, #4b4f4b); }
+.status::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--hf-yellow, #fbe74e); box-shadow: 0 0 0 1.5px var(--hf-ink, #0f0f0f); }
+.status b { font-weight: 650; color: var(--hf-ink, #0f0f0f); }
+
+/* ---- The mini line: what it would sell for each day until the end (rising to the wait amount). */
+.chart { display: flex; flex-direction: column; gap: 4px; }
+.plot { position: relative; height: 76px; transition: height 300ms var(--ah-ease, ease-out); }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.target { stroke: color-mix(in srgb, var(--hf-ink, #0f0f0f) 35%, transparent); stroke-width: 1; stroke-dasharray: 3 4; fill: none; }
+.area { fill: color-mix(in srgb, var(--hf-yellow, #fbe74e) 75%, transparent); transition: d 300ms var(--ah-ease, ease-out); animation: fadeIn 600ms ease-out both; }
+.line {
+  fill: none; stroke: var(--hf-ink, #0f0f0f); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 0; transition: d 300ms var(--ah-ease, ease-out); animation: draw 900ms var(--ah-ease, ease-out) both;
+}
+.now, .end { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; transition: top 300ms var(--ah-ease, ease-out); }
+.now { background: var(--hf-green, #05c92f); box-shadow: 0 0 0 2px #ffffff, 0 0 0 3px var(--hf-ink, #0f0f0f); }
+.now::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--hf-green, #05c92f); animation: ping 2.4s ease-out infinite; }
+.end { background: #ffffff; box-shadow: inset 0 0 0 2px var(--hf-ink, #0f0f0f); }
+.axis { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; line-height: 14px; color: var(--hf-muted, #6e726e); font-variant-numeric: tabular-nums; }
+.axis b { font-weight: 600; color: var(--hf-ink-2, #4b4f4b); }
+.key { display: inline-flex; align-items: center; gap: 5px; }
+.key::before { content: ""; width: 10px; height: 8px; border-radius: 2px; background: var(--hf-yellow, #fbe74e); }
+
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes ping { 0% { transform: scale(0.6); opacity: 0.9; } 70%, 100% { transform: scale(1.6); opacity: 0; } }
+
+/* ---- Trust: three chips, one radiogroup; Advanced reveals the two raw sliders. */
+.trust { display: flex; flex-direction: column; gap: 8px; }
+.trustHead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--hf-ink, #0f0f0f); }
+.chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: var(--hf-r-pill, 999px); background: #ffffff; box-shadow: inset 0 0 0 1px var(--hf-line, #e3e6e0); }
+.chip {
+  height: 32px; min-width: 0; padding: 0 8px; border: 0; border-radius: var(--hf-r-pill, 999px); background: transparent; cursor: pointer;
+  font: 600 13px/1 var(--ah-font-sans); color: var(--hf-ink-2, #4b4f4b); transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+.chip:hover { background: var(--hf-pill, #eef0ec); }
+.chip[aria-checked="true"] { background: var(--hf-ink, #0f0f0f); color: #ffffff; }
+.chip:focus-visible { outline: 2px solid var(--hf-ink, #0f0f0f); outline-offset: 2px; }
+.hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--hf-muted, #6e726e); }
+
+/* <details> disclosures: Advanced, See the math. */
+.disclosure > summary {
+  display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; border-radius: 6px;
+  font-size: 13px; line-height: 18px; font-weight: 600; color: var(--hf-ink, #0f0f0f);
+}
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure > summary::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transition: transform 160ms ease-out; }
+.disclosure[open] > summary::after { transform: rotate(-135deg); margin-top: 3px; }
+.disclosure > summary:focus-visible { outline: 2px solid var(--hf-ink, #0f0f0f); outline-offset: 3px; }
+.adv > summary { font-weight: 500; font-size: 12px; color: var(--hf-ink-2, #4b4f4b); }
+
+.sliders { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ah-s4); margin-top: 10px; }
+.slider { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sliderHead { display: flex; justify-content: space-between; gap: var(--ah-s2); font-size: 12px; line-height: 16px; font-weight: 600; color: var(--hf-ink-2, #4b4f4b); }
+.sliderValue { font-variant-numeric: tabular-nums; color: var(--hf-ink, #0f0f0f); }
+.slider input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0; background: transparent; cursor: pointer; }
+.slider input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--hf-ink, #0f0f0f) var(--fill), #ffffff var(--fill));
+  box-shadow: inset 0 0 0 1px var(--hf-line, #e3e6e0);
+}
+.slider input[type="range"]::-moz-range-track { height: 6px; border-radius: 999px; background: #ffffff; box-shadow: inset 0 0 0 1px var(--hf-line, #e3e6e0); }
+.slider input[type="range"]::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--hf-ink, #0f0f0f); }
+.slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%;
+  background: var(--hf-yellow, #fbe74e); box-shadow: 0 0 0 2px var(--hf-ink, #0f0f0f);
+}
+.slider input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--hf-yellow, #fbe74e); box-shadow: 0 0 0 2px var(--hf-ink, #0f0f0f); }
+.slider input[type="range"]:focus-visible { outline: 2px solid var(--hf-ink, #0f0f0f); outline-offset: 3px; border-radius: 6px; }
+
+/* The math: compact rows that add up, wait at the top, sell now at the bottom. */
+.mathWrap { padding-top: var(--ah-s3); border-top: 1px solid color-mix(in srgb, var(--hf-ink, #0f0f0f) 10%, transparent); }
+.math { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--hf-r-inner, 14px); background: #ffffff; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; font-size: 13px; line-height: 18px; }
+.math dt { color: var(--hf-ink-2, #4b4f4b); min-width: 0; }
+.math dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--hf-ink, #0f0f0f); white-space: nowrap; }
+.math .minus { color: var(--hf-ink-2, #4b4f4b); font-weight: 500; }
+.math .total { padding-top: 5px; border-top: 1px solid var(--hf-line, #e3e6e0); font-weight: 700; color: var(--hf-ink, #0f0f0f); }
+.math .muted { color: var(--hf-muted, #6e726e); font-weight: 500; }
+.foot { margin: 8px 0 0; font-size: 12px; line-height: 17px; color: var(--hf-muted, #6e726e); }
+
+/* ---- The one v2 action, for the holder. */
+.actions { display: flex; align-items: center; gap: 8px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 16px; border: 0; border-radius: var(--hf-r-pill, 999px);
+  background: #ffffff; box-shadow: inset 0 0 0 1px var(--hf-line, #e3e6e0); color: var(--hf-muted, #6e726e);
+  font: 600 14px/1 var(--ah-font-sans); cursor: not-allowed;
+}
+.tag { padding: 4px 7px; border-radius: var(--hf-r-pill, 999px); background: var(--hf-yellow, #fbe74e); color: var(--hf-ink, #0f0f0f); font-size: 11px; font-weight: 700; letter-spacing: 0.02em; }
+
+/* "?" and "i": a round button with a dark tooltip on hover or focus. */
+.help { position: relative; display: inline-flex; }
+.helpBtn {
+  width: 24px; height: 24px; border: 0; border-radius: 50%; background: #ffffff; color: var(--hf-ink, #0f0f0f); padding: 0;
+  box-shadow: inset 0 0 0 1px var(--hf-line, #e3e6e0); font: 700 13px/1 var(--ah-font-sans); cursor: help;
+}
+.helpBtn:focus-visible { outline: 2px solid var(--hf-ink, #0f0f0f); outline-offset: 2px; }
+.tip {
+  position: absolute; z-index: 5; top: calc(100% + 8px); right: 0; width: min(280px, 78vw);
+  padding: var(--ah-s3) var(--ah-s4); border-radius: var(--hf-r-inner, 14px); background: var(--hf-ink, #0f0f0f); color: #ffffff;
+  font-size: 13px; line-height: 19px; font-weight: 400; text-align: left; text-transform: none; letter-spacing: 0;
+  opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 160ms;
+  pointer-events: none;
+}
+.tipUp { top: auto; bottom: calc(100% + 8px); right: auto; left: -120px; transform: translateY(4px); }
+.help:hover .tip, .helpBtn:focus-visible + .tip, .helpBtn:focus + .tip { opacity: 1; visibility: visible; transform: none; }
+
+.nothing { margin: 0; font-size: var(--hf-size-body-s, 14px); line-height: 20px; color: var(--hf-ink-2, #4b4f4b); }
+
+@media (max-width: 420px) {
+  .sliders { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plot, .area, .line, .now, .end, .chip, .tip, .disclosure > summary::after { transition: none; animation: none; }
+  .now::after { animation: none; display: none; }
+}

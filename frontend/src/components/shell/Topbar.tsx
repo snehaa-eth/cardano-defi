@@ -9,6 +9,8 @@ import { FaucetButton } from "./FaucetButton";
 
 const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "New stream", templates: "Templates", payroll: "Payroll", admin: "Admin", claim: "Claim", calendar: "Calendar", nft: "NFT" };
 
+const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
+
 /** Home › Streams › Stream c339…, from the path. Segments that aren't a known page are stream ids. */
 function crumbs(path: string): { href: string; label: string }[] {
   const parts = path.split("/").filter(Boolean);
@@ -18,7 +20,10 @@ function crumbs(path: string): { href: string; label: string }[] {
   }));
 }
 
-/** Above every page: breadcrumbs on the left; the test-stablecoin faucet and the wallet on the right. */
+/**
+ * Above every page: breadcrumbs on the left; the test-stablecoin faucet and the wallet on the right. The dashboard
+ * carries its own faucet inside the tank, so the topbar's is left out there.
+ */
 export function Topbar() {
   const pathname = usePathname();
   const trail = crumbs(pathname);
@@ -40,7 +45,7 @@ export function Topbar() {
         ))}
       </nav>
       <div className={a.topActions}>
-        <FaucetButton />
+        {!under(pathname, "/dashboard") && <FaucetButton />}
         <ConnectControl />
       </div>
     </header>

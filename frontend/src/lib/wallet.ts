@@ -68,9 +68,18 @@ export async function detectWallets(): Promise<DetectedWallet[]> {
 }
 
 /** Has this site already been granted access by the extension? Lets a reload reconnect without a prompt. */
-export async function alreadyEnabled(id: string): Promise<boolean> {
+export async function alreadyEnabled(id: string, waitMs = 3000): Promise<boolean> {
+  // Extensions inject window.cardano a moment after the page starts (Brave especially): on a reload, asking at once
+  // finds no wallet and the user looks disconnected. Wait briefly for this wallet to appear before giving up.
+  type Ext = { isEnabled?: () => Promise<boolean> };
+  const find = () => (window as unknown as { cardano?: Record<string, Ext> }).cardano?.[id];
+  const until = Date.now() + waitMs;
+  let ext = find();
+  while (!ext && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 150));
+    ext = find();
+  }
   try {
-    const ext = (window as unknown as { cardano?: Record<string, { isEnabled?: () => Promise<boolean> }> }).cardano?.[id];
     return Boolean(await ext?.isEnabled?.());
   } catch {
     return false;

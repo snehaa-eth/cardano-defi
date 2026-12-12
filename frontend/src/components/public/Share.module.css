@@ -1,0 +1,63 @@
+/* The share dialog and the copy field (also used on the public page's QR card). */
+.note { color: var(--hf-ink-2, #4b4f4b); font-size: 15px; line-height: 1.45; }
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 5px 5px 14px;
+  border-radius: 999px;
+  background: var(--hf-pill, #eef0ec);
+}
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hf-ink, #0f0f0f);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  outline: none;
+}
+.copy {
+  position: relative;
+  display: inline-grid;
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #0f0f0f;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+}
+/* Both labels share one cell, so "Copied ✓" never changes the button's width. */
+.copy > span { grid-area: 1 / 1; align-self: center; transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+.copy .done { opacity: 0; transform: translate3d(0, 100%, 0); color: #05c92f; }
+.copied .idle { opacity: 0; transform: translate3d(0, -100%, 0); }
+.copied .done { opacity: 1; transform: none; }
+.copy:focus-visible { outline: 2px solid #0f0f0f; outline-offset: 2px; }
+
+.qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px;
+  border-radius: var(--hf-r-card, 24px);
+  background: var(--hf-panel, #f3f4f0);
+}
+.qr svg { box-shadow: 0 0 0 1px var(--hf-line, #e3e6e0); }
+.qrNote { font-size: 13px; color: var(--hf-muted, #6e726e); }
+
+.open {
+  align-self: flex-start;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1.5px solid currentColor;
+}

@@ -1,0 +1,84 @@
+/* "Your streams" / "Live on Preview": the dashboard's one grey card. Title left, tabs, actions right. */
+.card { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 28px; border-radius: 24px; background: #f3f4f0; overflow-x: clip; }
+.head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.title { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 650; letter-spacing: -0.02em; }
+.count { font-weight: 500; color: #6e726e; font-variant-numeric: tabular-nums; }
+.liveDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #05c92f;
+  flex: 0 0 auto;
+  animation: cardPulse 2s ease-in-out infinite;
+}
+@keyframes cardPulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(5 201 47 / 0.5); } 60% { box-shadow: 0 0 0 7px rgb(5 201 47 / 0); } }
+
+.tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: #e7e9e4; }
+.tab {
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #4b4f4b;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.tab:hover { color: #0f0f0f; }
+.tab[aria-selected="true"] { background: #ffffff; color: #0f0f0f; box-shadow: 0 1px 2px rgb(15 15 15 / 0.08); }
+.tab:focus-visible { outline: 2px solid #0f0f0f; outline-offset: 2px; }
+
+.actions { display: inline-flex; align-items: center; gap: 16px; margin-left: auto; }
+.all { font-size: 14px; font-weight: 600; color: #0f0f0f; text-decoration: none; white-space: nowrap; }
+.all:hover { text-decoration: underline; text-underline-offset: 3px; }
+.newPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #0f0f0f;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.newPill:hover { color: #ffffff; transform: translateY(-1px); }
+.newPill:focus-visible { outline: 2px solid #0f0f0f; outline-offset: 3px; }
+.plus { font-size: 18px; line-height: 1; }
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 32px 24px;
+  border-radius: 16px;
+  background: #ffffff;
+  text-align: center;
+  font-size: 14px;
+  color: #4b4f4b;
+}
+.note { padding: 24px; border-radius: 16px; background: #ffffff; font-size: 14px; color: #4b4f4b; text-align: center; }
+
+@media (max-width: 640px) {
+  .card { padding: 20px; gap: 16px; }
+  .title { font-size: 17px; }
+  /* Title and actions on the first line, the tabs under them. */
+  .tabs { order: 3; }
+  .actions { gap: 12px; }
+  .all { font-size: 13px; }
+  .newPill { height: 36px; padding: 0 14px; gap: 6px; }
+  .newWord { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveDot { animation: none; }
+  .tab, .newPill { transition: none; }
+}

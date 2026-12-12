@@ -1,6 +1,6 @@
 /**
  * The dashboard's own sums, as pure functions over ../../lib/stream's maths so they can be tested with `node --test`:
- * the wallet's money in vs out per day (the seesaw), the geometry of each live lane, the activity feed, the share of
+ * the wallet's money in vs out per day (the net card), the geometry of each live lane, the history feed, the share of
  * the wallet's incoming deposits already streamed (the hero's water) and the round-number milestones.
  *
  * Imports carry the .ts extension so `node --test` runs this module as is (like ../../lib/claim.ts).
@@ -17,8 +17,6 @@ export interface Flow {
   outPerDay: bigint;
   /** in − out. */
   net: bigint;
-  /** The beam's tilt in degrees, ±maxDeg: positive (clockwise) lowers the right, "out", side. */
-  tilt: number;
   /** Streams contributing to each side (rate above zero right now). */
   inCount: number;
   outCount: number;
@@ -28,7 +26,7 @@ export interface Flow {
  * Per-day inflow and outflow of the wallet `me` at `now`, from each stream's real rate (0 while paused, cancelled or
  * finished). A stream to yourself counts on both sides. Stablecoins are summed 1:1, like the dashboard's dollar totals.
  */
-export function flowPerDay(streams: Stream[], me: string | null, now: number, maxDeg = 8): Flow {
+export function flowPerDay(streams: Stream[], me: string | null, now: number): Flow {
   let inPerDay = 0n;
   let outPerDay = 0n;
   let inCount = 0;
@@ -48,23 +46,15 @@ export function flowPerDay(streams: Stream[], me: string | null, now: number, ma
       }
     }
   }
-  return { inPerDay, outPerDay, net: inPerDay - outPerDay, tilt: tiltOf(inPerDay, outPerDay, maxDeg), inCount, outCount };
-}
-
-/** The beam's angle: the heavier side goes down, in proportion to the difference over the larger side, ±maxDeg. */
-export function tiltOf(inPerDay: bigint, outPerDay: bigint, maxDeg = 8): number {
-  const big = inPerDay > outPerDay ? inPerDay : outPerDay;
-  if (big <= 0n) return 0;
-  // Basis points of the larger side, so huge bigints never lose precision in a Number.
-  const bps = Number(((outPerDay - inPerDay) * 10_000n) / big);
-  return Math.round(((bps / 10_000) * maxDeg) * 100) / 100;
+  return { inPerDay, outPerDay, net: inPerDay - outPerDay, inCount, outCount };
 }
 
 /* ---------------------------------------------------------------- lanes */
 
 export interface Lane {
   stream: Stream;
-  direction: "in" | "out" | "self";
+  /** The wallet's side of it; "view" when no wallet is connected (a read-only sample of the protocol). */
+  direction: "in" | "out" | "self" | "view";
   state: StreamState;
   /** 0–1: streamed / deposit, where the dot sits. */
   share: number;
@@ -96,7 +86,7 @@ export function laneOf(s: Stream, me: string | null, now: number): Lane {
   const cliff = window > 0 && s.cliff > s.start ? Math.min(1, (s.cliff - s.start) / window) : 0;
   return {
     stream: s,
-    direction: s.sender === me && s.recipient === me ? "self" : s.recipient === me ? "in" : "out",
+    direction: !me ? "view" : s.sender === me && s.recipient === me ? "self" : s.recipient === me ? "in" : "out",
     state: st,
     share: st === "done" ? 1 : ratio(streamed(s, now), s.deposit),
     cliff,
@@ -107,6 +97,7 @@ export function laneOf(s: Stream, me: string | null, now: number): Lane {
 }
 
 const ORDER: Record<StreamState, number> = { streaming: 0, cliff: 1, paused: 2, scheduled: 3, done: 4, cancelled: 5 };
+const byLane = (a: Lane, b: Lane) => ORDER[a.state] - ORDER[b.state] || b.share - a.share || a.stream.id.localeCompare(b.stream.id);
 
 /**
  * The wallet's live lanes: every stream it sends or holds that is not finished, running ones first (then cliff,
@@ -117,8 +108,20 @@ export function pickLanes(streams: Stream[], me: string | null, now: number, max
   const all = streams
     .filter((s) => (s.sender === me || s.recipient === me) && !finished(s, now))
     .map((s) => laneOf(s, me, now))
-    .sort((a, b) => ORDER[a.state] - ORDER[b.state] || b.share - a.share || a.stream.id.localeCompare(b.stream.id));
+    .sort(byLane);
   return { lanes: all.slice(0, max), total: all.length };
+}
+
+/**
+ * No wallet: a read-only sample of the protocol's streams (every stream at the script), unfinished ones only, running
+ * first, at most `max`.
+ */
+export function sampleLanes(streams: Stream[], now: number, max = 3): Lane[] {
+  return streams
+    .filter((s) => !finished(s, now))
+    .map((s) => laneOf(s, null, now))
+    .sort(byLane)
+    .slice(0, max);
 }
 
 /* ---------------------------------------------------------------- the hero */
@@ -152,6 +155,16 @@ export function activityFeed(streams: Stream[], max = 8): Activity[] {
     .slice(0, max);
 }
 
+/** What the wallet did to its streams after creating them: withdraws, pauses, resumes, cancels. Newest first, at most `max`. */
+export const HISTORY_KINDS: ReadonlySet<StreamEvent["kind"]> = new Set(["withdraw", "pause", "resume", "cancel"]);
+
+export function historyFeed(streams: Stream[], max = 5): Activity[] {
+  return activityFeed(
+    streams.map((s) => ({ ...s, events: s.events.filter((e) => HISTORY_KINDS.has(e.kind)) })),
+    max,
+  );
+}
+
 /** `just now`, `42 s ago`, `5 min ago`, `3 h ago`, `2 d ago`. */
 export function ago(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -163,10 +176,6 @@ export function ago(seconds: number): string {
 }
 
 /* ---------------------------------------------------------------- delight */
-
-export function greeting(hour: number): string {
-  return hour < 5 ? "Working late" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-}
 
 /** Round numbers worth a cheer, in whole tokens. */
 export const MILESTONES = [10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000];

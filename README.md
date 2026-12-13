@@ -23,6 +23,15 @@ withdraws. Every stream is an NFT: whoever holds it receives the stream, so a st
 
 ---
 
+## Demo video
+
+[![Hyperfluid demo: watch the video](docs/demo/hyperfluid-demo-poster.jpg)](docs/demo/hyperfluid-demo.mp4)
+
+**[▶ Watch the 2:48 demo](docs/demo/hyperfluid-demo.mp4)**: create a stream from one sentence, sign it in Eternl, watch it
+stream by the second, claim it, and verify it on Cardanoscan. Recorded on the live app on Cardano Preview.
+
+---
+
 ## Screenshots
 
 ![Landing page: every payment, one stream](docs/screenshots/landing.png)
@@ -54,6 +63,7 @@ withdraws. Every stream is an NFT: whoever holds it receives the stream, so a st
 
 ## Contents
 
+- [Demo video](#demo-video)
 - [Screenshots](#screenshots)
 - [Live deployment](#live-deployment)
 - [Architecture](#architecture)

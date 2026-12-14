@@ -32,6 +32,15 @@ stream by the second, claim it, and verify it on Cardanoscan. Recorded on the li
 
 ---
 
+## Pitch deck
+
+**[📄 Open the Hyperfluid pitch deck (PDF)](Hyperfluid%20pitch%20deck.pdf)**
+
+The deck is [`Hyperfluid pitch deck.pdf`](Hyperfluid%20pitch%20deck.pdf) at the root of this repository. GitHub opens it
+in the browser, and it can be downloaded from there.
+
+---
+
 ## Screenshots
 
 ![Landing page: every payment, one stream](docs/screenshots/landing.png)
@@ -64,6 +73,7 @@ stream by the second, claim it, and verify it on Cardanoscan. Recorded on the li
 ## Contents
 
 - [Demo video](#demo-video)
+- [Pitch deck](#pitch-deck)
 - [Screenshots](#screenshots)
 - [Live deployment](#live-deployment)
 - [Architecture](#architecture)
@@ -325,7 +335,8 @@ balances. The contract needs no change, because each stream's datum names its ow
 
 | What | Command |
 |---|---|
-| All contract tests (47) | `cd on-chain && aiken check` |
+| All contract tests (80) | `cd on-chain && aiken check` |
+| Contract test report | `just -f on-chain/Justfile report` → [`on-chain/TEST_REPORT.md`](on-chain/TEST_REPORT.md) |
 | One group | `aiken check -m withdraw` · `-m cancel` · `-m mint` · `-m "stream.{pause}"` |
 | A single test | `aiken check -m "stream.{withdraw_by_new_holder_after_transfer}" -e` |
 | Show traces on failure | `aiken check -t verbose` |
@@ -340,6 +351,12 @@ The contract tests cover:
   the final burn.
 - Cancel: by the sender, by a non-sender, shorting the holder, before the cliff, by a DAO script.
 - Pause and resume, double satisfaction across streams, and stray funds sent to the script.
+- Attacks on the fee (wrong address, untagged, tagged for another stream), open validity ranges, a continuation that
+  changes the datum, address or reference script, cancel while paused or after the end, a wrong resume shift, and
+  mint/burn misuse.
+
+[`on-chain/TEST_REPORT.md`](on-chain/TEST_REPORT.md) lists every test with what it checks, whether the transaction must
+be accepted or rejected, the result, and its execution cost against the per-transaction limits.
 
 The off-chain tests pin the deployed hash and check that the JS and Aiken code compute the same NFT ids.
 

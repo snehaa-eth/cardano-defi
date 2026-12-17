@@ -283,7 +283,7 @@ The full rules and invariants are in [`spec/stream.md`](spec/stream.md).
 ├── blueprint/plutus.json     # CIP-57 blueprint: build artifact of on-chain/
 ├── spec/stream.md            # protocol specification
 ├── on-chain/
-│   ├── validators/stream.ak  # the validator + 47 tests
+│   ├── validators/stream.ak  # the validator + 84 tests
 │   └── lib/stream/           # types.ak (datum, redeemers), helpers.ak (accrual, NFT names, checks)
 ├── off-chain/
 │   ├── src/stream.ts         # StreamContract: create (batch + NFT mint), withdraw, cancel, pause, resume
@@ -335,7 +335,7 @@ balances. The contract needs no change, because each stream's datum names its ow
 
 | What | Command |
 |---|---|
-| All contract tests (80) | `cd on-chain && aiken check` |
+| All contract tests (84) | `cd on-chain && aiken check` |
 | Contract test report | `just -f on-chain/Justfile report` → [`on-chain/TEST_REPORT.md`](on-chain/TEST_REPORT.md) |
 | One group | `aiken check -m withdraw` · `-m cancel` · `-m mint` · `-m "stream.{pause}"` |
 | A single test | `aiken check -m "stream.{withdraw_by_new_holder_after_transfer}" -e` |
@@ -349,7 +349,8 @@ The contract tests cover:
 - NFT minting: single, batch, unspent seed, extra tokens, an underfunded stream, a bad schedule.
 - Withdraw: before start, during the cliff, at halfway, a short fee, over-claiming, without the NFT, after a transfer,
   the final burn.
-- Cancel: by the sender, by a non-sender, shorting the holder, before the cliff, by a DAO script.
+- Cancel: by the sender, by a non-sender, shorting the holder, before the cliff, by a DAO script, and stretching
+  an ended or paused stream to claw back earned funds.
 - Pause and resume, double satisfaction across streams, and stray funds sent to the script.
 - Attacks on the fee (wrong address, untagged, tagged for another stream), open validity ranges, a continuation that
   changes the datum, address or reference script, cancel while paused or after the end, a wrong resume shift, and

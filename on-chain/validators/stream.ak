@@ -1,6 +1,7 @@
 use aiken/collection/dict
 use aiken/collection/list
 use aiken/interval
+use aiken/math
 use cardano/address.{Address, Script, VerificationKey}
 use cardano/assets.{PolicyId}
 use cardano/transaction.{
@@ -108,9 +109,16 @@ validator stream(treasury: Address, fee_bps: Int) {
         // the holder is never shorted. What the holder earned stays locked
         // for them (the schedule ends at `now`, fully vested); the sender
         // takes the rest. With nothing owed the stream closes.
+        // `now` never passes the point where accrual already stopped (the end,
+        // or the pause): a later end would make earned funds look unearned,
+        // and a second Cancel could take them back.
         Cancel -> {
           expect sender_ok()
-          let now = upper_time(validity_range)
+          let latest = math.min(upper_time(validity_range), d.end_time)
+          let now = when d.paused_at is {
+            Some(p) -> math.min(latest, p)
+            None -> latest
+          }
           let vested = accrued(d, now)
           let owed = vested - withdrawn
           if owed <= 0 {
@@ -1109,4 +1117,632 @@ test withdraw_while_paused_is_frozen() fail {
       recipient_key,
     ),
   )
+}
+
+// ---- more withdraw: fees, bounds, continuations (invariants 2, 3, 4, 5) ----
+
+/// The usual withdraw at day 15: 500 kept, fee 5, signed by the holder.
+fn withdraw_at_day_15(d: StreamDatum, outputs: List<Output>) -> Transaction {
+  let now = t0 + 15 * day
+  tx(
+    [stream_input(0, d, d.amount), holder(recipient_key, d)],
+    outputs,
+    now,
+    now + 600_000,
+    recipient_key,
+  )
+}
+
+test withdraw_at_day_15_baseline() {
+  // The unchanged transaction passes, so each failing case below fails only
+  // because of the one thing it changes.
+  let d = base()
+  run(
+    d,
+    Withdraw,
+    0,
+    withdraw_at_day_15(
+      d,
+      [continuation(d, 500_000_000), tagged(treasury(), 0, 5_000_000)],
+    ),
+  )
+}
+
+test withdraw_fee_to_wrong_address_fails() fail {
+  // The fee goes to the holder's own wallet, tagged, instead of the treasury.
+  let d = base()
+  run(
+    d,
+    Withdraw,
+    0,
+    withdraw_at_day_15(
+      d,
+      [
+        continuation(d, 500_000_000),
+        tagged(wallet(recipient_key), 0, 5_000_000),
+      ],
+    ),
+  )
+}
+
+test withdraw_untagged_fee_fails() fail {
+  // Right amount, right address, but no tag: it can't be tied to this stream.
+  let d = base()
+  run(
+    d,
+    Withdraw,
+    0,
+    withdraw_at_day_15(
+      d,
+      [continuation(d, 500_000_000), untagged(treasury(), 5_000_000)],
+    ),
+  )
+}
+
+test withdraw_fee_tagged_for_another_stream_fails() fail {
+  let d = base()
+  run(
+    d,
+    Withdraw,
+    0,
+    withdraw_at_day_15(
+      d,
+      [continuation(d, 500_000_000), tagged(treasury(), 1, 5_000_000)],
+    ),
+  )
+}
+
+test withdraw_without_lower_bound_fails() fail {
+  // No validity start: `now` is unknown, so nothing can be claimed.
+  let d = base()
+  let t = Transaction {
+    ..withdraw_at_day_15(
+      d,
+      [continuation(d, 500_000_000), tagged(treasury(), 0, 5_000_000)],
+    ),
+    validity_range: interval.before(t0 + 15 * day + 600_000),
+  }
+  run(d, Withdraw, 0, t)
+}
+
+test withdraw_rewriting_the_datum_fails() fail {
+  // The continuation moves the end out a day: not the same stream any more.
+  let d = base()
+  let moved = StreamDatum { ..d, end_time: d.end_time + day }
+  run(
+    d,
+    Withdraw,
+    0,
+    withdraw_at_day_15(
+      d,
+      [continuation(moved, 500_000_000), tagged(treasury(), 0, 5_000_000)],
+    ),
+  )
+}
+
+test withdraw_continuation_to_other_stake_address_fails() fail {
+  // Same script, but the continuation adds a stake key: a different full address.
+  let d = base()
+  let staked = Output {
+    ..continuation(d, 500_000_000),
+    address: script_address() |> address.with_delegation_key(sender_key),
+  }
+  run(
+    d,
+    Withdraw,
+    0,
+    withdraw_at_day_15(d, [staked, tagged(treasury(), 0, 5_000_000)]),
+  )
+}
+
+test withdraw_continuation_with_reference_script_fails() fail {
+  let d = base()
+  let with_script = Output {
+    ..continuation(d, 500_000_000),
+    reference_script: Some(
+      #"88888888888888888888888888888888888888888888888888888888",
+    ),
+  }
+  run(
+    d,
+    Withdraw,
+    0,
+    withdraw_at_day_15(d, [with_script, tagged(treasury(), 0, 5_000_000)]),
+  )
+}
+
+test withdraw_with_another_streams_nft_fails() fail {
+  // The signer holds the NFT of stream 1, not of this stream.
+  let d = base()
+  let other = StreamDatum { ..base(), nft: nft_id(seed(0), 1) }
+  let now = t0 + 15 * day
+  run(
+    d,
+    Withdraw,
+    0,
+    tx(
+      [stream_input(0, d, d.amount), holder(recipient_key, other)],
+      [continuation(d, 500_000_000), tagged(treasury(), 0, 5_000_000)],
+      now,
+      now + 600_000,
+      recipient_key,
+    ),
+  )
+}
+
+test withdraw_nothing_new_fails() fail {
+  // 500 already taken at day 15; a second claim at day 15 has nothing to pay.
+  let d = base()
+  let now = t0 + 15 * day
+  run(
+    d,
+    Withdraw,
+    0,
+    tx(
+      [stream_input(0, d, 500_000_000), holder(recipient_key, d)],
+      [continuation(d, 500_000_000)],
+      now,
+      now + 600_000,
+      recipient_key,
+    ),
+  )
+}
+
+test withdraw_exactly_at_cliff() {
+  // The cliff opens at day 7: the 7 days accrued so far are all claimable.
+  let d = StreamDatum { ..base(), cliff_time: t0 + 7 * day }
+  let now = t0 + 7 * day
+  run(
+    d,
+    Withdraw,
+    0,
+    tx(
+      [stream_input(0, d, d.amount), holder(recipient_key, d)],
+      [continuation(d, 766_666_667), tagged(treasury(), 0, 2_333_333)],
+      now,
+      now + 600_000,
+      recipient_key,
+    ),
+  )
+}
+
+test withdraw_dust_needs_no_fee_output() {
+  // A claim under 100 base units floors the 1% fee to zero: no treasury output.
+  let d = base()
+  let now = t0 + 25
+  let claim = accrued(d, now)
+  and {
+    claim > 0,
+    fee_on(claim, fee_bps) == 0,
+    run(
+      d,
+      Withdraw,
+      0,
+      tx(
+        [stream_input(0, d, d.amount), holder(recipient_key, d)],
+        [continuation(d, d.amount - claim)],
+        now,
+        now + 600_000,
+        recipient_key,
+      ),
+    ),
+  }
+}
+
+test fee_is_floored() {
+  and {
+    fee_on(5_000_000_000, fee_bps) == 50_000_000,
+    fee_on(199, fee_bps) == 1,
+    fee_on(99, fee_bps) == 0,
+  }
+}
+
+test two_identical_streams_one_continuation_fails() fail {
+  // Two inputs under the same datum can't be settled into one output
+  // (contracts-library anti-merge: k inputs need k continuations).
+  let d = base()
+  let now = t0 + 15 * day
+  run(
+    d,
+    Withdraw,
+    0,
+    tx(
+      [
+        stream_input(0, d, d.amount),
+        stream_input(1, d, d.amount),
+        holder(recipient_key, d),
+      ],
+      [continuation(d, 500_000_000), tagged(treasury(), 0, 5_000_000)],
+      now,
+      now + 600_000,
+      recipient_key,
+    ),
+  )
+}
+
+// ---- more cancel (invariant 2) ----
+
+test cancel_without_upper_bound_fails() fail {
+  // No validity end: the sender could claim to cancel at any time.
+  let d = base()
+  let now = t0 + 15 * day
+  let t = Transaction {
+    ..tx(
+      [stream_input(0, d, d.amount)],
+      [continuation(cancelled(d, now, 500_000_000), 500_000_000)],
+      now - 600_000,
+      now,
+      sender_key,
+    ),
+    validity_range: interval.after(now - 600_000),
+  }
+  run(d, Cancel, 0, t)
+}
+
+test cancel_after_partial_withdraw_keeps_only_whats_owed() {
+  // 500 withdrawn; at day 21, 700 has accrued, so 200 is owed and stays
+  // locked. The sender takes the other 300.
+  let d = base()
+  let now = t0 + 21 * day
+  run(
+    d,
+    Cancel,
+    0,
+    tx(
+      [stream_input(0, d, 500_000_000)],
+      [
+        continuation(cancelled(d, now, 700_000_000), 200_000_000),
+        untagged(wallet(sender_key), 300_000_000),
+      ],
+      now - 600_000,
+      now,
+      sender_key,
+    ),
+  )
+}
+
+test cancel_paused_stream_freezes_at_the_pause() {
+  // Paused at day 10, cancelled at day 20: only the 10 days before the pause
+  // are owed, and the schedule ends at the pause, so they are fully vested.
+  let d = StreamDatum { ..base(), paused_at: Some(t0 + 10 * day) }
+  let now = t0 + 20 * day
+  let vested = accrued(d, now)
+  and {
+    vested == accrued(base(), t0 + 10 * day),
+    run(
+      d,
+      Cancel,
+      0,
+      tx(
+        [stream_input(0, d, d.amount)],
+        [
+          continuation(cancelled(d, t0 + 10 * day, vested), vested),
+          untagged(wallet(sender_key), d.amount - vested),
+        ],
+        now - 600_000,
+        now,
+        sender_key,
+      ),
+    ),
+  }
+}
+
+test cancel_after_end_leaves_everything_to_the_holder() {
+  // Fully accrued: cancel takes nothing back and the end doesn't move.
+  let d = base()
+  let now = t0 + 31 * day
+  run(
+    d,
+    Cancel,
+    0,
+    tx(
+      [stream_input(0, d, d.amount)],
+      [continuation(cancelled(d, d.end_time, d.amount), d.amount)],
+      now - 600_000,
+      now,
+      sender_key,
+    ),
+  )
+}
+
+/// About how far ahead the ledger accepts an upper validity bound: 36 hours.
+const horizon = 129_600_000
+
+/// The sender cancels at `real` with the latest upper bound the ledger takes,
+/// leaving a schedule that ends at `end`. Everything vested stays locked.
+fn cancel_far_ahead(d: StreamDatum, real: Int, end: Int) -> Bool {
+  let vested = accrued(d, real)
+  run(
+    d,
+    Cancel,
+    0,
+    tx(
+      [stream_input(0, d, d.amount)],
+      [
+        continuation(cancelled(d, end, vested), vested),
+        untagged(wallet(sender_key), d.amount - vested),
+      ],
+      real - 600_000,
+      real + horizon,
+      sender_key,
+    ),
+  )
+}
+
+// Clawback: a Cancel that moves the end past the point where accrual stopped
+// makes earned funds look unearned. The sender then pauses with a tight bound
+// and cancels again to take the difference. The first Cancel must be refused.
+
+test cancel_stretching_an_ended_stream_fails() fail {
+  // 30 days, all 1,000 earned. The second cancel would take about 47.
+  let d = base()
+  cancel_far_ahead(d, d.end_time, d.end_time + horizon)
+}
+
+test cancel_stretching_an_ended_one_day_stream_fails() fail {
+  // Worst on short streams: the second cancel would take about 600 of 1,000.
+  let d = StreamDatum { ..base(), end_time: t0 + day }
+  cancel_far_ahead(d, d.end_time, d.end_time + horizon)
+}
+
+test cancel_stretching_a_paused_stream_fails() fail {
+  // Paused at day 10 of 30: accrual stopped there, well before `end_time`.
+  let p = t0 + 10 * day
+  let d = StreamDatum { ..base(), paused_at: Some(p) }
+  cancel_far_ahead(d, p, p + horizon)
+}
+
+test cancel_far_ahead_keeps_earned_withdrawable() {
+  // The same far bound is fine when the end stays where accrual stopped, and
+  // the holder can then take everything owed at once.
+  let p = t0 + 10 * day
+  let ended = base()
+  let paused = StreamDatum { ..base(), paused_at: Some(p) }
+  let left = cancelled(paused, p, accrued(paused, p))
+  and {
+    cancel_far_ahead(ended, ended.end_time, ended.end_time),
+    cancel_far_ahead(paused, p, p),
+    run(
+      left,
+      Withdraw,
+      0,
+      tx(
+        [stream_input(0, left, left.amount), holder(recipient_key, left)],
+        [tagged(treasury(), 0, fee_on(left.amount, fee_bps))],
+        p,
+        p + 600_000,
+        recipient_key,
+      )
+        |> burning([ref_name(left.nft), user_name(left.nft)]),
+    ),
+  }
+}
+
+test stray_funds_by_non_sender_fails() fail {
+  let d = base()
+  run(
+    d,
+    Cancel,
+    0,
+    tx(
+      [stray(d)],
+      [untagged(wallet(recipient_key), d.amount)],
+      t0,
+      t0 + 1,
+      recipient_key,
+    ),
+  )
+}
+
+test stray_funds_cannot_be_paused() fail {
+  let d = base()
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stray(d)],
+      [untagged(wallet(sender_key), d.amount)],
+      t0,
+      t0 + 1,
+      sender_key,
+    ),
+  )
+}
+
+// ---- more pause / resume (invariant 7) ----
+
+test pause_twice_fails() fail {
+  let p = t0 + 10 * day
+  let d = StreamDatum { ..base(), paused_at: Some(p) }
+  let now = t0 + 12 * day
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stream_input(0, d, d.amount)],
+      [continuation(StreamDatum { ..d, paused_at: Some(now) }, d.amount)],
+      now - 600_000,
+      now,
+      sender_key,
+    ),
+  )
+}
+
+test pause_rewriting_the_schedule_fails() fail {
+  // A pause may only set `paused_at`; here it also moves the end out.
+  let d = base()
+  let now = t0 + 10 * day
+  let next = StreamDatum {
+    ..d,
+    paused_at: Some(now),
+    end_time: d.end_time + day,
+  }
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stream_input(0, d, d.amount)],
+      [continuation(next, d.amount)],
+      now - 600_000,
+      now,
+      sender_key,
+    ),
+  )
+}
+
+test pause_changing_the_nft_metadata_fails() fail {
+  // The CIP-68 metadata must carry over unchanged.
+  let d = base()
+  let now = t0 + 10 * day
+  let next = StreamDatum { ..d, paused_at: Some(now) }
+  let other: Data = "Renamed stream"
+  let blank: Data = [Pair("name", other)]
+  let renamed = Output {
+    ..continuation(next, d.amount),
+    datum: InlineDatum(
+      StreamState { metadata: blank, version: 1, stream: next },
+    ),
+  }
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stream_input(0, d, d.amount)],
+      [renamed],
+      now - 600_000,
+      now,
+      sender_key,
+    ),
+  )
+}
+
+test resume_when_not_paused_fails() fail {
+  let d = base()
+  let now = t0 + 12 * day
+  run(
+    d,
+    Resume,
+    0,
+    tx(
+      [stream_input(0, d, d.amount)],
+      [continuation(d, d.amount)],
+      now,
+      now + 600_000,
+      sender_key,
+    ),
+  )
+}
+
+test resume_by_holder_fails() fail {
+  let p = t0 + 10 * day
+  let d = StreamDatum { ..base(), paused_at: Some(p) }
+  let now = t0 + 12 * day
+  let next = StreamDatum {
+    ..d,
+    start_time: t0 + 2 * day,
+    cliff_time: t0 + 2 * day,
+    end_time: t0 + 32 * day,
+    paused_at: None,
+  }
+  run(
+    d,
+    Resume,
+    0,
+    tx(
+      [stream_input(0, d, d.amount), holder(recipient_key, d)],
+      [continuation(next, d.amount)],
+      now,
+      now + 600_000,
+      recipient_key,
+    ),
+  )
+}
+
+test resume_with_the_wrong_shift_fails() fail {
+  // Paused two days, but the schedule moves out only one: the holder would be
+  // credited a day that never streamed.
+  let p = t0 + 10 * day
+  let d = StreamDatum { ..base(), paused_at: Some(p) }
+  let now = t0 + 12 * day
+  let next = StreamDatum {
+    ..d,
+    start_time: t0 + day,
+    cliff_time: t0 + day,
+    end_time: t0 + 31 * day,
+    paused_at: None,
+  }
+  run(
+    d,
+    Resume,
+    0,
+    tx(
+      [stream_input(0, d, d.amount)],
+      [continuation(next, d.amount)],
+      now,
+      now + 600_000,
+      sender_key,
+    ),
+  )
+}
+
+// ---- more mint (invariant 6) ----
+
+test mint_paused_stream_fails() fail {
+  let d = StreamDatum { ..base(), paused_at: Some(t0) }
+  run_mint(one(), mint_tx(1, [continuation(d, d.amount)], 1))
+}
+
+test mint_zero_amount_fails() fail {
+  let d = StreamDatum { ..base(), amount: 0 }
+  run_mint(one(), mint_tx(1, [continuation(d, 0)], 1))
+}
+
+test mint_cliff_before_start_fails() fail {
+  let d = StreamDatum { ..base(), cliff_time: t0 - 1 }
+  run_mint(one(), mint_tx(1, [continuation(d, d.amount)], 1))
+}
+
+test mint_junk_on_stream_output_fails() fail {
+  let d = base()
+  let junk = Output {
+    ..continuation(d, d.amount),
+    value: stream_value(d, d.amount)
+      |> assets.add(
+          #"77777777777777777777777777777777777777777777777777777777",
+          "JUNK",
+          1,
+        ),
+  }
+  run_mint(one(), mint_tx(1, [junk], 1))
+}
+
+test mint_datum_for_another_id_fails() fail {
+  // The output holds stream 0's reference token under stream 1's datum.
+  let d0 = base()
+  let d1 = StreamDatum { ..base(), nft: nft_id(seed(0), 1) }
+  let mislabelled = Output {
+    ..continuation(d1, d1.amount),
+    value: stream_value(d0, d0.amount),
+  }
+  run_mint(one(), mint_tx(1, [mislabelled], 1))
+}
+
+test mint_without_inline_datum_fails() fail {
+  let d = base()
+  let bare = Output { ..continuation(d, d.amount), datum: NoDatum }
+  run_mint(one(), mint_tx(1, [bare], 1))
+}
+
+test burn_mixed_with_a_mint_fails() fail {
+  // BurnNfts may only burn: one burn can't cover a fresh user token.
+  let t = Transaction {
+    ..placeholder,
+    mint: assets.from_asset(script_hash, user_name(base().nft), -1)
+      |> assets.add(script_hash, user_name(nft_id(seed(0), 1)), 1),
+  }
+  run_mint(BurnNfts, t)
 }

@@ -61,12 +61,16 @@ of the asset in the UTxO. So Withdraw leaves the datum unchanged.
 | | authorized by | `now` read from | rule |
 |---|---|---|---|
 | `Withdraw` | holder | validity lower bound | `now ≥ start_time`. `claim = accrued(now) − withdrawn > 0`. The treasury gets `floor(claim × fee_bps / 10000)`. If `amount − accrued(now) > 0`, a continuation keeps it. Otherwise the stream closes, and the reference and user tokens are both burned. |
-| `Cancel` | sender | validity upper bound | `owed = accrued(now) − withdrawn`. If `owed ≤ 0` the stream closes and its reference token is burned. Otherwise the continuation has `amount = accrued(now)`, `end_time = now`, `paused_at = None` and holds at least `owed`: fully vested, so the holder can withdraw it at any time. The sender takes the rest. |
+| `Cancel` | sender | validity upper bound, capped at `end_time` and at `paused_at` if paused | `owed = accrued(now) − withdrawn`. If `owed ≤ 0` the stream closes and its reference token is burned. Otherwise the continuation has `amount = accrued(now)`, `end_time = now`, `paused_at = None` and holds at least `owed`: fully vested, so the holder can withdraw it at any time. The sender takes the rest. |
 | `Pause` | sender | validity upper bound | requires `paused_at = None`. The continuation has `paused_at = Some(now)` and keeps the whole locked quantity. |
 | `Resume` | sender | validity lower bound | requires `paused_at = Some(p)`. `shift = max(0, now − p)`. The continuation moves `start`, `cliff` and `end` out by `shift`, sets `paused_at = None`, and keeps the whole locked quantity. Accrued is unchanged. |
 
 Each bound is the one that favours the holder. The holder's withdraw uses the earliest possible time, and the sender's
 cancel and pause use the latest.
+
+Cancel's `now` is capped where accrual already stopped. Without the cap, a sender could cancel an ended or paused stream
+with a far upper bound, which stretches the schedule so earned funds look unearned, then Pause and Cancel again to take
+the difference.
 
 A UTxO at the script without its reference token is not a stream (funds sent there by mistake). Only Cancel by the
 sender named in its datum can spend it.
@@ -92,8 +96,8 @@ sender named in its datum can spend it.
 ## Invariants
 
 1. Before `start_time`, or before `cliff_time`, Withdraw pays nothing.
-2. The holder never receives more than `accrued(now)` in total. Cancel never takes back what has accrued: it stays
-   locked for the holder.
+2. The holder never receives more than `accrued(now)` in total. Cancel never takes back what has accrued, in one
+   transaction or over several: it stays locked for the holder, fully vested once the cancel's `now` has passed.
 3. Only the current holder of the user token can withdraw.
 4. The treasury receives exactly the fee on every payout. Each fee output carries the inline datum `OutputReference` of
    the stream it settles, so two streams in one transaction can never be paid by the same output.

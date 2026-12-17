@@ -45,6 +45,7 @@
     "dist",
     "!dist/cli.*",
     "!dist/deploy-stream.*",
+    "docs",
     "README.md",
     "LICENSE"
   ],

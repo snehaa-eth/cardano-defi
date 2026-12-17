@@ -5,6 +5,9 @@ withdraws. Every stream is a CIP-68 NFT, and whoever holds the NFT receives the 
 transaction (create, batch payroll, withdraw, pause, resume, cancel, transfer) and reads streams from the chain. The
 user's wallet signs; keys never reach the SDK. It works in the browser and in Node, on [MeshJS](https://meshjs.dev).
 
+Building with an AI agent? Point it at `docs/ai-guide.md` in this package, or at
+[llms-full.txt](https://hyperfluid-app.vercel.app/llms-full.txt) for everything in one file.
+
 > **Not audited.** The canonical deployment is live on Preview and Preprod, and on Mainnet as a beta. Keep mainnet
 > amounts small.
 

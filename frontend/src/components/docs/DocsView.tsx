@@ -4,6 +4,7 @@ import r from "@/components/region/Region.module.css";
 import { PageHead } from "@/components/region/PageHead";
 import { CodeBlock } from "./CodeBlock";
 import s from "./Docs.module.css";
+import { ForAgents } from "./ForAgents";
 import { LiveDeployment } from "./LiveDeployment";
 import { type Recipe, Recipes } from "./Recipes";
 import { Toc } from "./Toc";
@@ -319,6 +320,8 @@ export function DocsView() {
           </>
         }
       />
+
+      <ForAgents />
 
       <div className={s.layout}>
         <Toc items={SECTIONS} />

@@ -30,8 +30,11 @@ const DESCRIPTION =
 
 // The icon, apple-icon, opengraph-image and manifest files next to this layout add their own tags.
 export const metadata: Metadata = {
-  // Absolute URLs for the share image. SITE_URL is the deployed origin; local builds fall back to localhost.
-  metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
+  // Absolute URLs for the share image: SITE_URL, else the domain Vercel gives a deployment, else localhost.
+  metadataBase: new URL(
+    process.env.SITE_URL ||
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"),
+  ),
   title: { default: `${BRAND}: ${TAGLINE}`, template: `%s · ${BRAND}` },
   description: DESCRIPTION,
   applicationName: BRAND,

@@ -41,6 +41,24 @@ in the browser, and it can be downloaded from there.
 
 ---
 
+## Build on Hyperfluid (SDK)
+
+Any app can create and manage streams with the TypeScript SDK in [`off-chain/`](off-chain/README.md),
+`@hyperfluid-cardano/sdk`. It works in the browser and in Node.
+
+```ts
+const hf = await Hyperfluid.connect({ network: "preprod", wallet, provider: { blockfrost: projectId } });
+await hf.create({ recipient, token: "USDM", amount: "1000", start: "now", end: { days: 30 }, cliff: { days: 7 } });
+```
+
+It creates single streams and batch payroll, reads streams by id, sender or recipient with their live numbers, and
+withdraws, pauses, resumes, cancels and transfers them. Every transaction is checked before the wallet signs, including
+a check that the recipient keeps what they have earned. Unsigned builds are available for multisig and DAO senders.
+Only native tokens can be streamed, not ada. See [off-chain/README.md](off-chain/README.md), or the `/docs` page of the
+app.
+
+---
+
 ## Screenshots
 
 ![Landing page: every payment, one stream](docs/screenshots/landing.png)

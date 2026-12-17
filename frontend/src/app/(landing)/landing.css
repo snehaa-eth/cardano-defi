@@ -222,6 +222,30 @@ html:has(.accord-landing) { scroll-behavior: smooth; }
   background: #1f2b22;
 }
 
+/* The secondary pill beside Get Started: the builders' docs. */
+.accord-header__cta--ghost {
+  background: #ffffff;
+  color: #0f0f0f;
+  text-decoration: none;
+}
+
+.accord-header__cta--ghost:hover {
+  background: #eef0ec;
+}
+
+.accord-header__cta { white-space: nowrap; }
+
+/* Phones: both pills and the wordmark on one line (more specific than the 960px rule further down). */
+@media (max-width: 520px) {
+  .accord-header__inner .accord-header__right { gap: 0.4rem; }
+  .accord-header__right .accord-header__cta { height: 40px; padding: 0 0.9rem; font-size: 0.8rem; }
+  .accord-header__inner .accord-header__brand { font-size: 1.25rem; }
+}
+/* The narrowest phones keep the mark and drop the wordmark, so both pills fit. */
+@media (max-width: 400px) {
+  .accord-header__inner .accord-header__brand > span:last-child { display: none; }
+}
+
 .accord-header__cta-dot {
   width: 8px;
   height: 8px;

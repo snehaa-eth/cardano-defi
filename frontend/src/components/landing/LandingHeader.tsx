@@ -18,6 +18,9 @@ export function LandingHeader({
         </Link>
 
         <div className="accord-header__right">
+          <Link href="/docs" className="accord-header__cta accord-header__cta--ghost">
+            <span>SDK docs</span>
+          </Link>
           <button
             type="button"
             onClick={onGetStarted}

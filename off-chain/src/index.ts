@@ -1,9 +1,17 @@
-// Library entry point. Re-exports the framework-agnostic core so the package
-// can be imported from a backend or a frontend:
+// Library entry point: the Hyperfluid stream SDK. Framework-agnostic and
+// browser-safe, so it can be imported from a backend or a frontend:
 //
-//   import { StreamContract, streamScript, accrued } from "my-app-off-chain";
+//   import { Hyperfluid } from "@hyperfluid-cardano/sdk";
+//   const hf = await Hyperfluid.connect({ network: "preview", provider, wallet });
+//   await hf.create({ recipient, token: "USDM", amount: "1000", end: { days: 30 } });
+//
+// StreamContract is the lower-level layer under it, for full control.
 //
 // Node-only helpers (building a wallet from environment variables) live behind
-// the "my-app-off-chain/node" subpath so they never reach a browser bundle.
+// the "@hyperfluid-cardano/sdk/node" subpath so they never reach a browser bundle.
 export * from "./contract.js";
+export * from "./deployments.js";
+export * from "./errors.js";
+export * from "./hyperfluid.js";
 export * from "./stream.js";
+export * from "./tokens.js";

@@ -365,8 +365,11 @@ export class StreamContract {
    */
   async cancel(su: StreamUtxo, from: number, until: number): Promise<BuiltTx> {
     const { utxo: u, stream: s } = su;
+    // The validator caps Cancel's `now` at the end and at the pause; the continuation's datum must use the same `now`.
+    let now = BigInt(until) < s.endTime ? BigInt(until) : s.endTime;
+    if (s.pausedAt !== null && s.pausedAt < now) now = s.pausedAt;
     const withdrawn = s.amount - lockedIn(s, u);
-    const vested = accrued(s, BigInt(until));
+    const vested = accrued(s, now);
     const owed = vested - withdrawn;
     const parts: TxPart[] = [
       spend.plutus({ utxo: u, script: this.plutus, redeemer: { data: json(REDEEMER.Cancel) } }),
@@ -378,7 +381,7 @@ export class StreamContract {
       if (nft) parts.push(spend.pubKey({ utxo: nft }));
       parts.push(this.burn(nft ? [refName(s.nft), userName(s.nft)] : [refName(s.nft)]));
     } else {
-      const next: OnchainStream = { ...s, amount: vested, endTime: BigInt(until), pausedAt: null };
+      const next: OnchainStream = { ...s, amount: vested, endTime: now, pausedAt: null };
       parts.push(this.continuation(su, next, owed));
     }
     return this.builder.build(parts, { payer: this.payer });

@@ -20,7 +20,7 @@ withdraws. Every stream is an NFT: whoever holds it receives the stream, so a st
 
 > Testnet software. The contract has its own tests and an on-chain smoke test, but it has **not been audited**. Do not
 > use it with real funds.
-
+Multisig
 ---
 
 ## Demo video

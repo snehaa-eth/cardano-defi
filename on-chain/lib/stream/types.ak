@@ -27,6 +27,13 @@ pub type StreamDatum {
   end_time: Int,
   /// `Some(t)` while paused: accrual is frozen at `t`.
   paused_at: Option<Int>,
+  /// `Some(group_id(seed))` when this stream is one share of a split stream:
+  /// up to 3 streams minted together with the same token, sender and
+  /// schedule. `None` for a single stream or a batch.
+  group: Option<ByteArray>,
+  /// This stream's share of its group, in basis points (10000 = 100%). 10000
+  /// when `group` is `None`.
+  share_bps: Int,
 }
 
 /// The datum a stream UTxO holds. It has the CIP-68 shape (metadata, version,

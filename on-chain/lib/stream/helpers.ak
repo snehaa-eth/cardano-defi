@@ -27,6 +27,12 @@ pub fn nft_id(seed: OutputReference, i: Int) -> ByteArray {
   )
 }
 
+/// A split stream's group id: blake2b_224 of [seed index, seed tx id], the
+/// nft_id preimage without the stream byte, so it is never a stream's id.
+pub fn group_id(seed: OutputReference) -> ByteArray {
+  crypto.blake2b_224(bytearray.push(seed.transaction_id, seed.output_index))
+}
+
 pub fn ref_name(id: ByteArray) -> ByteArray {
   bytearray.concat(ref_label, id)
 }

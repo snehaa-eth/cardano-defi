@@ -6,6 +6,7 @@ import {
   accrued,
   lockedIn,
   metadataName,
+  type NewSplit,
   type NewStream,
   parseStream,
   refName,
@@ -83,6 +84,24 @@ export type CreateStream = {
   name?: string;
 };
 
+/** A split stream: one payment streamed to up to 3 recipients, each with their own share. */
+export type CreateSplit = Omit<CreateStream, "recipient" | "amount"> & {
+  /** The whole payment: a decimal string in token units, or a bigint of base units. */
+  amount: string | bigint;
+  /**
+   * 1 to 3 recipients. `share` is a percentage with at most 2 decimals (`50`, `"33.34"`); the shares add up to 100.
+   * Each recipient gets their own stream and NFT; the first gets any rounding remainder.
+   */
+  recipients: { address: string; share: number | string; name?: string }[];
+};
+
+/** A split stream as it stands: its live members, largest share first. */
+export type StreamGroup = {
+  id: string;
+  /** Members that have closed (fully withdrawn, or cancelled with nothing owed) are no longer on chain. */
+  members: HyperStream[];
+};
+
 export type CreateBatch = Omit<CreateStream, "recipient" | "amount" | "end" | "name"> & {
   duration: Duration;
   name?: string;
@@ -112,6 +131,10 @@ export class HyperStream {
   readonly pausedAt: bigint | null;
   /** The NFT's name from its CIP-68 metadata. */
   readonly name: string | null;
+  /** The split stream this stream is one share of, or null. */
+  readonly group: string | null;
+  /** Its share of the group in basis points (10000 = 100%). */
+  readonly shareBps: number;
 
   constructor(
     readonly utxo: StreamUtxo,
@@ -132,6 +155,8 @@ export class HyperStream {
     this.end = s.endTime;
     this.pausedAt = s.pausedAt;
     this.name = metadataName(utxo.metadata);
+    this.group = s.group;
+    this.shareBps = s.shareBps;
   }
 
   get stream(): Stream {
@@ -235,6 +260,17 @@ export class Hyperfluid {
     return (await this.contract.streams()).map((su) => wrap(su));
   }
 
+  /** A split stream's live members with their holders. Throws STREAM_NOT_FOUND once every member has closed. */
+  async getGroup(id: string): Promise<StreamGroup> {
+    const members = await this.contract.group(id);
+    if (members.length === 0) throw new StreamError("STREAM_NOT_FOUND", `No live split stream ${id} on ${this.network}`);
+    const holders = await Promise.all(members.map((su) => this.contract.holderOf(su.stream)));
+    return {
+      id,
+      members: members.map((su, i) => new HyperStream(su, this.network, holders[i] ?? null, this.deployment.feeBps)),
+    };
+  }
+
   // ---------------------------------------------------------------- create
 
   /** Create one stream: signs with the wallet and submits. */
@@ -243,6 +279,15 @@ export class Hyperfluid {
     await send(p);
     const streamId = p.streamIds[0]!;
     return { txHash: p.txHash, streamId, nft: this.contract.userUnit(streamId), costs: p.costs };
+  }
+
+  /** Create a split stream in one transaction: signs with the wallet and submits. */
+  async createSplit(
+    spec: CreateSplit,
+  ): Promise<{ txHash: string; groupId: string; streamIds: string[]; amounts: bigint[]; costs: Costs }> {
+    const p = await this.build.createSplit(spec);
+    await send(p.prepared);
+    return { txHash: p.prepared.txHash, groupId: p.groupId, streamIds: p.prepared.streamIds, amounts: p.amounts, costs: p.prepared.costs };
   }
 
   /** How many transactions (and signatures) a batch needs: one per 5 recipients. */
@@ -307,6 +352,20 @@ export class Hyperfluid {
     return done(await this.build.cancel(id, options));
   }
 
+  /** Pause every live member of a split stream, in one transaction. */
+  async pauseGroup(groupId: string, options?: SenderOptions): Promise<{ txHash: string; costs: Costs }> {
+    return done(await this.build.pauseGroup(groupId, options));
+  }
+
+  async resumeGroup(groupId: string, options?: SenderOptions): Promise<{ txHash: string; costs: Costs }> {
+    return done(await this.build.resumeGroup(groupId, options));
+  }
+
+  /** Cancel every live member of a split stream, in one transaction: each recipient keeps what they earned. */
+  async cancelGroup(groupId: string, options?: SenderOptions): Promise<{ txHash: string; costs: Costs }> {
+    return done(await this.build.cancelGroup(groupId, options));
+  }
+
   /** Send the stream's NFT, and with it the rest of the stream, to `to`. */
   async transfer(id: string, to: string): Promise<{ txHash: string; costs: Costs }> {
     return done(await this.build.transfer(id, to));
@@ -330,33 +389,36 @@ export class Hyperfluid {
       return this.prepared(await this.contract.withdraw(list, from, until, this.tag()));
     },
 
-    pause: async (id: string, options: SenderOptions = {}): Promise<Prepared> => {
-      const su = await this.live(id);
-      await this.mustBeSender(su.stream, options);
-      if (su.stream.pausedAt !== null) throw new StreamError("WRONG_STATE", `Stream ${id} is already paused`);
-      const { from, until } = validityWindow();
-      const built = await this.contract.pause(su, from, until, this.withTag(options));
-      this.holderSafe([su], built, BigInt(until));
-      return this.prepared(built);
+    createSplit: async (spec: CreateSplit): Promise<{ prepared: Prepared; groupId: string; amounts: bigint[] }> => {
+      const { built, ids, group, amounts } = await this.contract.createSplit(this.toNewSplit(spec), this.tag());
+      return { prepared: this.prepared(built, ids), groupId: group, amounts };
     },
 
-    resume: async (id: string, options: SenderOptions = {}): Promise<Prepared> => {
-      const su = await this.live(id);
-      await this.mustBeSender(su.stream, options);
-      const { from, until } = validityWindow();
-      const built = await this.contract.resume(su, from, until, this.withTag(options));
-      this.holderSafe([su], built, BigInt(until));
-      return this.prepared(built);
+    pause: async (id: string, options: SenderOptions = {}): Promise<Prepared> =>
+      this.senderAction("pause", [await this.live(id)], options),
+
+    resume: async (id: string, options: SenderOptions = {}): Promise<Prepared> =>
+      this.senderAction("resume", [await this.live(id)], options),
+
+    cancel: async (id: string, options: SenderOptions = {}): Promise<Prepared> =>
+      this.senderAction("cancel", [await this.live(id)], options),
+
+    /** Pauses the members that are streaming; refuses if none is. */
+    pauseGroup: async (groupId: string, options: SenderOptions = {}): Promise<Prepared> => {
+      const members = (await this.liveGroup(groupId)).filter((su) => su.stream.pausedAt === null);
+      if (members.length === 0) throw new StreamError("WRONG_STATE", `Every member of split stream ${groupId} is already paused`);
+      return this.senderAction("pause", members, options);
     },
 
-    cancel: async (id: string, options: SenderOptions = {}): Promise<Prepared> => {
-      const su = await this.live(id);
-      await this.mustBeSender(su.stream, options);
-      const { from, until } = validityWindow();
-      const built = await this.contract.cancel(su, from, until, this.withTag(options));
-      this.holderSafe([su], built, BigInt(until));
-      return this.prepared(built);
+    /** Resumes the members that are paused; refuses if none is. */
+    resumeGroup: async (groupId: string, options: SenderOptions = {}): Promise<Prepared> => {
+      const members = (await this.liveGroup(groupId)).filter((su) => su.stream.pausedAt !== null);
+      if (members.length === 0) throw new StreamError("WRONG_STATE", `No member of split stream ${groupId} is paused`);
+      return this.senderAction("resume", members, options);
     },
+
+    cancelGroup: async (groupId: string, options: SenderOptions = {}): Promise<Prepared> =>
+      this.senderAction("cancel", await this.liveGroup(groupId), options),
 
     transfer: async (id: string, to: string): Promise<Prepared> => {
       const su = await this.live(id);
@@ -377,6 +439,25 @@ export class Hyperfluid {
   };
 
   // ---------------------------------------------------------------- internals
+
+  private async liveGroup(id: string): Promise<StreamUtxo[]> {
+    const members = await this.contract.group(id);
+    if (members.length === 0) throw new StreamError("STREAM_NOT_FOUND", `No live split stream ${id} on ${this.network}`);
+    return members;
+  }
+
+  /** Pause, resume or cancel streams in one transaction, after the sender check, and with the holder rule after. */
+  private async senderAction(kind: "pause" | "resume" | "cancel", list: StreamUtxo[], options: SenderOptions): Promise<Prepared> {
+    for (const su of list) {
+      await this.mustBeSender(su.stream, options);
+      if (kind === "pause" && su.stream.pausedAt !== null) throw new StreamError("WRONG_STATE", `Stream ${su.stream.nft} is already paused`);
+      if (kind === "resume" && su.stream.pausedAt === null) throw new StreamError("WRONG_STATE", `Stream ${su.stream.nft} is not paused`);
+    }
+    const { from, until } = validityWindow();
+    const built = await this.contract[kind](list, from, until, this.withTag(options));
+    this.holderSafe(list, built, BigInt(until));
+    return this.prepared(built);
+  }
 
   private async live(id: string): Promise<StreamUtxo> {
     const su = await this.contract.stream(id);
@@ -408,6 +489,20 @@ export class Hyperfluid {
       cliffTime: spec.cliff === undefined ? start : at(spec.cliff),
       endTime: at(spec.end),
       label: spec.name,
+    };
+  }
+
+  private toNewSplit(spec: CreateSplit): NewSplit {
+    const token = resolveToken(this.network, spec.token);
+    const { recipient: _r, amount: _a, label: _l, ...shared } = this.toNewStream({ ...spec, recipient: "", amount: 1n });
+    return {
+      ...shared,
+      total: toBaseUnits(spec.amount, token.decimals),
+      recipients: spec.recipients.map((r) => ({
+        recipient: r.address,
+        shareBps: percentToBps(r.share),
+        label: r.name ?? (spec.name ? `${spec.name} (${String(r.share)}%)` : undefined),
+      })),
     };
   }
 
@@ -485,6 +580,14 @@ function asUtxo(o: BuiltTx["outputs"][number], txHash: string, datum: string): U
       plutusData: datum,
     },
   };
+}
+
+/** A percentage with at most 2 decimals, as basis points: "33.34" → 3334. */
+export function percentToBps(share: number | string): number {
+  const s = String(share).trim();
+  const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(s);
+  if (!m) throw new StreamError("BAD_STREAM", `Split: a share is a percentage with at most 2 decimals, not "${s}"`);
+  return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
 }
 
 const senderHash = (sender: string) => (/^[0-9a-f]{56}$/.test(sender) ? sender : deserializeAddress(sender).pubKeyHash);

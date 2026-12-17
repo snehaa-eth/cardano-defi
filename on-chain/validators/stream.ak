@@ -10,8 +10,8 @@ use cardano/transaction.{
 }
 use contracts_library/authorization
 use stream/helpers.{
-  accrued, continues, fee_on, holds, is_clean, locked, lower_time, nft_id,
-  paid_to, ref_name, schedule_ok, upper_time, user_name,
+  accrued, continues, fee_on, group_id, holds, is_clean, locked, lower_time,
+  nft_id, paid_to, ref_name, schedule_ok, upper_time, user_name,
 }
 use stream/types.{
   BurnNfts, Cancel, MintStreams, NftRedeemer, Pause, Resume, StreamDatum,
@@ -139,10 +139,10 @@ validator stream(treasury: Address, fee_bps: Int) {
         Pause -> {
           expect sender_ok()
           expect None = d.paused_at
-          carry(
-            StreamDatum { ..d, paused_at: Some(upper_time(validity_range)) },
-            in_qty,
-          )
+          // Capped at the end, like Cancel: a pause can't land after accrual
+          // has already stopped.
+          let now = math.min(upper_time(validity_range), d.end_time)
+          carry(StreamDatum { ..d, paused_at: Some(now) }, in_qty)
         }
         // Restart with the same rate: the schedule moves out by the time
         // paused, so what had accrued is unchanged.
@@ -191,7 +191,10 @@ validator stream(treasury: Address, fee_bps: Int) {
           count >= 1,
           find_input(self.inputs, seed) != None,
           minted == assets.tokens(expected, policy),
-          list.all(ids, fn(id) { funds_stream(self.outputs, policy, id) }),
+          group_ok(
+            list.map(ids, fn(id) { funded_stream(self.outputs, policy, id) }),
+            seed,
+          ),
         }
       }
     }
@@ -202,31 +205,72 @@ validator stream(treasury: Address, fee_bps: Int) {
   }
 }
 
-/// An output at this script holds the reference token of stream `id`, under a
-/// datum for that stream with a sound schedule, and exactly its amount.
-fn funds_stream(outputs: List<Output>, policy: PolicyId, id: ByteArray) -> Bool {
-  list.any(
+/// The datum of the output at this script that holds the reference token of
+/// stream `id`, under a datum for that stream with a sound schedule, not
+/// paused, holding exactly its amount and nothing else. Fails if there is none.
+fn funded_stream(
+  outputs: List<Output>,
+  policy: PolicyId,
+  id: ByteArray,
+) -> StreamDatum {
+  expect Some(o) = list.find(
     outputs,
     fn(o) {
-      if and {
+      and {
         o.address.payment_credential == Script(policy),
         assets.quantity_of(o.value, policy, ref_name(id)) == 1,
-      } {
-        expect InlineDatum(raw) = o.datum
-        expect state: StreamState = raw
-        let d = state.stream
-        and {
-          d.nft == id,
-          schedule_ok(d),
-          d.paused_at == None,
-          locked(d, o.value) == d.amount,
-          is_clean(o, d, policy),
-        }
-      } else {
-        False
       }
     },
   )
+  expect InlineDatum(raw) = o.datum
+  expect state: StreamState = raw
+  let d = state.stream
+  expect and {
+      d.nft == id,
+      schedule_ok(d),
+      d.paused_at == None,
+      locked(d, o.value) == d.amount,
+      is_clean(o, d, policy),
+    }
+  d
+}
+
+/// The streams minted together, in id order, form either independent streams
+/// (a batch: every `group` is `None`, every share 10000) or one split stream:
+/// 1 to 3 streams under `group_id(seed)` with the same sender, token and
+/// schedule, shares above 0 summing to 10000, and amounts that follow the
+/// rounding rule: each stream after the first gets
+/// `floor(total × share_bps / 10000)`, and the first gets the rest, so the
+/// amounts add up to the total exactly.
+fn group_ok(streams: List<StreamDatum>, seed: OutputReference) -> Bool {
+  expect [first, ..rest] = streams
+  when first.group is {
+    None -> list.all(streams, fn(d) { d.group == None && d.share_bps == 10000 })
+    Some(g) -> {
+      let total = list.foldl(streams, 0, fn(d, acc) { acc + d.amount })
+      and {
+        g == group_id(seed),
+        list.length(streams) <= 3,
+        list.foldl(streams, 0, fn(d, acc) { acc + d.share_bps }) == 10000,
+        list.all(
+          streams,
+          fn(d) {
+            and {
+              d.group == first.group,
+              d.share_bps > 0,
+              d.sender == first.sender,
+              d.token_policy == first.token_policy,
+              d.token_name == first.token_name,
+              d.start_time == first.start_time,
+              d.cliff_time == first.cliff_time,
+              d.end_time == first.end_time,
+            }
+          },
+        ),
+        list.all(rest, fn(d) { d.amount == total * d.share_bps / 10000 }),
+      }
+    }
+  }
 }
 
 // --------------------------------- TESTS --------------------------------------
@@ -291,6 +335,8 @@ fn base() -> StreamDatum {
     cliff_time: t0,
     end_time: t0 + 30 * day,
     paused_at: None,
+    group: None,
+    share_bps: 10000,
   }
 }
 
@@ -1745,4 +1791,399 @@ test burn_mixed_with_a_mint_fails() fail {
       |> assets.add(script_hash, user_name(nft_id(seed(0), 1)), 1),
   }
   run_mint(BurnNfts, t)
+}
+
+// ---- split streams (groups) ----
+
+/// Member `i` of a split of seed(0): `amount`, `share` bps.
+fn member(i: Int, amount: Int, share: Int) -> StreamDatum {
+  StreamDatum {
+    ..base(),
+    nft: nft_id(seed(0), i),
+    amount,
+    group: Some(group_id(seed(0))),
+    share_bps: share,
+  }
+}
+
+fn mint_group(members: List<StreamDatum>) -> Bool {
+  let count = list.length(members)
+  run_mint(
+    MintStreams { seed: seed(0), count },
+    mint_tx(count, list.map(members, fn(d) { continuation(d, d.amount) }), 1),
+  )
+}
+
+test group_id_matches_offchain() {
+  // Same vector in off-chain/src/split.test.ts.
+  group_id(seed(0)) == #"8378d3f4927fd88909309dd1079b4ce68f64592a10dd523705d13f1c"
+}
+
+test group_id_is_not_a_stream_id() {
+  group_id(seed(0)) != nft_id(seed(0), 0)
+}
+
+test split_two_ways() {
+  mint_group([member(0, 600_000_000, 6000), member(1, 400_000_000, 4000)])
+}
+
+test split_three_ways_remainder_to_first() {
+  // 1,000.000001 USDM split 50/30/20: the floors leave 1 unit over, and it
+  // goes to the first recipient; the amounts add up to the total.
+  mint_group(
+    [
+      member(0, 500_000_001, 5000),
+      member(1, 300_000_000, 3000),
+      member(2, 200_000_000, 2000),
+    ],
+  )
+}
+
+test split_remainder_to_last_fails() fail {
+  mint_group(
+    [
+      member(0, 500_000_000, 5000),
+      member(1, 300_000_000, 3000),
+      member(2, 200_000_001, 2000),
+    ],
+  )
+}
+
+test split_of_one_is_whole() {
+  mint_group([member(0, 1_000_000_000, 10000)])
+}
+
+test split_shares_9999_fails() fail {
+  mint_group([member(0, 600_000_000, 6000), member(1, 400_000_000, 3999)])
+}
+
+test split_shares_10001_fails() fail {
+  mint_group([member(0, 600_000_000, 6001), member(1, 400_000_000, 4000)])
+}
+
+test split_zero_share_fails() fail {
+  mint_group([member(0, 1_000_000_000, 10000), member(1, 1, 0)])
+}
+
+test split_four_ways_fails() fail {
+  mint_group(
+    [
+      member(0, 250_000_000, 2500),
+      member(1, 250_000_000, 2500),
+      member(2, 250_000_000, 2500),
+      member(3, 250_000_000, 2500),
+    ],
+  )
+}
+
+test split_amounts_off_the_shares_fails() fail {
+  // 70/30 by amount, 60/40 by share.
+  mint_group([member(0, 700_000_000, 6000), member(1, 300_000_000, 4000)])
+}
+
+test split_different_end_fails() fail {
+  mint_group(
+    [
+      member(0, 600_000_000, 6000),
+      StreamDatum { ..member(1, 400_000_000, 4000), end_time: t0 + 60 * day },
+    ],
+  )
+}
+
+test split_different_token_fails() fail {
+  let other = #"88888888888888888888888888888888888888888888888888888888"
+  let m1 = StreamDatum { ..member(1, 400_000_000, 4000), token_policy: other }
+  let t = mint_tx(
+    2,
+    [
+      continuation(member(0, 600_000_000, 6000), 600_000_000),
+      Output {
+        ..continuation(m1, 0),
+        value: assets.from_lovelace(2_000_000)
+          |> assets.add(other, usdm_name, 400_000_000)
+          |> assets.add(script_hash, ref_name(m1.nft), 1),
+      },
+    ],
+    1,
+  )
+  run_mint(MintStreams { seed: seed(0), count: 2 }, t)
+}
+
+test split_different_sender_fails() fail {
+  mint_group(
+    [
+      member(0, 600_000_000, 6000),
+      StreamDatum {
+        ..member(1, 400_000_000, 4000),
+        sender: VerificationKey(buyer_key),
+      },
+    ],
+  )
+}
+
+test split_wrong_group_id_fails() fail {
+  mint_group(
+    [
+      member(0, 600_000_000, 6000),
+      StreamDatum { ..member(1, 400_000_000, 4000), group: Some(#"00") },
+    ],
+  )
+}
+
+test split_mixed_with_a_single_stream_fails() fail {
+  mint_group(
+    [
+      member(0, 600_000_000, 10000),
+      StreamDatum { ..member(1, 400_000_000, 10000), group: None },
+    ],
+  )
+}
+
+test batch_with_a_partial_share_fails() fail {
+  mint_group(
+    [
+      StreamDatum { ..member(0, 600_000_000, 6000), group: None },
+      StreamDatum { ..member(1, 400_000_000, 4000), group: None },
+    ],
+  )
+}
+
+/// A two-way 50/50 split of 1,000 USDM, both members cancelled at day 15 in
+/// one transaction, each continuation keeping the 250 its holder earned.
+fn group_cancel(outputs: List<Output>, signer: ByteArray) -> Transaction {
+  let now = t0 + 15 * day
+  tx(
+    [
+      stream_input(0, member(0, 500_000_000, 5000), 500_000_000),
+      stream_input(1, member(1, 500_000_000, 5000), 500_000_000),
+    ],
+    outputs,
+    now - 600_000,
+    now,
+    signer,
+  )
+}
+
+fn group_cancel_outputs() -> List<Output> {
+  let now = t0 + 15 * day
+  [
+    continuation(
+      cancelled(member(0, 500_000_000, 5000), now, 250_000_000),
+      250_000_000,
+    ),
+    continuation(
+      cancelled(member(1, 500_000_000, 5000), now, 250_000_000),
+      250_000_000,
+    ),
+    untagged(wallet(sender_key), 500_000_000),
+  ]
+}
+
+test cancel_whole_group_in_one_tx() {
+  let t = group_cancel(group_cancel_outputs(), sender_key)
+  and {
+    run(member(0, 500_000_000, 5000), Cancel, 0, t),
+    run(member(1, 500_000_000, 5000), Cancel, 1, t),
+  }
+}
+
+test cancel_group_dropping_one_continuation_fails() fail {
+  // Member 1's continuation is missing: its 250 went to the sender.
+  let now = t0 + 15 * day
+  let t = group_cancel(
+    [
+      continuation(
+        cancelled(member(0, 500_000_000, 5000), now, 250_000_000),
+        250_000_000,
+      ),
+      untagged(wallet(sender_key), 750_000_000),
+    ],
+    sender_key,
+  )
+  run(member(1, 500_000_000, 5000), Cancel, 1, t)
+}
+
+test cancel_group_by_non_sender_fails() fail {
+  let t = group_cancel(group_cancel_outputs(), recipient_key)
+  run(member(0, 500_000_000, 5000), Cancel, 0, t)
+}
+
+test script_sender_cancels_group() {
+  let dao = #"55555555555555555555555555555555555555555555555555555555"
+  let m = fn(i) {
+    StreamDatum { ..member(i, 500_000_000, 5000), sender: Script(dao) }
+  }
+  let now = t0 + 15 * day
+  let t = Transaction {
+    ..tx(
+      [stream_input(0, m(0), 500_000_000), stream_input(1, m(1), 500_000_000)],
+      [
+        continuation(cancelled(m(0), now, 250_000_000), 250_000_000),
+        continuation(cancelled(m(1), now, 250_000_000), 250_000_000),
+      ],
+      now - 600_000,
+      now,
+      recipient_key,
+    ),
+    withdrawals: [Pair(Script(dao), 0)],
+  }
+  run(m(0), Cancel, 0, t) && run(m(1), Cancel, 1, t)
+}
+
+test pause_whole_group_in_one_tx() {
+  let now = t0 + 10 * day
+  let m0 = member(0, 500_000_000, 5000)
+  let m1 = member(1, 500_000_000, 5000)
+  let t = tx(
+    [stream_input(0, m0, 500_000_000), stream_input(1, m1, 500_000_000)],
+    [
+      continuation(StreamDatum { ..m0, paused_at: Some(now) }, 500_000_000),
+      continuation(StreamDatum { ..m1, paused_at: Some(now) }, 500_000_000),
+    ],
+    now - 600_000,
+    now,
+    sender_key,
+  )
+  run(m0, Pause, 0, t) && run(m1, Pause, 1, t)
+}
+
+// ---- pause cap, and Cancel -> Pause -> Cancel ----
+
+test pause_after_end_is_capped_at_the_end() {
+  let d = base()
+  let now = t0 + 31 * day
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stream_input(0, d, d.amount)],
+      [continuation(StreamDatum { ..d, paused_at: Some(d.end_time) }, d.amount)],
+      now - 600_000,
+      now + 30 * day,
+      sender_key,
+    ),
+  )
+}
+
+test pause_after_end_at_the_upper_bound_fails() fail {
+  let d = base()
+  let now = t0 + 31 * day
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stream_input(0, d, d.amount)],
+      [
+        continuation(
+          StreamDatum { ..d, paused_at: Some(now + 30 * day) },
+          d.amount,
+        ),
+      ],
+      now - 600_000,
+      now + 30 * day,
+      sender_key,
+    ),
+  )
+}
+
+test cancel_pause_cancel_takes_nothing_earned() {
+  // The judges' sequence on an ended stream, nothing withdrawn, each step with
+  // an upper bound 30 days out. Every step leaves the holder all 1,000.
+  let d = base()
+  let far = t0 + 61 * day
+  let c1 = cancelled(d, d.end_time, 1_000_000_000)
+  let p = StreamDatum { ..c1, paused_at: Some(c1.end_time) }
+  let c2 = cancelled(p, c1.end_time, 1_000_000_000)
+  and {
+    run(
+      d,
+      Cancel,
+      0,
+      tx(
+        [stream_input(0, d, d.amount)],
+        [continuation(c1, d.amount)],
+        t0 + 31 * day,
+        far,
+        sender_key,
+      ),
+    ),
+    run(
+      c1,
+      Pause,
+      0,
+      tx(
+        [stream_input(0, c1, d.amount)],
+        [continuation(p, d.amount)],
+        t0 + 32 * day,
+        far,
+        sender_key,
+      ),
+    ),
+    run(
+      p,
+      Cancel,
+      0,
+      tx(
+        [stream_input(0, p, d.amount)],
+        [continuation(c2, d.amount)],
+        t0 + 33 * day,
+        far,
+        sender_key,
+      ),
+    ),
+    accrued(c2, t0 + 33 * day) == 1_000_000_000,
+  }
+}
+
+test cancel_pause_cancel_clawing_back_fails() fail {
+  // The last cancel tries to keep only half for the holder.
+  let d = base()
+  let far = t0 + 61 * day
+  let c1 = cancelled(d, d.end_time, 1_000_000_000)
+  let p = StreamDatum { ..c1, paused_at: Some(c1.end_time) }
+  run(
+    p,
+    Cancel,
+    0,
+    tx(
+      [stream_input(0, p, d.amount)],
+      [
+        continuation(cancelled(p, t0 + 15 * day, 500_000_000), 500_000_000),
+        untagged(wallet(sender_key), 500_000_000),
+      ],
+      t0 + 33 * day,
+      far,
+      sender_key,
+    ),
+  )
+}
+
+test cancel_mid_stream_then_again_keeps_real_earnings() {
+  // Cancel at day 1 with an upper bound at day 29: the holder's curve is the
+  // original one up to day 29. A second cancel at day 2 leaves them exactly
+  // what the original stream had earned by day 2.
+  let d = base()
+  let c1 = cancelled(d, t0 + 29 * day, accrued(d, t0 + 29 * day))
+  let day2 = t0 + 2 * day
+  let c2 = cancelled(c1, day2, accrued(c1, day2))
+  and {
+    accrued(c1, day2) == accrued(d, day2),
+    run(
+      c1,
+      Cancel,
+      0,
+      tx(
+        [stream_input(0, c1, c1.amount)],
+        [
+          continuation(c2, c2.amount),
+          untagged(wallet(sender_key), c1.amount - c2.amount),
+        ],
+        day2 - 600_000,
+        day2,
+        sender_key,
+      ),
+    ),
+  }
 }

@@ -39,6 +39,8 @@ interface D {
   end?: number;
   paused?: number | null;
   name?: string;
+  /** The split fields of the current deployment's datum: a group id (or null) and a share. Absent: the first deployment's shape. */
+  split?: { group: string | null; bps: bigint };
 }
 function datum(d: D = {}): string {
   const start = d.start ?? T0;
@@ -58,6 +60,7 @@ function datum(d: D = {}): string {
       I(BigInt(d.cliff ?? start) * 1000n),
       I(BigInt(d.end ?? start + 86_400) * 1000n),
       paused === null ? C(1) : C(0, I(BigInt(paused) * 1000n)),
+      ...(d.split ? [d.split.group === null ? C(1) : C(0, B(d.split.group)), I(d.split.bps)] : []),
     ),
   );
 }
@@ -79,6 +82,19 @@ test("decodes ints, bytes (definite and chunked), lists, maps and constructors",
   assert.deepEqual(decodePlutusData("c249010000000000000000"), { int: 2n ** 64n });
   assert.throws(() => decodePlutusData("61"), /Not Plutus data|ended/);
   assert.throws(() => decodePlutusData("zz"));
+});
+
+test("parses a split stream's group and share, and reads the first deployment's datums as unsplit", () => {
+  const group = "ab".repeat(28);
+  const d = parseStreamDatum(datum({ split: { group, bps: 3000n } }));
+  assert.equal(d.group, group);
+  assert.equal(d.shareBps, 3000);
+  const single = parseStreamDatum(datum({ split: { group: null, bps: 10_000n } }));
+  assert.equal(single.group, null);
+  assert.equal(single.shareBps, 10_000);
+  const v1 = parseStreamDatum(datum());
+  assert.equal(v1.group, null);
+  assert.equal(v1.shareBps, 10_000);
 });
 
 test("parses a stream datum the way the validator lays it out", () => {

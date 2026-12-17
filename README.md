@@ -108,13 +108,14 @@ app.
 ## Live deployment
 
 The stream contract is live on **Preview** and **Preprod**. Both networks run the same script, so the hash and the
-address are the same on each. It is also live on **Mainnet** as a beta; see [Mainnet (beta)](#mainnet-beta).
+address are the same on each. This is v2 of the contract: split streams, and Cancel and Pause capped at the stream's end. **Mainnet** still runs v1
+as a beta until its streams are migrated; see [Mainnet (beta)](#mainnet-beta).
 
 | | Value |
 |---|---|
-| Stream script hash | `5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3` |
-| Stream NFT policy ID | `5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3` (the same script mints the NFTs) |
-| Stream script address | `addr_test1wp0gn8zpzgfvavahyjds05cujc89dvxvc4r7t9fgtlpqfuc4rkaul` |
+| Stream script hash | `de97c02eec5009bfcaa4237010c3b54636259419a1ca6b14aa849c02` |
+| Stream NFT policy ID | `de97c02eec5009bfcaa4237010c3b54636259419a1ca6b14aa849c02` (the same script mints the NFTs) |
+| Stream script address | `addr_test1wr0f0spwa3gqn0725s3hqyxrk4rrvfv5rxsu56c542zfcqsdhufxu` |
 | Treasury (receives the fee) | `addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl` |
 | Protocol fee | 100 bps (1%) of every withdrawal |
 | Test token policy (tUSDM, tUSDCx, tDJED, tiUSD) | `d0e8da5e2bf496457281e83925b573a861d29d08be8a7dd6bc788b7d` |
@@ -126,7 +127,7 @@ address are the same on each. It is also live on **Mainnet** as a beta; see [Mai
 
 Explorers:
 
-- Script address on [Preview](https://preview.cardanoscan.io/address/addr_test1wp0gn8zpzgfvavahyjds05cujc89dvxvc4r7t9fgtlpqfuc4rkaul) and [Preprod](https://preprod.cardanoscan.io/address/addr_test1wp0gn8zpzgfvavahyjds05cujc89dvxvc4r7t9fgtlpqfuc4rkaul).
+- Script address on [Preview](https://preview.cardanoscan.io/address/addr_test1wr0f0spwa3gqn0725s3hqyxrk4rrvfv5rxsu56c542zfcqsdhufxu) and [Preprod](https://preprod.cardanoscan.io/address/addr_test1wr0f0spwa3gqn0725s3hqyxrk4rrvfv5rxsu56c542zfcqsdhufxu).
 - Treasury on [Preview](https://preview.cardanoscan.io/address/addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl) and [Preprod](https://preprod.cardanoscan.io/address/addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl).
 
 A Plutus validator has no separate deploy transaction: its script is attached to every transaction that uses it. Here
@@ -140,20 +141,24 @@ Every step below is a real transaction on each network. The run is recorded in
 
 | Step | What it proves | Preview | Preprod |
 |---|---|---|---|
-| Create | stream funded, its NFT pair minted | [`05246a16…`](https://preview.cardanoscan.io/transaction/05246a16e6826728d468e871f4b3f73e47b89ba2b0e85f6fb2de4876e0f0ff05) | [`0f262089…`](https://preprod.cardanoscan.io/transaction/0f2620897491d66856c62e69b95431b35299829d0264760be67d46239fb98a58) |
-| Withdraw | the NFT holder claims what has accrued, and the 1% fee goes to the treasury | [`4e7527c5…`](https://preview.cardanoscan.io/transaction/4e7527c5c836eb687a56a85d8524f39c6afcf22e8246c5dbaa50e299169286fc) | [`06ac43c2…`](https://preprod.cardanoscan.io/transaction/06ac43c24e6a543787367f40bc2188d51f3c3e1827781c5cefb2d2509bb33c69) |
-| Pause | accrual frozen | [`a744a3c7…`](https://preview.cardanoscan.io/transaction/a744a3c7d2e116f07afc066dc1fa09ccb2ca428ec8458c7b700a0af7d0efc9b3) | [`6b5ff72d…`](https://preprod.cardanoscan.io/transaction/6b5ff72dbe775ff267a289ec4f3e062fd59f79114e810ffe17176639ef20a546) |
-| Resume | schedule moved out by the time paused | [`0dfbb25e…`](https://preview.cardanoscan.io/transaction/0dfbb25e54f828bdf1673ea5dbf75257b58ea5072c6cee6b4386f5d583ca2dcc) | [`003a6924…`](https://preprod.cardanoscan.io/transaction/003a6924095d2226cef5f47c2f02472010b8fa3249ba19e1f92791cd6bfeafb6) |
-| Cancel | the earned share stays locked for the holder; the sender takes the rest | [`bfd95c7c…`](https://preview.cardanoscan.io/transaction/bfd95c7c4ad8c8b6c9460179a3b11f4c85736bfe57d8c715641fef0a36440625) | [`c04c5f8f…`](https://preprod.cardanoscan.io/transaction/c04c5f8fabb3e8297015ee7b1ae9fd17cc5db74db1f413d19703fa6e864b48d1) |
-| Transfer | the NFT is sent to another wallet (a plain payment) | [`706179c0…`](https://preview.cardanoscan.io/transaction/706179c009f64df9c07f7f7156428fe18460fb00d239704bc608c8630d4ab96e) | [`d385e3bf…`](https://preprod.cardanoscan.io/transaction/d385e3bf8b2d0b1aca4ca73816c411ed285001d0a067b965f712fc4db4793fbb) |
-| Holder withdraw | the **new** holder takes the rest; the NFT is burned | [`4cbba5a5…`](https://preview.cardanoscan.io/transaction/4cbba5a5dde75296edc9a9e47ebba1790329612b208bdc162456ac0e9be6f0dd) | [`dc37ddc9…`](https://preprod.cardanoscan.io/transaction/dc37ddc9b8db20384161201e11f54db490daa2b6d9ae734fdb8c15b2ac6f0200) |
-| Batch create | three streams and three NFTs in one transaction | [`b5399fbb…`](https://preview.cardanoscan.io/transaction/b5399fbbbf75d12f153a4a93d11d33783f516784a399726703080b0e0939b52e) | [`43e68019…`](https://preprod.cardanoscan.io/transaction/43e6801944df96f56241c45deb0cbeecd2853475a41044cb517888be6a3e3051) |
-| Batch cancel ×3 | cancel before start: each stream closes and its NFT is burned | [`04b454cf…`](https://preview.cardanoscan.io/transaction/04b454cf23520d689f6d48d8723f54db5f01b00adae27f464f9f34c58cdec5f2) [`ed012228…`](https://preview.cardanoscan.io/transaction/ed01222829ff3492a57a39bd4a37d096d1e21689bd80edd84666abbe0966a9b1) [`ca324ded…`](https://preview.cardanoscan.io/transaction/ca324ded9e6a265432fe68b5f65266c93286ffdb1b3b2ef1cf35204ee7448ca4) | [`13c3a864…`](https://preprod.cardanoscan.io/transaction/13c3a86458bc04a3a2286ade88afaf7668e42ca2eb117d60a168229a8b694556) [`62aebb9c…`](https://preprod.cardanoscan.io/transaction/62aebb9c3f1b0d8f1ee7bb203bbcd4e1b69f957569d214865b5ec518007c53a0) [`233b1dda…`](https://preprod.cardanoscan.io/transaction/233b1ddae9ce2b9d5ae54b094949f142548d832f61666723a193a33b7111957f) |
+| Create | stream funded, its NFT pair minted | [`52e1397c…`](https://preview.cardanoscan.io/transaction/52e1397c2f3440eb4c1ffbb6470c475bd6dd08f14486c935bcda9cdfab0e8efc) | [`9e5b548c…`](https://preprod.cardanoscan.io/transaction/9e5b548c3430d25fc9aef5005f4ff4865f66e7974e10a7fbc5154090edef5bbd) |
+| Withdraw | the NFT holder claims what has accrued, and the 1% fee goes to the treasury | [`62ab933e…`](https://preview.cardanoscan.io/transaction/62ab933e278a46c830ce103aed6c3f5f7affdbcefd36e8b5a4c87dbe6f53b20f) | [`b83668ee…`](https://preprod.cardanoscan.io/transaction/b83668ee092b0e2d26dcbce2c36aaf0fe4e803ed0dd5a931ee2293db4cea20be) |
+| Pause | accrual frozen | [`d78d743a…`](https://preview.cardanoscan.io/transaction/d78d743af9b8c33f87bdd390a96e6869d51ee809c3b785f5ed33eb96f1ad4ecd) | [`38238993…`](https://preprod.cardanoscan.io/transaction/38238993b6c01876ddce20c6b43008aebabd345bc4efce142b3064ad728087f3) |
+| Resume | schedule moved out by the time paused | [`f54310be…`](https://preview.cardanoscan.io/transaction/f54310befa23f04e7412b968f692e72a2e341e8632689207ab892ca0f68948cd) | [`4eb555df…`](https://preprod.cardanoscan.io/transaction/4eb555df37b056aa21c8ba27c6164f6de9c7467f08af546c36d32be48f029924) |
+| Cancel | the earned share stays locked for the holder; the sender takes the rest | [`dcc99fbf…`](https://preview.cardanoscan.io/transaction/dcc99fbf8dd90d018fd75618c92e421b6bceb1a4345e9b81f1aaff0a5c898a05) | [`6bda0239…`](https://preprod.cardanoscan.io/transaction/6bda02392f45d713bd45e00b7970f3c206150ac5fafe04807f467e10303facf0) |
+| Transfer | the NFT is sent to another wallet (a plain payment) | [`8e3809e6…`](https://preview.cardanoscan.io/transaction/8e3809e6f47656c59f6fc47c0949c262ba274590649dd3d15a74def09b857cab) | [`56522900…`](https://preprod.cardanoscan.io/transaction/56522900f434497b7e32e2536d75b044bf751a88ade6c5b049b1a987ea2256ad) |
+| Holder withdraw | the **new** holder takes the rest; the NFT is burned | [`2ebdb0b1…`](https://preview.cardanoscan.io/transaction/2ebdb0b160e52277fb5dbd678a71a2a8dfa7a777ab4ece4cf5b551ca631b09d4) | [`55f1b195…`](https://preprod.cardanoscan.io/transaction/55f1b1954c301250650b5cd91d187556349e9ed01c2120acc3aeb94b921ecc28) |
+| Batch create | three streams and three NFTs in one transaction | [`29106572…`](https://preview.cardanoscan.io/transaction/2910657267d021bdc901fe283f24df0b496e90e370292de86f3a3e7d73868f1a) | [`efaef260…`](https://preprod.cardanoscan.io/transaction/efaef26093abb127695e56631aff8c81981097ea7c237b86a5bc7da2dde07899) |
+| Batch cancel ×3 | cancel before start: each stream closes and its NFT is burned | [`74e49385…`](https://preview.cardanoscan.io/transaction/74e49385fb92f185db5e28ebd2f7a8255af00ebf8d60583425aed2524e7bda3e) [`299fb672…`](https://preview.cardanoscan.io/transaction/299fb6727af19c0ff0aa589d0743c4b490ddb5a81b7ee2c28f1d59d97742dcb6) [`496490d5…`](https://preview.cardanoscan.io/transaction/496490d54b0096163410acafd65151700b47fd54f0da17679a52338f1dadbc49) | [`659a839f…`](https://preprod.cardanoscan.io/transaction/659a839f9d60d18771773c7e32e7dd96103e2ecf78fbe39a2a6d96d095abae56) [`52998019…`](https://preprod.cardanoscan.io/transaction/52998019828462ab294cfe6d311b60a63a21bde0cf7ca8c779d0330b9dec998b) [`57fe88ce…`](https://preprod.cardanoscan.io/transaction/57fe88ceb48ee2118d08bc4375e46fac7a97a44e638bbc276a60ba585fe07624) |
+| Split create | one payment split 50/30/20 between three recipients: three streams, three NFTs, one transaction | [`b8e0dd2e…`](https://preview.cardanoscan.io/transaction/b8e0dd2e4495a6d9259aec35667dd12fd75da8520868a9bb1364dcc5d4946354) | [`5219dc6c…`](https://preprod.cardanoscan.io/transaction/5219dc6cac21269532788351dd722e83b1daa49be833f9c7caf475e1b66c1b9d) |
+| Split withdraw ×3 | each recipient withdraws their own share from their own UTxO | [`6bb78546…`](https://preview.cardanoscan.io/transaction/6bb785460df5c2c474b3197aa857e9a4a0e085bd32f29ec3ee6d36cc9fb9141e) [`fcb5741f…`](https://preview.cardanoscan.io/transaction/fcb5741f9d7632a26673046fea940d84cb80e942d15e8d8ce2a57b1a5c4f11fd) [`0dd19cee…`](https://preview.cardanoscan.io/transaction/0dd19cee76d2430f560847c7625ce6baf8bc69c049dee1d0ab88fcfff04d00ee) | [`66e4b820…`](https://preprod.cardanoscan.io/transaction/66e4b82072a9f1f8716e6b85cafb94a78c335bb50dd5e6a418e1892e1a7fcb84) [`40c566f5…`](https://preprod.cardanoscan.io/transaction/40c566f588cfbf9fcca56539242d104e46b6c1c1c2a3619b97bf93f5b5e9ef01) [`6a23a7d8…`](https://preprod.cardanoscan.io/transaction/6a23a7d80773ccf08d800d835a80a41ab408039dcdb942120f34b76e313e0cb5) |
+| Split cancel | the sender cancels the whole group in one transaction; each recipient keeps what they earned | [`0a62ad86…`](https://preview.cardanoscan.io/transaction/0a62ad86004767b296bcc54c9872758a14c86cf4ea5f071699899d561858bc35) | [`f84d1ff7…`](https://preprod.cardanoscan.io/transaction/f84d1ff773b547d475d0a5f0f439a3899a3f4fe7581784bf582b1641fbc28f7a) |
+| Split close | each holder's final withdrawal burns their NFT | [`d446cd01…`](https://preview.cardanoscan.io/transaction/d446cd0177ba34ab48ceef5a6c52d15c7453fd39da1e88536adfe0cf8be9e823) [`a03a3b16…`](https://preview.cardanoscan.io/transaction/a03a3b161115d05bc1511b5c630171bf1d4e223aabdec3baa51a42fe4ab0b5f6) [`aa9a3fc4…`](https://preview.cardanoscan.io/transaction/aa9a3fc4b997568fb450cec00046eb6c6a3918272ef4ae814caf85c76c7fca17) | [`f5756908…`](https://preprod.cardanoscan.io/transaction/f5756908e09982d6843f506d0d946fa4ad8bfd72278e240abba737f0b2f1dce6) [`39337384…`](https://preprod.cardanoscan.io/transaction/39337384a671d79b9a0befd306acedfc7cbb5766bfd030df91b9da503e916a77) [`c4c477a0…`](https://preprod.cardanoscan.io/transaction/c4c477a0764b4693c6ebc1d4f44f64424200d0913eb0c386e7dd0080a311ef41) |
 
 ### Mainnet (beta)
 
-The same script runs on mainnet, with real stablecoins. It has the same hash and NFT policy ID as the testnets; only
-the address differs, because mainnet addresses have their own prefix. The contract has **not been audited**, so keep
+Mainnet runs **v1** of the script, with real stablecoins: no split streams, and without the Cancel cap that v2 adds.
+It moves to v2 when its streams are migrated. The contract has **not been audited**, so keep
 mainnet amounts small. The parameters are recorded in [`off-chain/deployments/mainnet.json`](off-chain/deployments/mainnet.json).
 
 | | Value |

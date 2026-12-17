@@ -80,6 +80,28 @@ const { txHashes, streamIds } = await hf.createBatch(
 );`,
   },
   {
+    id: "split",
+    label: "Split payment",
+    intro:
+      "One payment streamed to up to 3 recipients, each with their own share, stream and NFT, in one transaction. Each recipient withdraws on their own; the sender pauses, resumes or cancels the whole group at once.",
+    code: `const { groupId, streamIds, amounts } = await hf.createSplit({
+  token: "USDM",
+  amount: "3000",              // the whole payment
+  end: { days: 30 },
+  name: "Design sprint",
+  recipients: [
+    { address: "addr_test1qa…", share: 50 },
+    { address: "addr_test1qb…", share: 30 },
+    { address: "addr_test1qc…", share: 20 },   // percentages, at most 2 decimals, adding up to 100
+  ],
+});
+// amounts, in base units: 1,500 / 900 / 600 USDM. Any rounding remainder goes to the first recipient.
+
+const group = await hf.getGroup(groupId);       // each member with its holder, accrued and claimable
+await hf.pauseGroup(groupId);                   // one transaction for every share
+await hf.cancelGroup(groupId);                  // each recipient keeps exactly what they earned`,
+  },
+  {
     id: "templates",
     label: "Templates",
     intro: "Ready-made schedules for the common cases: a monthly salary, vesting with a cliff, and a grant.",
@@ -343,6 +365,7 @@ export function DocsView() {
                 [<C key="c">{"hf.list({ recipient })"}</C>, "The streams paying an address: the NFTs it holds"],
                 [<C key="c">{"hf.list({ sender })"}</C>, "The streams an address funds"],
                 [<C key="c">hf.list()</C>, "Every live stream of the deployment"],
+                [<C key="c">hf.getGroup(groupId)</C>, <>A split stream&apos;s live members, largest share first, each a <C>HyperStream</C> with <C>group</C> and <C>shareBps</C></>],
               ]}
             />
             <p>
@@ -363,12 +386,14 @@ export function DocsView() {
               rows={[
                 [<C key="c">hf.create(spec)</C>, "Sender", <>One stream. Returns <C>streamId</C> and <C>nft</C> too.</>],
                 [<C key="c">hf.createBatch(spec, onProgress?)</C>, "Sender", "Many streams, five per transaction, signed in turn."],
+                [<C key="c">hf.createSplit(spec)</C>, "Sender", "One payment split between up to 3 recipients by percentage: a stream and NFT each, one transaction."],
                 [<C key="c">hf.templates.*</C>, "Sender", "monthlySalary, vesting, grant."],
                 [<C key="c">hf.withdraw(id | ids)</C>, "Holder", "Pays what has accrued, less 1%. The last withdrawal burns the NFT."],
                 [<C key="c">hf.pause(id)</C>, "Sender", "Freezes accrual."],
                 [<C key="c">hf.resume(id)</C>, "Sender", "Restarts it. The schedule moves out by the time paused."],
                 [<C key="c">hf.cancel(id)</C>, "Sender", "Refunds what hasn't accrued. What has accrued stays, fully vested, for the holder."],
                 [<C key="c">hf.transfer(id, to)</C>, "Holder", "Sends the NFT, and the rest of the stream with it."],
+                [<C key="c">hf.pauseGroup / resumeGroup / cancelGroup(groupId)</C>, "Sender", "The same, for every live share of a split, in one transaction."],
               ]}
             />
           </Section>

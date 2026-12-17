@@ -27,6 +27,8 @@ const base: Stream = {
   cliffTime: t0,
   endTime: t0 + 30n * day,
   pausedAt: null,
+  group: null,
+  shareBps: 10_000,
 };
 
 const datum = (s: Stream, label?: string) => serializeData(stateJson(defaultMetadata(s, label), 1n, s), "JSON");

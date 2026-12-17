@@ -30,6 +30,10 @@ import {
   type UTxO,
 } from "@meshsdk/core";
 
+import { splitAmounts } from "./split";
+
+export { MAX_SPLIT, splitAmounts } from "./split";
+
 /**
  * Transaction builders for the `stream` validator (on-chain/validators/stream.ak, spec/stream.md), for the browser.
  *
@@ -48,8 +52,10 @@ export const USER_LABEL = "000de140";
 
 /** One stream as its datum holds it. */
 export type OnchainStream = {
-  /** Payment key hash of the sender (authorizes Cancel, Pause, Resume). */
+  /** Hash of the sender's credential (authorizes Cancel, Pause, Resume): a payment key hash unless `senderIsScript`. */
   senderKeyHash: string;
+  /** Set when the sender is a script (a multisig or DAO authorizing by withdraw-0). */
+  senderIsScript?: true;
   /** The stream's 28-byte id (hex): names its NFT pair. */
   nft: string;
   tokenPolicy: string;
@@ -60,6 +66,10 @@ export type OnchainStream = {
   cliffTime: bigint;
   endTime: bigint;
   pausedAt: bigint | null;
+  /** The split stream this stream is one share of (`groupId(seed)`), or null for a single stream or a batch. */
+  group: string | null;
+  /** This stream's share of its group in basis points (10000 = 100%); 10000 when `group` is null. */
+  shareBps: number;
 };
 
 /** A stream UTxO read from the chain, with the CIP-68 fields it carries. */
@@ -72,7 +82,7 @@ export type StreamUtxo = {
 };
 
 /** What a new stream needs; its id comes from the seed it is minted with. */
-export type NewOnchainStream = Omit<OnchainStream, "nft" | "pausedAt"> & {
+export type NewOnchainStream = Omit<OnchainStream, "nft" | "pausedAt" | "senderIsScript" | "group" | "shareBps"> & {
   /** Who receives the user token (the NFT), in bech32. */
   recipient: string;
   /** The NFT's name, shown by wallets. */
@@ -93,6 +103,13 @@ export function nftId(seed: { txHash: string; outputIndex: number }, i = 0): str
     return n.toString(16).padStart(2, "0");
   };
   return bytesToHex(blake2b(hexToBytes(byte(i) + byte(seed.outputIndex) + seed.txHash), { dkLen: 28 }));
+}
+
+/** A split stream's group id: blake2b_224 of [index, tx id] (a stream id's preimage without the stream byte). */
+export function groupId(seed: { txHash: string; outputIndex: number }): string {
+  const i = seed.outputIndex;
+  if (!Number.isInteger(i) || i < 0 || i > 255) throw new Error("Seed index must be 0..255");
+  return bytesToHex(blake2b(hexToBytes(i.toString(16).padStart(2, "0") + seed.txHash), { dkLen: 28 }));
 }
 
 export const refName = (id: string) => REF_LABEL + id;
@@ -118,7 +135,7 @@ export function streamScript(builder: TxBuilder, compiledCode: string, treasury:
 
 export function streamJson(s: OnchainStream) {
   return conStr0([
-    conStr0([byteString(s.senderKeyHash)]),
+    (s.senderIsScript ? conStr1 : conStr0)([byteString(s.senderKeyHash)]),
     byteString(s.nft),
     byteString(s.tokenPolicy),
     byteString(s.tokenName),
@@ -127,6 +144,8 @@ export function streamJson(s: OnchainStream) {
     integer(s.cliffTime),
     integer(s.endTime),
     s.pausedAt === null ? conStr1([]) : conStr0([integer(s.pausedAt)]),
+    s.group === null ? conStr1([]) : conStr0([byteString(s.group)]),
+    integer(s.shareBps),
   ]);
 }
 
@@ -180,12 +199,14 @@ export function parseStream(utxo: UTxO): StreamUtxo {
   const st = normalize(deserializeDatum<any>(utxo.output.plutusData)) as any;
   const f = st.fields[2].fields;
   const paused = f[8];
+  const group = f[9];
   return {
     utxo,
     metadata: st.fields[0],
     version: BigInt(st.fields[1].int),
     stream: {
       senderKeyHash: f[0].fields[0].bytes,
+      ...(f[0].constructor === 1 ? { senderIsScript: true as const } : {}),
       nft: f[1].bytes,
       tokenPolicy: f[2].bytes,
       tokenName: f[3].bytes,
@@ -194,6 +215,8 @@ export function parseStream(utxo: UTxO): StreamUtxo {
       cliffTime: BigInt(f[6].int),
       endTime: BigInt(f[7].int),
       pausedAt: paused.constructor === 0 ? BigInt(paused.fields[0].int) : null,
+      group: group.constructor === 0 ? group.fields[0].bytes : null,
+      shareBps: Number(f[10].int),
     },
   };
 }
@@ -212,6 +235,14 @@ export const feeOn = (payout: bigint, feeBps: number) => (payout * BigInt(feeBps
 
 export const unitOf = (s: OnchainStream) => s.tokenPolicy + s.tokenName;
 export const lockedIn = (s: OnchainStream, u: UTxO) => BigInt(u.output.amount.find((a) => a.unit === unitOf(s))?.quantity ?? "0");
+
+// ---------------------------------------------------------------- split streams
+
+/** A split stream: one payment of `total`, streamed to up to 3 recipients on one schedule. */
+export type NewSplit = Omit<NewOnchainStream, "recipient" | "amount" | "label"> & {
+  total: bigint;
+  recipients: { recipient: string; shareBps: number; label: string }[];
+};
 
 const json = (content: object) => ({ type: "JSON" as const, content });
 
@@ -283,20 +314,55 @@ export class StreamContract {
     return out;
   }
 
+  /** The live members of a split stream, largest share first. */
+  async group(id: string): Promise<StreamUtxo[]> {
+    return (await this.streams())
+      .filter((su) => su.stream.group === id)
+      .sort((a, b) => b.stream.shareBps - a.stream.shareBps || (a.stream.nft < b.stream.nft ? -1 : 1));
+  }
+
   /** Create streams in one transaction (batch payroll): each funded at the script with its reference token, its user token to its recipient. */
   async create(streams: NewOnchainStream[]): Promise<{ built: BuiltTx; ids: string[] }> {
     if (streams.length === 0) throw new Error("No streams to create");
     if (streams.length > 255) throw new Error("At most 255 streams per transaction");
+    const { built, ids } = await this.mintStreams(streams, null);
+    return { built, ids };
+  }
+
+  /**
+   * Create a split stream: one payment of `total` to up to 3 recipients, each with their own share, NFT and stream
+   * UTxO, in one transaction. Refuses a recipient named twice.
+   */
+  async createSplit(split: NewSplit): Promise<{ built: BuiltTx; ids: string[]; group: string; amounts: bigint[] }> {
+    const amounts = splitAmounts(split.total, split.recipients.map((r) => r.shareBps));
+    const seen = new Set<string>();
+    for (const r of split.recipients) {
+      const a = deserializeAddress(r.recipient);
+      const cred = a.pubKeyHash || a.scriptHash;
+      if (seen.has(cred)) throw new Error("A recipient appears twice in the split.");
+      seen.add(cred);
+    }
+    const { recipients, total: _total, ...shared } = split;
+    const { built, ids, group } = await this.mintStreams(
+      recipients.map((r, i) => ({ ...shared, recipient: r.recipient, label: r.label, amount: amounts[i]! })),
+      recipients.map((r) => r.shareBps),
+    );
+    return { built, ids, group: group!, amounts };
+  }
+
+  /** Mint `streams` from one seed: a batch (`shares` null) or a split group with those shares. */
+  private async mintStreams(streams: NewOnchainStream[], shares: number[] | null): Promise<{ built: BuiltTx; ids: string[]; group: string | null }> {
     // One spent wallet UTxO seeds every NFT id of the batch.
     const seed = (await this.walletUtxos()).find((u) => u.input.outputIndex <= 255);
     if (!seed) throw new Error("This wallet has no UTxO to seed the stream NFTs. Fund it with some ada first.");
     const ids = streams.map((_, i) => nftId(seed.input, i));
+    const group = shares ? groupId(seed.input) : null;
     const parts: TxPart[] = [spend.pubKey({ utxo: seed })];
     const minted: Record<string, bigint> = {};
     streams.forEach((n, i) => {
       const id = ids[i]!;
       const { recipient, label, ...fields } = n;
-      const s: OnchainStream = { ...fields, nft: id, pausedAt: null };
+      const s: OnchainStream = { ...fields, nft: id, pausedAt: null, group, shareBps: shares ? shares[i]! : 10_000 };
       minted[refName(id)] = 1n;
       minted[userName(id)] = 1n;
       parts.push(
@@ -310,7 +376,7 @@ export class StreamContract {
       );
     });
     parts.push(mint.plutus({ script: this.plutus, redeemer: { data: json(mintStreams(seed, streams.length)) }, assets: minted }));
-    return { built: await this.builder.build(parts, { payer: this.payer }), ids };
+    return { built: await this.builder.build(parts, { payer: this.payer }), ids, group };
   }
 
   private async walletUtxos(): Promise<UTxO[]> {
@@ -360,36 +426,45 @@ export class StreamContract {
   }
 
   /**
-   * The sender stops the stream at `until`. What the holder earned stays locked for them; the sender gets the rest.
-   * With nothing owed the stream closes (and if this wallet holds the NFT, it is burned too).
+   * The sender stops each stream at `until`, in one transaction (one stream, or every member of a split). What each
+   * holder earned stays locked for them; the sender gets the rest. A stream with nothing owed closes (and if this
+   * wallet holds its NFT, that is burned too).
    */
-  async cancel(su: StreamUtxo, from: number, until: number): Promise<BuiltTx> {
-    const { utxo: u, stream: s } = su;
-    // The validator caps Cancel's `now` at the end and at the pause; the continuation's datum must use the same `now`.
-    let now = BigInt(until) < s.endTime ? BigInt(until) : s.endTime;
-    if (s.pausedAt !== null && s.pausedAt < now) now = s.pausedAt;
-    const withdrawn = s.amount - lockedIn(s, u);
-    const vested = accrued(s, now);
-    const owed = vested - withdrawn;
-    const parts: TxPart[] = [
-      spend.plutus({ utxo: u, script: this.plutus, redeemer: { data: json(REDEEMER.Cancel) } }),
-      validity({ from, until }),
-      guard.pubKey({ keyHash: s.senderKeyHash }),
-    ];
-    if (owed <= 0n) {
-      const nft = this.nftIn(await this.walletUtxos(), s);
-      if (nft) parts.push(spend.pubKey({ utxo: nft }));
-      parts.push(this.burn(nft ? [refName(s.nft), userName(s.nft)] : [refName(s.nft)]));
-    } else {
-      const next: OnchainStream = { ...s, amount: vested, endTime: now, pausedAt: null };
-      parts.push(this.continuation(su, next, owed));
+  async cancel(streams: StreamUtxo | StreamUtxo[], from: number, until: number): Promise<BuiltTx> {
+    const list = Array.isArray(streams) ? streams : [streams];
+    if (list.length === 0) throw new Error("No streams picked.");
+    const wallet = await this.walletUtxos();
+    const parts: TxPart[] = [validity({ from, until }), ...this.senderAuth(list)];
+    const burns: string[] = [];
+    for (const su of list) {
+      const { utxo: u, stream: s } = su;
+      // The validator caps Cancel's `now` at the end and at the pause; the continuation's datum must use the same `now`.
+      let now = BigInt(until) < s.endTime ? BigInt(until) : s.endTime;
+      if (s.pausedAt !== null && s.pausedAt < now) now = s.pausedAt;
+      const withdrawn = s.amount - lockedIn(s, u);
+      const vested = accrued(s, now);
+      const owed = vested - withdrawn;
+      parts.push(spend.plutus({ utxo: u, script: this.plutus, redeemer: { data: json(REDEEMER.Cancel) } }));
+      if (owed <= 0n) {
+        const nft = this.nftIn(wallet, s);
+        if (nft) parts.push(spend.pubKey({ utxo: nft }));
+        burns.push(refName(s.nft), ...(nft ? [userName(s.nft)] : []));
+      } else {
+        const next: OnchainStream = { ...s, amount: vested, endTime: now, pausedAt: null };
+        parts.push(this.continuation(su, next, owed));
+      }
     }
+    if (burns.length > 0) parts.push(this.burn(burns));
     return this.builder.build(parts, { payer: this.payer });
   }
 
-  /** Freeze accrual at `until`, on each stream, in one transaction. */
+  /** Freeze accrual at `until` (capped at the end, as the validator does), on each stream, in one transaction. */
   pause(list: StreamUtxo[], from: number, until: number): Promise<BuiltTx> {
-    return this.carry(list.map((su) => [su, { ...su.stream, pausedAt: BigInt(until) }] as const), REDEEMER.Pause, from, until);
+    const next = list.map((su) => {
+      const at = BigInt(until) < su.stream.endTime ? BigInt(until) : su.stream.endTime;
+      return [su, { ...su.stream, pausedAt: at }] as const;
+    });
+    return this.carry(next, REDEEMER.Pause, from, until);
   }
 
   /** Restart at `from`: each schedule moves out by the time paused. */
@@ -417,16 +492,23 @@ export class StreamContract {
 
   private carry(list: (readonly [StreamUtxo, OnchainStream])[], redeemer: object, from: number, until: number) {
     if (list.length === 0) throw new Error("No streams picked.");
-    const parts: TxPart[] = [validity({ from, until })];
-    const signers = new Set<string>();
+    const parts: TxPart[] = [validity({ from, until }), ...this.senderAuth(list.map(([su]) => su))];
     for (const [su, next] of list) {
-      signers.add(su.stream.senderKeyHash);
       parts.push(
         spend.plutus({ utxo: su.utxo, script: this.plutus, redeemer: { data: json(redeemer) } }),
         this.continuation(su, next, lockedIn(su.stream, su.utxo)),
       );
     }
-    for (const keyHash of signers) parts.push(guard.pubKey({ keyHash }));
     return this.builder.build(parts, { payer: this.payer });
+  }
+
+  /** Each key sender signs. A script sender (multisig, DAO) authorizes with its own withdraw-0, which this app can't build. */
+  private senderAuth(list: StreamUtxo[]): TxPart[] {
+    const keys = new Set<string>();
+    for (const { stream: s } of list) {
+      if (s.senderIsScript) throw new Error("This stream's sender is a script (a multisig or DAO): act on it from that script's own tool.");
+      keys.add(s.senderKeyHash);
+    }
+    return [...keys].map((keyHash) => guard.pubKey({ keyHash }));
   }
 }

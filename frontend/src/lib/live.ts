@@ -99,6 +99,8 @@ export function toStream(
     cancelledAt: cancel ? cancel[1].time : null,
     nft: { policyId: ctx.policyId, assetName: userName(s.nft), burned: false },
     batch: ctx.batch,
+    group: s.group,
+    shareBps: s.shareBps,
     events,
   };
 }

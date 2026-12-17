@@ -39,6 +39,10 @@ export interface Stream {
   nft: { policyId: string; assetName: string; burned: boolean };
   /** Created with other streams in one transaction: that transaction. */
   batch: string | null;
+  /** One share of a split stream: the group's id (its members share token, sender and schedule). Null otherwise. */
+  group: string | null;
+  /** Its share of the group in basis points (10000 = 100%); 10000 for a stream that isn't split. */
+  shareBps: number;
   events: StreamEvent[];
 }
 

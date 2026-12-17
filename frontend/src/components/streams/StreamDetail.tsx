@@ -18,6 +18,7 @@ import { amt, clock, dayMonthYear, ratePerDay, weekdayDayMonth, withUnit } from 
 import { useNow, useStore } from "@/lib/store";
 import { dayOf, feeOn, locked, nftLabel, ratePerDayRaw, role, roles, state, streamed, unstreamed, withdrawable, type Stream } from "@/lib/stream";
 import { PriceCard } from "./PriceCard";
+import { SplitGroup } from "./SplitGroup";
 import { STATE_CHIP } from "./StreamList";
 import s from "./Streams.module.css";
 import { ShareStream } from "@/components/public/ShareStream";
@@ -86,6 +87,7 @@ function Detail({ m }: { m: Stream }) {
       <div className={r.cols}>
         <div className={r.col}>
           <StreamTicket stream={m} busy={busy === m.id} actions={<Actions m={m} />} />
+          {m.group && <SplitGroup m={m} />}
           <Ledger m={m} />
         </div>
         <div className={r.col}>

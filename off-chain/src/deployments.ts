@@ -26,10 +26,15 @@ export type Deployment = {
   beta: boolean;
 };
 
-const SCRIPT_HASH = "5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3";
+// v2 (split streams, Cancel and Pause capped at the end): on the testnets.
+const SCRIPT_HASH = "de97c02eec5009bfcaa4237010c3b54636259419a1ca6b14aa849c02";
 const TESTNET_TREASURY =
   "addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl";
-const TESTNET_ADDRESS = "addr_test1wp0gn8zpzgfvavahyjds05cujc89dvxvc4r7t9fgtlpqfuc4rkaul";
+const TESTNET_ADDRESS = "addr_test1wr0f0spwa3gqn0725s3hqyxrk4rrvfv5rxsu56c542zfcqsdhufxu";
+
+// v1, still the mainnet beta's until its streams are migrated. A build of this validator refuses it
+// (BLUEPRINT_MISMATCH), and a release refuses to publish while any network is behind.
+const MAINNET_V1_HASH = "5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3";
 
 export const DEPLOYMENTS: Readonly<Record<Network, Deployment>> = {
   preview: {
@@ -53,7 +58,7 @@ export const DEPLOYMENTS: Readonly<Record<Network, Deployment>> = {
   mainnet: {
     network: "mainnet",
     networkId: 1,
-    scriptHash: SCRIPT_HASH,
+    scriptHash: MAINNET_V1_HASH,
     scriptAddress: "addr1w90gn8zpzgfvavahyjds05cujc89dvxvc4r7t9fgtlpqfucwtzpn6",
     treasury:
       "addr1q9euecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumks9rafmq",

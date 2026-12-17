@@ -22,11 +22,12 @@ const I = (d: ReactNode) => (
  * without their own entry light up the entry they belong to (`also`): templates start a stream, the calendar is a view
  * of the streams, and admin's batch pause / resume is reached from the Sent streams.
  */
-const NAV: { href: string; label: string; also?: string[]; icon: ReactNode }[][] = [
+const NAV: { href: string; label: string; short?: string; also?: string[]; icon: ReactNode }[][] = [
   [
-    { href: "/dashboard", label: "Dashboard", icon: I(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11h14V9" /></>) },
+    { href: "/dashboard", label: "Dashboard", short: "Home", icon: I(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11h14V9" /></>) },
     { href: "/claim", label: "Claim", icon: I(<><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>) },
-    { href: "/create", label: "New stream", also: ["/templates"], icon: I(<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>) },
+    { href: "/create", label: "New stream", short: "Create", also: ["/templates"], icon: I(<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>) },
+    { href: "/split", label: "Split Streams", short: "Split", icon: I(<><path d="M4 12h6" /><path d="M10 12c3 0 4-6 8-6h2" /><path d="M10 12c3 0 4 6 8 6h2" /><path d="M10 12h10" /></>) },
     { href: "/payroll", label: "Payroll", icon: I(<><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14c2 .8 3 3 3 6" /></>) },
     { href: "/streams", label: "Streams", also: ["/calendar", "/admin"], icon: I(<><path d="M3 8c3-3 6 3 9 0s6 3 9 0" /><path d="M3 14c3-3 6 3 9 0s6 3 9 0" /></>) },
   ],
@@ -132,7 +133,16 @@ export function Sidebar() {
                 onMouseEnter={(e) => moveTo(e.currentTarget)}
               >
                 {n.icon}
-                <span className={`${a.navText} ${a.label}`}>{n.label}</span>
+                <span className={`${a.navText} ${a.label}`}>
+                  {n.short ? (
+                    <>
+                      <span className={a.navLong}>{n.label}</span>
+                      <span className={a.navShort}>{n.short}</span>
+                    </>
+                  ) : (
+                    n.label
+                  )}
+                </span>
               </Link>
             ))}
           </div>

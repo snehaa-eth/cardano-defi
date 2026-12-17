@@ -56,6 +56,7 @@ await hf.withdraw(mine.map((s) => s.id));
 |---|---|
 | `hf.create(spec)` | One stream. Returns `{ txHash, streamId, nft, costs }`. |
 | `hf.createBatch({ token, duration, recipients: [{ address, amount, name? }] }, onProgress?)` | Batch payroll: 5 streams per transaction. A longer list is split, and each part is signed, submitted and confirmed in turn. `hf.batchSize(n)` says how many signatures that takes. |
+| `hf.createSplit({ token, amount, end, recipients: [{ address, share }] })` | A split stream: one payment shared between up to 3 recipients by percentage (`share: 50`, at most 2 decimals, adding up to 100). Each gets their own stream and NFT, in one transaction; any rounding remainder goes to the first. Returns `{ txHash, groupId, streamIds, amounts, costs }`. |
 | `hf.templates.monthlySalary / vesting / grant` | Ready-made schedules. |
 
 ### Manage
@@ -68,11 +69,13 @@ await hf.withdraw(mine.map((s) => s.id));
 | `hf.cancel(id)` | sender | Refunds what hasn't accrued. What has stays in the stream, fully vested, for the holder. |
 | `hf.transfer(id, to)` | NFT holder | Sends the NFT, and with it the stream. |
 
-Each builds, checks, signs and submits, and returns `{ txHash, costs }`.
+Each builds, checks, signs and submits, and returns `{ txHash, costs }`. For a split stream, `hf.pauseGroup(groupId)`,
+`hf.resumeGroup(groupId)` and `hf.cancelGroup(groupId)` act on every live share in one transaction; each recipient
+still withdraws their own share with `hf.withdraw(id)`.
 
 ### Read
 
-`hf.get(id)` gives a `HyperStream`; `hf.list({ recipient })`, `hf.list({ sender })` and `hf.list()` give several. A
+`hf.get(id)` gives a `HyperStream`; `hf.getGroup(groupId)` a split stream's live members, largest share first; `hf.list({ recipient })`, `hf.list({ sender })` and `hf.list()` give several. A
 `HyperStream` has `holder`, `accrued(now?)`, `claimable(now?)`, `claimableNow()`, `ratePerSecond()`, `withdrawn`,
 `locked`, `status` (`"scheduled"`, `"cliff"`, `"streaming"`, `"paused"` or `"ended"`) and `format(units)`, all worked out
 exactly as the validator does.

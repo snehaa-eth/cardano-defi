@@ -199,6 +199,8 @@ function CreateForm() {
     cancelledAt: null,
     nft: { policyId: script?.hash ?? "", assetName: "", burned: false },
     batch: null,
+    group: null,
+    shareBps: 10_000,
     events: [],
   };
 

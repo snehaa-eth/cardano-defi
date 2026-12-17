@@ -35,6 +35,18 @@ export interface NewStream {
   cliff: number;
 }
 
+/** A split stream to create: one payment of `total`, streamed to up to 3 recipients on one schedule. */
+export interface NewSplit {
+  name: string;
+  token: StreamToken;
+  total: bigint;
+  start: number;
+  end: number;
+  cliff: number;
+  /** Shares in basis points (5000 = 50%), summing to 10000. */
+  recipients: { address: string; shareBps: number }[];
+}
+
 export type ConnectedWallet = Omit<WalletSession, "balances">;
 
 export interface LastTx {
@@ -87,11 +99,14 @@ interface Store {
   withdraw: (id: string) => Promise<void>;
   /** Every withdrawable stream in one transaction (up to 5). */
   withdrawAll: (ids: string[]) => Promise<void>;
-  cancel: (id: string) => Promise<void>;
+  /** One stream, or every live member of a split stream, in one transaction. */
+  cancel: (ids: string | string[]) => Promise<void>;
   pause: (ids: string[]) => Promise<void>;
   resume: (ids: string[]) => Promise<void>;
   /** Lock the deposits and mint the NFTs; resolves to the new streams' ids once the transaction lands. */
   create: (items: NewStream[], batch?: boolean) => Promise<string[]>;
+  /** Lock one payment split between up to 3 recipients, each with their own stream and NFT; resolves to their ids. */
+  createSplit: (split: NewSplit) => Promise<string[]>;
   /** The server faucet for the test stablecoins: on when the frontend has a faucet key. */
   faucet: boolean;
   /** Whole tokens of each per claim. */
@@ -510,9 +525,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       lastTx,
       withdraw: (id) => withdrawIds(id, [id]),
       withdrawAll: (ids) => withdrawIds("all", ids),
-      cancel: async (id) => {
+      cancel: async (idOrIds) => {
+        const ids = Array.isArray(idOrIds) ? idOrIds : [idOrIds];
         const t = nowMs();
-        await transact(id, "Cancel", (c) => c.cancel(pick([id])[0]!, t - 60_000, t + 120_000), event("cancel", "Stopped by the sender · unstreamed refunded, earned share stays claimable"));
+        await transact(
+          ids.length > 1 ? "admin" : ids[0]!,
+          ids.length > 1 ? `Cancel ${ids.length} streams` : "Cancel",
+          (c) => c.cancel(pick(ids), t - 60_000, t + 120_000),
+          event("cancel", "Stopped by the sender · unstreamed refunded, earned share stays claimable"),
+        );
       },
       pause: async (ids) => {
         const t = nowMs();
@@ -545,6 +566,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ids = made.ids;
           return made.built;
         }, event("created", items.length > 1 ? `Created in a payroll batch of ${items.length} · Stream NFTs minted` : "Deposit locked · Stream NFT minted"));
+        return ids;
+      },
+      createSplit: async (split) => {
+        const w = walletRef.current;
+        if (!w) throw new Error("Connect a wallet to sign.");
+        const lv = await live();
+        const n = netRef.current;
+        let ids: string[] = [];
+        await transact("create", `Create a ${split.recipients.length}-way split`, async (c) => {
+          const made = await c.createSplit({
+            senderKeyHash: w.keyHash,
+            tokenPolicy: lv.tokenUnit(split.token, n).policy,
+            tokenName: lv.tokenUnit(split.token, n).name,
+            total: split.total,
+            startTime: BigInt(split.start) * 1000n,
+            cliffTime: BigInt(split.cliff) * 1000n,
+            endTime: BigInt(split.end) * 1000n,
+            recipients: split.recipients.map((r) => ({
+              recipient: r.address,
+              shareBps: r.shareBps,
+              label: `${split.name} · ${r.shareBps / 100}%`.slice(0, 60),
+            })),
+          });
+          ids = made.ids;
+          return made.built;
+        }, event("created", `Split ${split.recipients.length} ways · each recipient's Stream NFT minted`));
         return ids;
       },
       // The faucet hands out test tokens: never on mainnet.

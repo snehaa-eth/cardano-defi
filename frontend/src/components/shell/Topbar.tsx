@@ -7,7 +7,7 @@ import a from "./AppShell.module.css";
 import { ConnectControl } from "./ConnectControl";
 import { FaucetButton } from "./FaucetButton";
 
-const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "New stream", templates: "Templates", payroll: "Payroll", admin: "Admin", claim: "Claim", calendar: "Calendar", nft: "NFT" };
+const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "New stream", templates: "Templates", payroll: "Payroll", split: "Split Streams", admin: "Admin", claim: "Claim", calendar: "Calendar", nft: "NFT" };
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 

@@ -37,6 +37,10 @@ export interface DatumStream {
   cliffTime: bigint;
   endTime: bigint;
   pausedAt: bigint | null;
+  /** The split stream it is one share of, or null. */
+  group: string | null;
+  /** Its share of the group in basis points; 10000 when not split. */
+  shareBps: number;
   /** The CIP-68 metadata `name`, if any. */
   name: string | null;
 }
@@ -86,6 +90,8 @@ export function parseStreamDatum(cborHex: string): DatumStream {
   const f = constr(st.fields[2], "stream").fields;
   const sender = constr(f[0], "sender");
   const paused = constr(f[8], "paused_at");
+  // Streams of the first deployment have no group or share fields: read them as unsplit.
+  const group = f[9] === undefined ? null : constr(f[9], "group");
   return {
     senderKeyHash: bytes(sender.fields[0], "sender"),
     senderIsScript: sender.constructor === 1,
@@ -97,6 +103,8 @@ export function parseStreamDatum(cborHex: string): DatumStream {
     cliffTime: int(f[6], "cliff_time"),
     endTime: int(f[7], "end_time"),
     pausedAt: paused.constructor === 0 ? int(paused.fields[0], "paused_at") : null,
+    group: group && group.constructor === 0 ? bytes(group.fields[0], "group") : null,
+    shareBps: f[10] === undefined ? 10_000 : Number(int(f[10], "share_bps")),
     name: st.fields[0] ? metadataName(st.fields[0]) : null,
   };
 }
@@ -334,6 +342,8 @@ export async function loadPublicStream(
       cancelledAt: cancel ? cancel.time : null,
       nft: { policyId, assetName: USER_LABEL + id, burned: last.after === null },
       batch: null,
+      group: d.group,
+      shareBps: d.shareBps,
       events: uiEvents,
     };
 

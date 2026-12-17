@@ -1,4 +1,4 @@
-# Stream: per-second token streaming (v1)
+# Stream: per-second token streaming (v2: split streams)
 
 A sender locks a deposit at the `stream` validator. It accrues linearly between `start_time` and `end_time` to whoever
 holds the stream's NFT. The holder withdraws whatever has accrued, at any time. 1% of each payout goes to the protocol
@@ -18,7 +18,9 @@ Composed from [contracts-library](https://github.com/input-output-hk/contracts-l
 
 ## Assets
 
-- **The streamed asset** (`token_policy`, `token_name`): any one native asset, or ada (`""`, `""`). One per stream.
+- **The streamed asset** (`token_policy`, `token_name`): any one native asset. One per stream. The validator would
+  accept ada (`""`, `""`), but it counts every lovelace in the UTxO as streamed, so the ledger's minimum ada would be
+  paid out with it: the SDK and the app refuse ada streams.
   The validator keeps no list of allowed assets: it streams whatever the datum names. The app offers USDM, USDCx,
   DJED and iUSD (test tokens from its faucet on Preview and Preprod).
 - **The stream NFT**, a CIP-68 pair under this script's own policy (the policy id is the script hash), named by the
@@ -50,6 +52,8 @@ token's UTxO:
 | `stream.amount` | the deposit, in the asset's base units |
 | `stream.start_time`, `cliff_time`, `end_time` | the schedule, `start ≤ cliff ≤ end`, `start < end` |
 | `stream.paused_at` | `None` while streaming, `Some(t)` while paused |
+| `stream.group` | `Some(group_id)` when the stream is one share of a split stream, `None` otherwise. Carried over unchanged |
+| `stream.share_bps` | the stream's share of its group in basis points (10000 = 100%); 10000 when `group = None`. Carried over unchanged |
 
 **Accrual.** `t' = min(t, paused_at)`. `accrued(t) = 0` if `t' < cliff_time`, else
 `vested_quantity(amount, start_time, end_time, t')`, which is `floor(amount × (t' − start) / (end − start))`, clamped
@@ -62,7 +66,7 @@ of the asset in the UTxO. So Withdraw leaves the datum unchanged.
 |---|---|---|---|
 | `Withdraw` | holder | validity lower bound | `now ≥ start_time`. `claim = accrued(now) − withdrawn > 0`. The treasury gets `floor(claim × fee_bps / 10000)`. If `amount − accrued(now) > 0`, a continuation keeps it. Otherwise the stream closes, and the reference and user tokens are both burned. |
 | `Cancel` | sender | validity upper bound, capped at `end_time` and at `paused_at` if paused | `owed = accrued(now) − withdrawn`. If `owed ≤ 0` the stream closes and its reference token is burned. Otherwise the continuation has `amount = accrued(now)`, `end_time = now`, `paused_at = None` and holds at least `owed`: fully vested, so the holder can withdraw it at any time. The sender takes the rest. |
-| `Pause` | sender | validity upper bound | requires `paused_at = None`. The continuation has `paused_at = Some(now)` and keeps the whole locked quantity. |
+| `Pause` | sender | validity upper bound, capped at `end_time` | requires `paused_at = None`. The continuation has `paused_at = Some(now)` and keeps the whole locked quantity. |
 | `Resume` | sender | validity lower bound | requires `paused_at = Some(p)`. `shift = max(0, now − p)`. The continuation moves `start`, `cliff` and `end` out by `shift`, sets `paused_at = None`, and keeps the whole locked quantity. Accrued is unchanged. |
 
 Each bound is the one that favours the holder. The holder's withdraw uses the earliest possible time, and the sender's
@@ -79,8 +83,30 @@ sender named in its datum can spend it.
 
 | | rule |
 |---|---|
-| `MintStreams { seed, count }` | `count ≥ 1`, `seed` is spent. Exactly one reference and one user token are minted for each id `0..count−1`, and nothing else under the policy. Each reference token sits in an output at this script whose datum names its id, has a sound schedule, is not paused, holds exactly `amount` of the asset, and nothing else. |
+| `MintStreams { seed, count }` | `count ≥ 1`, `seed` is spent. Exactly one reference and one user token are minted for each id `0..count−1`, and nothing else under the policy. Each reference token sits in an output at this script whose datum names its id, has a sound schedule, is not paused, holds exactly `amount` of the asset, and nothing else. The streams, in id order, are either all ungrouped (`group = None`, `share_bps = 10000`: single streams or a batch) or one split stream, as below. |
 | `BurnNfts` | every quantity under the policy is negative. A reference token can only be burned by spending its stream, so the spend rules above decide when. |
+
+### Split streams
+
+A split stream is one payment streamed to up to 3 recipients, each with their own share: for example 3,000 USDM over
+30 days split 50/30/20. It is a **group** of 1 to 3 ordinary streams minted together by one `MintStreams`, each with
+its own UTxO and its own NFT pair, so recipients never contend for one UTxO and each withdraws on their own.
+
+`group_id = blake2b_224([seed.output_index] ‖ seed.transaction_id)`: the id preimage without the stream byte, so a
+group id is never a stream id.
+
+The mint accepts a group only if, with `total` the sum of the members' amounts:
+
+- every member has `group = Some(group_id(seed))`, and there are at most 3;
+- every `share_bps > 0`, and the shares sum to exactly 10000;
+- every member has the first member's sender, token, `start_time`, `cliff_time` and `end_time`;
+- every member after the first has `amount = floor(total × share_bps / 10000)`. The first member gets the rest, so the
+  rounding remainder goes to the first recipient and the amounts add up to `total` exactly.
+
+The spend rules are the same for every stream, grouped or not: the holder of a member's user token withdraws from that
+member's UTxO only. The sender pauses, resumes or cancels the whole group, or part of it, in one transaction; each
+member is checked on its own, and the anti-merge rule gives each its own continuation. Duplicate recipients are
+refused off-chain: the validator never knows the recipient, which is whoever holds the user token.
 
 ## Transactions
 
@@ -89,7 +115,8 @@ sender named in its datum can spend it.
   send each user token to its recipient.
 - **Withdraw**: spend the stream with `Withdraw` and the holder's UTxO that holds the user token. Pay the tagged fee.
   On the last withdrawal, burn both tokens (`BurnNfts`).
-- **Cancel**, **Pause**, **Resume**: spend the stream with the redeemer, set a finite validity range, and add the
+- **Split**: a Create whose streams form a group (above). One transaction, up to 3 recipients.
+- **Cancel**, **Pause**, **Resume**: spend the stream (or every live member of a group) with the redeemer, set a finite validity range, and add the
   sender's signature.
 - **Transfer**: an ordinary payment of the user token. No script runs.
 
@@ -106,6 +133,10 @@ sender named in its datum can spend it.
    streams; the library's anti-merge rule (`k` continuations for `k` matching inputs) is kept as well.
 6. Every stream NFT was minted together with a funded stream, and each id is minted once.
 7. Pause freezes accrual. Resume restores it with the same rate and moves the end out by the paused time.
+8. No sender action, on one stream or on a group, lowers what a holder has earned (`accrued(now) − withdrawn`) at the
+   time it lands.
+9. A group's amounts add up to its total, its shares to 10000, and every member streams the same token on the same
+   schedule from the same sender.
 
 ## Not in v1
 

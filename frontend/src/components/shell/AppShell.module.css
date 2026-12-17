@@ -315,7 +315,9 @@
   .logout .label { display: none; }
   .topbar { padding: var(--ah-s2) var(--ah-s4); flex-wrap: wrap; position: static; }
 }
-/* Phones: the destinations become a bottom tab bar, five icons with short labels, always all visible. */
+.navShort { display: none; }
+
+/* Phones: the destinations become a bottom tab bar, six icons with short labels, always all visible. */
 @media (max-width: 640px) {
   .column { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
   .nav {
@@ -333,7 +335,7 @@
     backdrop-filter: blur(12px);
     border-top: 1px solid var(--hf-line, #e3e6e0);
   }
-  .navGroup { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .navGroup { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
   .navLink {
     flex-direction: column;
     justify-content: center;
@@ -345,7 +347,9 @@
     letter-spacing: 0;
     text-align: center;
   }
-  .navText { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .navText { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .navLong { display: none; }
+  .navShort { display: inline; }
   .navPill { border-radius: 18px; }
   .navLink[aria-current="page"]::after { content: none; }
 }

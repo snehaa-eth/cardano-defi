@@ -46,6 +46,8 @@ const base: Stream = {
   cliffTime: t0,
   endTime: t0 + 30n * day,
   pausedAt: null,
+  group: null,
+  shareBps: 10_000,
 };
 
 let n = 0;
@@ -78,10 +80,23 @@ describe("deployments", () => {
     expect(d.feeBps).toBe(file.feeBps);
   });
 
-  it.runIf(hasBundledBlueprint()).each(NETWORKS)("forNetwork(%s) applies to the deployed script", (network) => {
+  // A network still on an earlier validator (mainnet, until its migration) must be refused, never silently used.
+  const current = (network: (typeof NETWORKS)[number]) => DEPLOYMENTS[network].scriptHash === DEPLOYMENTS.preprod.scriptHash;
+
+  it.runIf(hasBundledBlueprint()).each(NETWORKS.filter(current))("forNetwork(%s) applies to the deployed script", (network) => {
     const c = StreamContract.forNetwork(network, { provider: {} as StreamProvider });
     expect(c.policyId).toBe(DEPLOYMENTS[network].scriptHash);
     expect(c.script.address).toBe(DEPLOYMENTS[network].scriptAddress);
+  });
+
+  it.runIf(hasBundledBlueprint() && NETWORKS.some((n) => !current(n)))("refuses a network still on an earlier validator", () => {
+    for (const network of NETWORKS.filter((n) => !current(n))) {
+      expect(() => StreamContract.forNetwork(network, { provider: {} as StreamProvider })).toThrow(/is not the one deployed/);
+    }
+  });
+
+  it.runIf(process.env.HYPERFLUID_RELEASE === "1")("a release has every network on this validator", () => {
+    expect(NETWORKS.filter((n) => !current(n))).toEqual([]);
   });
 
   it.runIf(hasBundledBlueprint())("a deployment of one's own gets its own script", () => {

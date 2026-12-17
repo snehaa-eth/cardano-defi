@@ -58,7 +58,7 @@ export function LiveDeployment() {
           </div>
         ))}
       </dl>
-      <p className={s.liveNote}>Switch networks in the header. The SDK points at the same script on Preview, Preprod and Mainnet.</p>
+      <p className={s.liveNote}>The SDK points at the same script on Preview, Preprod and Mainnet.</p>
     </div>
   );
 }

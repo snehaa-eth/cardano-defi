@@ -1,9 +1,15 @@
-import { BlockfrostProvider, type BuiltTx, deserializeAddress, metadata, output, type TxPart, type TxWallet, type UTxO } from "@meshsdk/core";
+import { BlockfrostProvider, type BuiltTx, deserializeAddress, metadata, output, type TxPart, type TxWallet, type UTxO, validity } from "@meshsdk/core";
 
+import { BatchError, type BatchState } from "./batch.js";
 import { DEPLOYMENTS, type Deployment, type Network } from "./deployments.js";
 import { StreamError } from "./errors.js";
+import { isNotFound, readHistory, type StreamHistory } from "./history.js";
+import { checkAddress } from "./recipients.js";
 import {
   accrued,
+  checkNewStream,
+  credentialHash,
+  feeOn,
   lockedIn,
   metadataName,
   type NewStream,
@@ -19,6 +25,8 @@ import {
   validityWindow,
 } from "./stream.js";
 import { type Duration, durationMs, fromBaseUnits, resolveToken, toBaseUnits, toTime, type Token, tokenOf, type TokenInput, type When } from "./tokens.js";
+import { type Valuation, type ValuationOptions, valueOf } from "./valuation.js";
+import { type WatchEvent, type WatchOptions, watchStreams, type WatchTarget } from "./watch.js";
 
 // The high-level SDK: `Hyperfluid.connect(...)`, then streams by id, amounts as
 // decimal strings, tokens by ticker, durations instead of milliseconds. It
@@ -31,6 +39,11 @@ import { type Duration, durationMs, fromBaseUnits, resolveToken, toBaseUnits, to
 
 /** Streams per transaction: more would pass the validator but not the transaction size limit. */
 export const BATCH_PER_TX = 5;
+
+/** How long a batch transaction stays valid. After it, one that didn't land never will, so a retry is safe. */
+const BATCH_VALID_MS = 15 * 60_000;
+/** Extra wait before trusting "not found": the provider's index can lag the chain. */
+const INDEX_LAG_MS = 2 * 60_000;
 
 export type ConnectOptions = {
   network: Network;
@@ -88,6 +101,93 @@ export type CreateBatch = Omit<CreateStream, "recipient" | "amount" | "end" | "n
   name?: string;
   recipients: { address: string; amount: string | bigint; name?: string }[];
 };
+
+export type Quote = {
+  token: Token;
+  amount: bigint;
+  start: bigint;
+  cliff: bigint;
+  end: bigint;
+  /** Base units per second, rounded down. */
+  perSecond: bigint;
+  /** Base units per day, rounded down. */
+  perDay: bigint;
+  /** What unlocks at once when the cliff passes; 0 without a cliff. */
+  atCliff: bigint;
+  /** The protocol fee if the whole stream is withdrawn at once. */
+  protocolFee: bigint;
+  /** What the recipient ends up with after that fee. */
+  recipientGets: bigint;
+  /** Base units in the token's decimals: format(q.perDay) → "33.333333". */
+  format: (units: bigint) => string;
+};
+
+export type PaymentQuery = {
+  /** Who must be receiving: the stream NFT's holder. */
+  to: string;
+  /** The token that counts. Required: otherwise a stream of a worthless token would pass. */
+  token: TokenInput;
+  /** Who must be sending: an address or a credential hash. Anyone when omitted. */
+  from?: string;
+  /** The least that must be flowing, over all matching streams: { amount: "10", per: { days: 30 } }. */
+  minRate?: { amount: string | bigint; per: Duration };
+};
+
+export type Payments = {
+  paying: boolean;
+  /** The matching streams that are flowing right now. */
+  streams: HyperStream[];
+  /** Their total, in base units per day. */
+  perDay: bigint;
+};
+
+const DAY_MS = 86_400_000n;
+/** Rates are compared at this precision, in base units per ms. */
+const RATE_SCALE = 10n ** 18n;
+
+/** The Hyperfluid app, for `shareUrl`. */
+export const APP_URL = "https://hyperfluid-app.vercel.app";
+
+/** A stream's public page: live numbers and history for anyone, no wallet needed. */
+export const publicUrl = (network: Network, id: string, origin = APP_URL) => `${origin.replace(/\/+$/, "")}/s/${id}?network=${network}`;
+
+/**
+ * A stream's numbers before it exists: no wallet, provider or recipient needed. For the exact network fee and ada
+ * deposit, build the transaction (`hf.build.create(spec)`) and read its `costs`.
+ */
+export function quote(network: Network, spec: Omit<CreateStream, "recipient" | "name">, now = Date.now()): Quote {
+  const { token, ...s } = schedule(network, spec, now);
+  const { amount, startTime: start, cliffTime: cliff, endTime: end } = s;
+  if (end <= start) throw new StreamError("BAD_STREAM", "The stream must end after it starts");
+  if (cliff < start || cliff > end) throw new StreamError("BAD_STREAM", "The cliff must lie between the start and the end");
+  const protocolFee = feeOn(amount, DEPLOYMENTS[network].feeBps);
+  return {
+    token,
+    amount,
+    start,
+    cliff,
+    end,
+    perSecond: (amount * 1000n) / (end - start),
+    perDay: (amount * DAY_MS) / (end - start),
+    atCliff: cliff > start ? (amount * (cliff - start)) / (end - start) : 0n,
+    protocolFee,
+    recipientGets: amount - protocolFee,
+    format: (units) => fromBaseUnits(units, token.decimals),
+  };
+}
+
+function schedule(network: Network, spec: Omit<CreateStream, "recipient" | "name">, now: number) {
+  const token = resolveToken(network, spec.token);
+  const start = toTime(spec.start ?? "now", now);
+  const at = (w: When | Duration) => (isDuration(w) ? start + durationMs(w) : toTime(w, now));
+  return {
+    token,
+    amount: toBaseUnits(spec.amount, token.decimals),
+    startTime: start,
+    cliffTime: spec.cliff === undefined ? start : at(spec.cliff),
+    endTime: at(spec.end),
+  };
+}
 
 const isDuration = (x: unknown): x is Duration =>
   typeof x === "object" && x !== null && !(x instanceof Date) && !("in" in x) &&
@@ -177,6 +277,12 @@ export class HyperStream {
     return streamStatus(this.utxo, now, this.feeBps).phase;
   }
 
+  /** What the stream is worth today, net of the fee: an estimate from your `rate` and `hazard`, not a market price. */
+  value(options: ValuationOptions = {}, now: number | bigint = Date.now()): Valuation {
+    const { amount, withdrawn, start, cliff, end, pausedAt, feeBps } = this;
+    return valueOf({ amount, withdrawn, start, cliff, end, pausedAt, feeBps }, BigInt(now), options);
+  }
+
   /** Base units in the token's decimals: format(1_500_000n) → "1.5" for a 6-decimal token. */
   format(units: bigint): string {
     return this.token ? fromBaseUnits(units, this.token.decimals) : units.toString();
@@ -229,10 +335,69 @@ export class Hyperfluid {
     if (filter.recipient) {
       const held = await this.contract.streamsHeldBy(filter.recipient);
       const out = held.map((su) => wrap(su, filter.recipient!));
-      return filter.sender ? out.filter((h) => h.sender === senderHash(filter.sender!)) : out;
+      return filter.sender ? out.filter((h) => h.sender === credentialHash(filter.sender!)) : out;
     }
     if (filter.sender) return (await this.contract.streamsFrom(filter.sender)).map((su) => wrap(su));
     return (await this.contract.streams()).map((su) => wrap(su));
+  }
+
+  /** Streams the connected wallet receives, whichever of its addresses holds their NFTs. */
+  async mine(): Promise<HyperStream[]> {
+    return (await this.contract.streamsInWallet()).map((su) => new HyperStream(su, this.network, null, this.deployment.feeBps));
+  }
+
+  /**
+   * Is someone streaming to `to` right now? For access that lasts as long as the payment: check it on your server, and
+   * again on a timer, since the sender can pause or cancel at any moment. Scheduled, paused, ended and still-in-cliff
+   * streams don't count (cancelling before the cliff refunds everything).
+   */
+  async isPaying(query: PaymentQuery): Promise<boolean> {
+    return (await this.payments(query)).paying;
+  }
+
+  /** `isPaying` with the streams behind it. */
+  async payments(query: PaymentQuery, now = Date.now()): Promise<Payments> {
+    const token = resolveToken(this.network, query.token);
+    const t = BigInt(now);
+    const streams = (await this.list({ recipient: query.to, sender: query.from })).filter(
+      (s) => s.unit === token.policyId + token.assetName && s.start <= t && s.phase(t) === "streaming",
+    );
+    const sum = (scale: bigint) => streams.reduce((total, s) => total + (s.amount * scale) / (s.end - s.start), 0n);
+    let paying = streams.length > 0;
+    if (paying && query.minRate) {
+      const per = durationMs(query.minRate.per);
+      if (per <= 0n) throw new StreamError("BAD_AMOUNT", "minRate.per must be longer than zero");
+      const want = (toBaseUnits(query.minRate.amount, token.decimals) * RATE_SCALE) / per;
+      // Each stream's rate is rounded down once, so allow that much.
+      paying = sum(RATE_SCALE) + BigInt(streams.length) >= want;
+    }
+    return { paying, streams, perDay: sum(DAY_MS) };
+  }
+
+  /**
+   * Everything that happened to a stream, also after it closed. Needs a Blockfrost-compatible provider
+   * (HISTORY_UNAVAILABLE otherwise).
+   */
+  history(id: string): Promise<StreamHistory> {
+    return readHistory(this.contract, id);
+  }
+
+  /**
+   * Calls `onEvent` when a stream is created, starts, passes its cliff, is paused, resumed, cancelled, withdrawn from,
+   * transferred, ends or closes. Returns a function that stops it. It polls, so events come up to one interval late.
+   */
+  watch(target: WatchTarget, onEvent: (e: WatchEvent) => void, options?: WatchOptions): () => void {
+    return watchStreams(this, target, onEvent, options);
+  }
+
+  /** The numbers of a stream before creating it. Also exported as `quote(network, spec)`, for before connecting. */
+  quote(spec: Omit<CreateStream, "recipient" | "name">): Quote {
+    return quote(this.network, spec);
+  }
+
+  /** The stream's public page on the Hyperfluid app (or `origin`), which anyone can open. */
+  shareUrl(id: string, origin?: string): string {
+    return publicUrl(this.network, id, origin);
   }
 
   // ---------------------------------------------------------------- create
@@ -252,26 +417,87 @@ export class Hyperfluid {
 
   /**
    * Batch payroll. Up to 5 streams go in one transaction; a longer list is split, and each transaction is signed,
-   * submitted and awaited before the next is built (each spends the previous one's change).
+   * submitted and awaited before the next is built (each spends the previous one's change). Every recipient is checked
+   * before the first signature. If it stops part way it throws a BatchError: pass it to `resumeBatch`.
    */
   async createBatch(
     spec: CreateBatch,
     onProgress?: (done: number, total: number, txHash: string) => void,
   ): Promise<{ txHashes: string[]; streamIds: string[] }> {
     if (spec.recipients.length === 0) throw new StreamError("BATCH_SIZE", "No recipients");
-    const chunks: CreateBatch["recipients"][] = [];
-    for (let i = 0; i < spec.recipients.length; i += BATCH_PER_TX) chunks.push(spec.recipients.slice(i, i + BATCH_PER_TX));
-    const txHashes: string[] = [];
-    const streamIds: string[] = [];
-    for (const [i, chunk] of chunks.entries()) {
-      const p = await this.build.createMany(this.batchStreams({ ...spec, recipients: chunk }));
-      await send(p);
-      if (i < chunks.length - 1) await p.tx.awaitInclusion();
-      txHashes.push(p.txHash);
-      streamIds.push(...p.streamIds);
-      onProgress?.(i + 1, chunks.length, p.txHash);
+    this.batchStreams(spec).forEach((n, i) => {
+      checkNewStream(n, i);
+      checkAddress(n.recipient, this.contract.isMainnet, `Recipient ${i + 1}`);
+    });
+    return this.runBatch({ spec, completed: [], uncertain: null, remaining: spec.recipients }, onProgress);
+  }
+
+  /**
+   * Carry on a batch that stopped, paying only those who weren't paid. A transaction whose fate isn't known is looked
+   * up first; while it could still land this throws BATCH_PENDING, so nobody is paid twice.
+   */
+  async resumeBatch(
+    stopped: BatchError | BatchState,
+    onProgress?: (done: number, total: number, txHash: string) => void,
+  ): Promise<{ txHashes: string[]; streamIds: string[] }> {
+    const state = stopped instanceof BatchError ? stopped.state : stopped;
+    const { uncertain } = state;
+    if (!uncertain) return this.runBatch(state, onProgress);
+    const { expiresAt, ...part } = uncertain;
+    if (await this.landed(part.txHash)) {
+      return this.runBatch({ ...state, completed: [...state.completed, part], uncertain: null }, onProgress);
     }
-    return { txHashes, streamIds };
+    if (Date.now() <= expiresAt + INDEX_LAG_MS) {
+      throw new BatchError("BATCH_PENDING", `Transaction ${part.txHash} may still land; try again in a few minutes`, state);
+    }
+    return this.runBatch({ ...state, uncertain: null, remaining: [...part.recipients, ...state.remaining] }, onProgress);
+  }
+
+  private async landed(txHash: string): Promise<boolean> {
+    try {
+      return (await this.contract.streamsIn(txHash)).length > 0;
+    } catch (e) {
+      if (isNotFound(e)) return false;
+      throw e; // the provider couldn't answer: don't guess
+    }
+  }
+
+  private async runBatch(from: BatchState, onProgress?: (done: number, total: number, txHash: string) => void) {
+    let state = from;
+    const total = state.completed.length + Math.ceil(state.remaining.length / BATCH_PER_TX);
+    const stop = (at: BatchState, cause: unknown) =>
+      new BatchError(
+        "BATCH_INCOMPLETE",
+        `The batch stopped after ${at.completed.length} of ${total} transactions: ${cause instanceof Error ? cause.message : String(cause)}`,
+        at,
+        cause,
+      );
+    while (state.remaining.length > 0) {
+      const recipients = state.remaining.slice(0, BATCH_PER_TX);
+      const rest = state.remaining.slice(BATCH_PER_TX);
+      const expiresAt = Math.floor((Date.now() + BATCH_VALID_MS) / 1000) * 1000;
+      let p: Prepared;
+      try {
+        p = await this.prepareCreate(this.batchStreams({ ...state.spec, recipients }), [validity({ until: expiresAt })]);
+        await p.tx.sign();
+      } catch (e) {
+        throw stop(state, e); // nothing was sent
+      }
+      const part = { txHash: p.txHash, streamIds: p.streamIds, recipients };
+      try {
+        await p.tx.submit();
+        if (rest.length > 0) await p.tx.awaitInclusion();
+      } catch (e) {
+        throw stop({ ...state, uncertain: { ...part, expiresAt }, remaining: rest }, e);
+      }
+      state = { ...state, completed: [...state.completed, part], uncertain: null, remaining: rest };
+      try {
+        onProgress?.(state.completed.length, total, p.txHash);
+      } catch (e) {
+        throw stop(state, e); // keep the record of who was paid
+      }
+    }
+    return { txHashes: state.completed.map((c) => c.txHash), streamIds: state.completed.flatMap((c) => c.streamIds) };
   }
 
   /** Ready-made schedules. */
@@ -292,6 +518,27 @@ export class Hyperfluid {
   /** The holder withdraws what has accrued on one stream or several (one transaction). */
   async withdraw(ids: string | string[]): Promise<{ txHash: string; costs: Costs }> {
     return done(await this.build.withdraw(ids));
+  }
+
+  /**
+   * Withdraw everything that is due on every stream the wallet receives, five streams per transaction. Returns no
+   * hashes when nothing is due. Safe to call again if it stops part way: a stream never pays the same amount twice.
+   */
+  async withdrawAll(
+    onProgress?: (done: number, total: number, txHash: string) => void,
+  ): Promise<{ txHashes: string[]; streamIds: string[] }> {
+    const { from } = validityWindow();
+    const due = (await this.mine()).filter((s) => s.claimable(from) > 0n).map((s) => s.id);
+    const total = Math.ceil(due.length / BATCH_PER_TX);
+    const txHashes: string[] = [];
+    for (let i = 0; i < total; i++) {
+      const p = await this.build.withdraw(due.slice(i * BATCH_PER_TX, (i + 1) * BATCH_PER_TX));
+      await send(p);
+      if (i < total - 1) await p.tx.awaitInclusion();
+      txHashes.push(p.txHash);
+      onProgress?.(i + 1, total, p.txHash);
+    }
+    return { txHashes, streamIds: due };
   }
 
   async pause(id: string, options?: SenderOptions): Promise<{ txHash: string; costs: Costs }> {
@@ -316,13 +563,7 @@ export class Hyperfluid {
   readonly build = {
     create: (spec: CreateStream): Promise<Prepared> => this.build.createMany([this.toNewStream(spec)]),
 
-    createMany: async (streams: NewStream[]): Promise<Prepared> => {
-      if (streams.length > BATCH_PER_TX) {
-        throw new StreamError("BATCH_SIZE", `At most ${BATCH_PER_TX} streams per transaction; use createBatch to split`);
-      }
-      const { built, ids } = await this.contract.create(streams, this.tag());
-      return this.prepared(built, ids);
-    },
+    createMany: (streams: NewStream[]): Promise<Prepared> => this.prepareCreate(streams),
 
     withdraw: async (ids: string | string[]): Promise<Prepared> => {
       const list = await Promise.all((Array.isArray(ids) ? ids : [ids]).map((id) => this.live(id)));
@@ -360,11 +601,7 @@ export class Hyperfluid {
 
     transfer: async (id: string, to: string): Promise<Prepared> => {
       const su = await this.live(id);
-      try {
-        deserializeAddress(to);
-      } catch {
-        throw new StreamError("BAD_PARAMS", `Not an address: ${to}`);
-      }
+      checkAddress(to, this.contract.isMainnet, "The new holder");
       const nft = await this.contract.nftHolding(su.stream);
       if (!nft) throw new StreamError("NOT_HOLDER", `This wallet does not hold the NFT of stream ${id}`);
       const unit = this.contract.userUnit(su.stream);
@@ -377,6 +614,14 @@ export class Hyperfluid {
   };
 
   // ---------------------------------------------------------------- internals
+
+  private async prepareCreate(streams: NewStream[], extra: TxPart[] = []): Promise<Prepared> {
+    if (streams.length > BATCH_PER_TX) {
+      throw new StreamError("BATCH_SIZE", `At most ${BATCH_PER_TX} streams per transaction; use createBatch to split`);
+    }
+    const { built, ids } = await this.contract.create(streams, [...this.tag(), ...extra]);
+    return this.prepared(built, ids);
+  }
 
   private async live(id: string): Promise<StreamUtxo> {
     const su = await this.contract.stream(id);
@@ -395,20 +640,8 @@ export class Hyperfluid {
   }
 
   private toNewStream(spec: CreateStream): NewStream {
-    const token = resolveToken(this.network, spec.token);
-    const now = Date.now();
-    const start = toTime(spec.start ?? "now", now);
-    const at = (w: When | Duration) => (isDuration(w) ? start + durationMs(w) : toTime(w, now));
-    return {
-      recipient: spec.recipient,
-      tokenPolicy: token.policyId,
-      tokenName: token.assetName,
-      amount: toBaseUnits(spec.amount, token.decimals),
-      startTime: start,
-      cliffTime: spec.cliff === undefined ? start : at(spec.cliff),
-      endTime: at(spec.end),
-      label: spec.name,
-    };
+    const { token, ...fields } = schedule(this.network, spec, Date.now());
+    return { recipient: spec.recipient, tokenPolicy: token.policyId, tokenName: token.assetName, ...fields, label: spec.name };
   }
 
   private batchStreams(spec: CreateBatch): NewStream[] {
@@ -486,8 +719,6 @@ function asUtxo(o: BuiltTx["outputs"][number], txHash: string, datum: string): U
     },
   };
 }
-
-const senderHash = (sender: string) => (/^[0-9a-f]{56}$/.test(sender) ? sender : deserializeAddress(sender).pubKeyHash);
 
 async function checkWalletNetwork(wallet: TxWallet, network: Network) {
   const get = (wallet as { getNetworkId?: () => Promise<number> }).getNetworkId;

@@ -36,6 +36,7 @@ import { bundledBlueprint } from "./blueprint.generated.js";
 import { findValidator, LANGUAGE_VERSION } from "./contract.js";
 import { DEPLOYMENTS, type Network } from "./deployments.js";
 import { StreamError } from "./errors.js";
+import { checkAddress } from "./recipients.js";
 
 // Off-chain bindings for the `stream` validator (on-chain/validators/stream.ak,
 // spec/stream.md). Browser-safe: no Node-only imports. Every amount is in the
@@ -374,6 +375,13 @@ export function checkNewStream(n: NewStream, i = 0): void {
   }
 }
 
+/** The payment credential's hash of a bech32 address (key or script), or a 56-character hash as it is. */
+export function credentialHash(who: string): string {
+  if (/^[0-9a-f]{56}$/.test(who)) return who;
+  const a = deserializeAddress(who);
+  return a.pubKeyHash || a.scriptHash;
+}
+
 const json = (content: object) => ({ type: "JSON" as const, content });
 
 /** The payout tag: the spent stream's OutputReference as inline datum. */
@@ -476,6 +484,11 @@ export class StreamContract {
     return this.input.wallet;
   }
 
+  /** Whether this contract's addresses are mainnet ones. */
+  get isMainnet() {
+    return this.script.address.startsWith("addr1");
+  }
+
   /** The NFT policy id: the script hash. */
   get policyId() {
     return this.script.hash;
@@ -512,9 +525,9 @@ export class StreamContract {
     return this.onlyStreams(utxos).find((su) => su.stream.nft === id);
   }
 
-  /** The streams a sender created, by their bech32 address or payment key hash. */
+  /** The streams a sender created, by their bech32 address or payment credential's hash (a key's or a script's). */
   async streamsFrom(sender: string): Promise<StreamUtxo[]> {
-    const hash = /^[0-9a-f]{56}$/.test(sender) ? sender : deserializeAddress(sender).pubKeyHash;
+    const hash = credentialHash(sender);
     return (await this.streams()).filter((su) => su.stream.senderKeyHash === hash);
   }
 
@@ -522,6 +535,13 @@ export class StreamContract {
   async streamsHeldBy(address: string): Promise<StreamUtxo[]> {
     const utxos = await this.input.provider.fetchAddressUTxOs(address);
     const ids = heldIds(this.policyId, utxos.flatMap((u) => u.output.amount.map((a) => a.unit)));
+    if (ids.size === 0) return [];
+    return (await this.streams()).filter((su) => ids.has(su.stream.nft));
+  }
+
+  /** The streams whose NFT the signing wallet holds, at any of its addresses. */
+  async streamsInWallet(): Promise<StreamUtxo[]> {
+    const ids = heldIds(this.policyId, (await this.walletUtxos()).flatMap((u) => u.output.amount.map((a) => a.unit)));
     if (ids.size === 0) return [];
     return (await this.streams()).filter((su) => ids.has(su.stream.nft));
   }
@@ -560,6 +580,7 @@ export class StreamContract {
     if (streams.length === 0) throw new StreamError("BATCH_SIZE", "No streams to create");
     if (streams.length > MAX_BATCH) throw new StreamError("BATCH_SIZE", `At most ${MAX_BATCH} streams per transaction`);
     streams.forEach(checkNewStream);
+    streams.forEach((n, i) => checkAddress(n.recipient, this.isMainnet, `Stream ${i}: recipient`));
     const payer = await this.builder.readPayer(this.payer);
     const defaultSender = deserializeAddress(payer.changeAddress).pubKeyHash;
     // One spent wallet UTxO seeds every NFT id of the batch.

@@ -23,9 +23,11 @@ const SECTIONS = [
   { id: "quickstart", label: "Quick start" },
   { id: "recipes", label: "Recipes" },
   { id: "units", label: "Amounts, tokens, time" },
+  { id: "access", label: "Charge by the second" },
   { id: "reads", label: "Reading streams" },
   { id: "writes", label: "Actions" },
   { id: "safety", label: "Safety checks" },
+  { id: "react", label: "React" },
   { id: "unsigned", label: "Unsigned transactions" },
   { id: "errors", label: "Errors" },
   { id: "advanced", label: "Own deployment and Node" },
@@ -80,6 +82,25 @@ const { txHashes, streamIds } = await hf.createBatch(
 );`,
   },
   {
+    id: "resume",
+    label: "Payroll retry",
+    intro: "A long batch can stop half way: a declined signature, a lost connection. Resume it and nobody is paid twice.",
+    code: `import { isBatchError, parseRecipients } from "${PKG}";
+
+// A pasted sheet or CSV. Show \`skipped\`: each line is someone who won't be paid.
+const { recipients, skipped } = parseRecipients(csvText, "preprod");
+
+try {
+  await hf.createBatch({ token: "USDM", duration: { days: 30 }, recipients });
+} catch (e) {
+  if (!isBatchError(e)) throw e;
+  e.state.completed;   // paid
+  e.state.remaining;   // not paid
+  e.state.uncertain;   // might still land: resumeBatch looks it up first
+  await hf.resumeBatch(e);
+}`,
+  },
+  {
     id: "templates",
     label: "Templates",
     intro: "Ready-made schedules for the common cases: a monthly salary, vesting with a cliff, and a grant.",
@@ -98,14 +119,13 @@ await hf.templates.grant({ recipient: team, token: "DJED", amount: "50000", days
   {
     id: "claim",
     label: "Claim",
-    intro: "The recipient takes everything accrued, across all their streams, in one transaction. 1% goes to the treasury.",
-    code: `const mine = await hf.list({ recipient: myAddress });
-const due = mine.filter((s) => s.claimableNow() > 0n).map((s) => s.id);
+    intro: "The recipient takes everything accrued, across all their streams. 1% goes to the treasury.",
+    code: `// Everything due, five streams per transaction.
+const { txHashes, streamIds } = await hf.withdrawAll();
 
-if (due.length > 0) {
-  const { txHash, costs } = await hf.withdraw(due);
-  console.log(costs.protocolFee); // [{ display: "2.5 USDM", … }]
-}`,
+// Or pick the streams yourself.
+const { txHash, costs } = await hf.withdraw(streamId);
+console.log(costs.protocolFee); // [{ display: "2.5 USDM", … }]`,
   },
   {
     id: "manage",
@@ -130,6 +150,30 @@ s.accrued();         // earned so far, withdrawn or not
 s.claimableNow();    // what a withdraw would pay now
 s.ratePerSecond();   // base units per second
 s.format(s.claimableNow()); // "412.5"`,
+  },
+  {
+    id: "quote",
+    label: "Quote",
+    intro: "Show the rate, the fee and the dates before anyone connects a wallet.",
+    code: `import { quote } from "${PKG}";
+
+const q = quote("preprod", { token: "USDM", amount: "1000", end: { days: 30 }, cliff: { days: 7 } });
+
+q.format(q.perDay);        // "33.333333"
+q.format(q.atCliff);       // "233.333333", unlocked at once on day 7
+q.format(q.recipientGets); // "990", after the 1% fee`,
+  },
+  {
+    id: "history",
+    label: "History and watch",
+    intro: "What happened to a stream, also after it closed, and what happens next.",
+    code: `const { outcome, paidOut, events } = await hf.history(streamId);
+// events: created, withdrawn, paused, resumed, cancelled, each with txHash and time
+
+const stop = hf.watch({ recipient: myAddress }, (e) => {
+  if (e.type === "created") notify(\`New stream: \${e.stream.name}\`);
+  if (e.type === "paused") notify("A sender paused your stream");
+});`,
   },
   {
     id: "dao",
@@ -192,6 +236,30 @@ const wallet = new MeshWallet({ networkId: env.env.networkId, fetcher: provider,
 await wallet.init();
 
 const hf = await Hyperfluid.connect({ network: env.env.network, provider, wallet });`;
+
+const ACCESS = `// On your server, on every request or on a timer.
+const ok = await hf.isPaying({
+  to: myTreasury,
+  from: customerAddress,
+  token: "USDM",                                // required
+  minRate: { amount: "10", per: { days: 30 } }, // optional, summed over their streams
+});
+
+if (!ok) lockAccess(customer);`;
+
+const REACT = `import { StreamTicker, useClaimable, useStream } from "${PKG}/react";
+
+function Salary({ hf, streamId, me }) {
+  const { data: stream, loading, error } = useStream(hf, streamId);
+  const { streams } = useClaimable(hf, me);
+  if (!stream) return loading ? "Loading…" : "Couldn't load the stream";
+  return (
+    <p>
+      Earned so far: <StreamTicker stream={stream} /> {stream.token?.symbol}
+      {streams.length > 0 && <button onClick={() => hf.withdrawAll()}>Claim</button>}
+    </p>
+  );
+}`;
 
 function Section({ id, title, kicker, children }: { id: string; title: string; kicker?: string; children: ReactNode }) {
   return (
@@ -311,7 +379,7 @@ export function DocsView() {
             <ul className={s.list}>
               <li>
                 <b>Amounts</b> are decimal strings in token units, <C>&quot;1000.5&quot;</C>, or a <C>bigint</C> of base
-                units. Never a float. More decimals than the token has is an error, not a rounding.
+                units. Never a float. Commas only group thousands, and more decimals than the token has is an error, not a rounding.
               </li>
               <li>
                 <b>Tokens</b> come from the registry by ticker: <C>USDM</C>, <C>USDCx</C>, <C>DJED</C>, <C>iUSD</C> (the
@@ -334,6 +402,27 @@ export function DocsView() {
             </ul>
           </Section>
 
+          <Section id="access" title="Charge by the second" kicker="Subscriptions and access">
+            <p>
+              <C>isPaying</C> tells whether someone is streaming to you right now, so access can last exactly as long as the
+              payment does.
+            </p>
+            <CodeBlock code={ACCESS} title="access.ts" />
+            <ul className={s.list}>
+              <li>
+                <b>Check again on a timer.</b> The sender can pause or cancel at any moment.
+              </li>
+              <li>
+                <b>Prove who&apos;s asking.</b> Anyone can see on chain who pays you, so have the customer sign a message with{" "}
+                <C>from</C>&apos;s wallet first.
+              </li>
+              <li>
+                Paused, scheduled, ended and still-in-cliff streams don&apos;t count. A provider outage can read as &quot;not
+                paying&quot;, so allow a short grace period.
+              </li>
+            </ul>
+          </Section>
+
           <Section id="reads" title="Reading streams" kicker="API">
             <p>Reads work without a wallet.</p>
             <Table
@@ -343,13 +432,18 @@ export function DocsView() {
                 [<C key="c">{"hf.list({ recipient })"}</C>, "The streams paying an address: the NFTs it holds"],
                 [<C key="c">{"hf.list({ sender })"}</C>, "The streams an address funds"],
                 [<C key="c">hf.list()</C>, "Every live stream of the deployment"],
+                [<C key="c">hf.mine()</C>, "The streams the connected wallet receives"],
+                [<C key="c">hf.isPaying(query)</C>, "Whether a payment is flowing right now"],
+                [<C key="c">hf.history(id)</C>, "Every event of a stream, also once closed (Blockfrost-compatible providers)"],
+                [<C key="c">hf.watch(target, onEvent)</C>, "Calls you back on changes; returns a stop function"],
+                [<C key="c">hf.shareUrl(id)</C>, "The stream's public page"],
               ]}
             />
             <p>
               A <C>HyperStream</C> has <C>id</C>, <C>sender</C>, <C>holder</C>, <C>token</C>, <C>amount</C>, <C>start</C>,{" "}
               <C>cliff</C>, <C>end</C>, <C>pausedAt</C>, <C>name</C>, <C>withdrawn</C> and <C>locked</C>, and works out{" "}
-              <C>accrued(now?)</C>, <C>claimable(now?)</C>, <C>claimableNow()</C>, <C>ratePerSecond()</C>, <C>status</C>{" "}
-              and <C>format(units)</C>.
+              <C>accrued(now?)</C>, <C>claimable(now?)</C>, <C>claimableNow()</C>, <C>ratePerSecond()</C>, <C>status</C>,{" "}
+              <C>value()</C> (what it would fetch today, an estimate) and <C>format(units)</C>.
             </p>
           </Section>
 
@@ -363,8 +457,10 @@ export function DocsView() {
               rows={[
                 [<C key="c">hf.create(spec)</C>, "Sender", <>One stream. Returns <C>streamId</C> and <C>nft</C> too.</>],
                 [<C key="c">hf.createBatch(spec, onProgress?)</C>, "Sender", "Many streams, five per transaction, signed in turn."],
+                [<C key="c">hf.resumeBatch(error)</C>, "Sender", "Carries on a batch that stopped, without paying anyone twice."],
                 [<C key="c">hf.templates.*</C>, "Sender", "monthlySalary, vesting, grant."],
                 [<C key="c">hf.withdraw(id | ids)</C>, "Holder", "Pays what has accrued, less 1%. The last withdrawal burns the NFT."],
+                [<C key="c">hf.withdrawAll()</C>, "Holder", "Everything due on all their streams, five per transaction."],
                 [<C key="c">hf.pause(id)</C>, "Sender", "Freezes accrual."],
                 [<C key="c">hf.resume(id)</C>, "Sender", "Restarts it. The schedule moves out by the time paused."],
                 [<C key="c">hf.cancel(id)</C>, "Sender", "Refunds what hasn't accrued. What has accrued stays, fully vested, for the holder."],
@@ -402,6 +498,14 @@ export function DocsView() {
             </ul>
           </Section>
 
+          <Section id="react" title="React" kicker="Hooks">
+            <p>
+              Live numbers in a few lines, from <C>{`${PKG}/react`}</C>. The chain is read every 30 seconds; the digits in
+              between come from the stream&apos;s own maths.
+            </p>
+            <CodeBlock code={REACT} title="Salary.tsx" />
+          </Section>
+
           <Section id="unsigned" title="Unsigned transactions" kicker="DAOs, multisigs, backends">
             <p>
               Every action is also on <C>hf.build</C>, which stops before signing and returns a <C>Prepared</C>{" "}
@@ -418,7 +522,7 @@ export function DocsView() {
             <Table
               head={["Code", "When"]}
               rows={[
-                ["WRONG_NETWORK", "The wallet is on the other network"],
+                ["WRONG_NETWORK", "The wallet, or an address to pay, is on the other network"],
                 ["NO_WALLET", "An action without a wallet"],
                 ["NOT_SENDER", "Pause, resume or cancel from a wallet that isn't the sender"],
                 ["NOT_HOLDER", "Withdraw or transfer from a wallet that doesn't hold the NFT"],
@@ -428,6 +532,8 @@ export function DocsView() {
                 ["BAD_AMOUNT", "An amount that isn't exact, or a negative duration"],
                 ["BAD_STREAM", "A schedule or recipient the validator would refuse"],
                 ["BATCH_SIZE", "No streams, or more than five in one build"],
+                ["BATCH_INCOMPLETE / BATCH_PENDING", "A batch stopped part way: pass the error to resumeBatch"],
+                ["HISTORY_UNAVAILABLE", "The provider can't list an asset's transactions"],
                 ["WRONG_STATE", "Pause a paused stream, or resume a running one"],
                 ["NEEDS_AUTHORIZATION", "A script sender's action without its withdraw-0"],
                 ["UNSAFE_FOR_HOLDER", "The built transaction would short the recipient"],

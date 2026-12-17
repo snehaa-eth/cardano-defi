@@ -91,17 +91,20 @@ export function tokenOf(network: Network, policyId: string, assetName: string): 
   return TOKENS[network].find((t) => t.policyId === p && t.assetName === n) ?? null;
 }
 
-/** "1000.5" (or 1000.5n base units as a bigint) → base units, exactly. Throws BAD_AMOUNT on too many decimals. */
+/**
+ * "1000.5" → base units, exactly; a bigint is base units already. Commas only group thousands ("1,200.50"): "1,5" is
+ * refused, not read as 15. Throws BAD_AMOUNT, also on too many decimals.
+ */
 export function toBaseUnits(amount: string | bigint, decimals: number): bigint {
   if (typeof amount === "bigint") {
     if (amount <= 0n) throw new StreamError("BAD_AMOUNT", "Amount must be positive");
     return amount;
   }
-  const m = /^\s*(\d+)(?:\.(\d+))?\s*$/.exec(amount.replace(/_/g, "").replace(/,/g, ""));
+  const m = /^\s*(\d+|\d{1,3}(?:,\d{3})+)(?:\.(\d+))?\s*$/.exec(amount.replace(/_/g, ""));
   if (!m) throw new StreamError("BAD_AMOUNT", `Not a decimal amount: "${amount}"`);
   const [, whole, frac = ""] = m;
   if (frac.length > decimals) throw new StreamError("BAD_AMOUNT", `"${amount}" has more than ${decimals} decimals`);
-  const units = BigInt(whole!) * 10n ** BigInt(decimals) + BigInt(frac.padEnd(decimals, "0") || "0");
+  const units = BigInt(whole!.replace(/,/g, "")) * 10n ** BigInt(decimals) + BigInt(frac.padEnd(decimals, "0") || "0");
   if (units <= 0n) throw new StreamError("BAD_AMOUNT", "Amount must be positive");
   return units;
 }

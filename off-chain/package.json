@@ -11,7 +11,9 @@
     "cip-68",
     "meshjs",
     "aiken",
-    "hyperfluid"
+    "hyperfluid",
+    "payments",
+    "react"
   ],
   "repository": {
     "type": "git",
@@ -29,6 +31,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js"
+    },
     "./node": {
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js"
@@ -39,7 +45,8 @@
     "dist",
     "!dist/cli.*",
     "!dist/deploy-stream.*",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=18"
@@ -58,7 +65,8 @@
     "prepublishOnly": "HYPERFLUID_RELEASE=1 npm test"
   },
   "peerDependencies": {
-    "@meshsdk/core": "2.0.1"
+    "@meshsdk/core": "2.0.1",
+    "react": ">=18"
   },
   "dependencies": {
     "@noble/hashes": "1.8.2",
@@ -67,8 +75,21 @@
   "devDependencies": {
     "@meshsdk/core": "2.0.1",
     "@types/node": "^22.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "happy-dom": "^21.0.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0",
     "vitest": "^2.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   }
 }

@@ -56,6 +56,9 @@ await hf.withdraw(mine.map((s) => s.id));
 |---|---|
 | `hf.create(spec)` | One stream. Returns `{ txHash, streamId, nft, costs }`. |
 | `hf.createBatch({ token, duration, recipients: [{ address, amount, name? }] }, onProgress?)` | Batch payroll: 5 streams per transaction. A longer list is split, and each part is signed, submitted and confirmed in turn. `hf.batchSize(n)` says how many signatures that takes. |
+| `hf.resumeBatch(error or state)` | Carries on a batch that stopped, without paying anyone twice. |
+| `hf.quote(spec)`, or `quote(network, spec)` before connecting | The rate, dates, cliff amount and fee of a stream that doesn't exist yet. |
+| `parseRecipients(text, network)` | A pasted sheet or CSV into `recipients`, with the lines it left out and why. |
 | `hf.templates.monthlySalary / vesting / grant` | Ready-made schedules. |
 
 ### Manage
@@ -63,6 +66,7 @@ await hf.withdraw(mine.map((s) => s.id));
 | | signed by | |
 |---|---|---|
 | `hf.withdraw(id \| ids)` | NFT holder | Pays what accrued, less the 1% fee. The last withdrawal burns the NFT. |
+| `hf.withdrawAll(onProgress?)` | NFT holder | Everything due on every stream the wallet receives, five per transaction. |
 | `hf.pause(id)` | sender | Freezes accrual. |
 | `hf.resume(id)` | sender | Restarts; the schedule moves out by the time paused. |
 | `hf.cancel(id)` | sender | Refunds what hasn't accrued. What has stays in the stream, fully vested, for the holder. |
@@ -76,6 +80,73 @@ Each builds, checks, signs and submits, and returns `{ txHash, costs }`.
 `HyperStream` has `holder`, `accrued(now?)`, `claimable(now?)`, `claimableNow()`, `ratePerSecond()`, `withdrawn`,
 `locked`, `status` (`"scheduled"`, `"cliff"`, `"streaming"`, `"paused"` or `"ended"`) and `format(units)`, all worked out
 exactly as the validator does.
+
+`hf.mine()` lists the streams the connected wallet receives, at any of its addresses. `stream.value({ rate, hazard })`
+estimates what a stream's NFT is worth today against waiting for the end. `hf.shareUrl(id)` is the stream's public page.
+
+### Charge by the second
+
+`hf.isPaying` tells whether someone is streaming to you right now, so access can last exactly as long as the payment:
+
+```ts
+const ok = await hf.isPaying({
+  to: myTreasury,
+  from: customerAddress,
+  token: "USDM",                                // required: a stream of some other token never counts
+  minRate: { amount: "10", per: { days: 30 } }, // optional, summed over their streams
+});
+```
+
+Call it on your server and repeat it on a timer: the sender can pause or cancel at any moment. First make the customer
+prove they own `from` (a CIP-8 `signData`), since anyone can see who is paying you. Paused, scheduled, ended and
+still-in-cliff streams don't count. A provider outage can read as "not paying", so allow a short grace period.
+
+### Payroll that stops half way
+
+More than five recipients take several signatures, so a batch can stop part way. `createBatch` checks every recipient
+before the first one, and throws a `BatchError` if it stops later. Its `state` says who was paid (`completed`), who
+wasn't (`remaining`), and which transaction might still land (`uncertain`):
+
+```ts
+try {
+  await hf.createBatch(payroll);
+} catch (e) {
+  if (!isBatchError(e)) throw e;
+  localStorage.setItem("payroll", JSON.stringify(e.state)); // plain data, if amounts are strings
+}
+
+await hf.resumeBatch(JSON.parse(localStorage.getItem("payroll")!));
+```
+
+Always resume; don't call `createBatch` again with the same list. While the last transaction could still land,
+`resumeBatch` throws `BATCH_PENDING`: try again after `state.uncertain.expiresAt` plus two minutes.
+
+### History and live changes
+
+```ts
+const { outcome, deposit, paidOut, refunded, events } = await hf.history(id); // works after the stream closed
+
+const stop = hf.watch({ recipient: myAddress }, (e) => {
+  if (e.type === "withdrawn") console.log(e.stream.format(e.amount!));
+});
+```
+
+`watch` takes a stream id, `{ recipient }` or `{ sender }`, and reports `created`, `started`, `cliff`, `ended`, `paused`,
+`resumed`, `cancelled`, `withdrawn`, `transferred` and `closed`. It polls (every 20 s by default), so it only sees changes
+while it runs. `history` needs a Blockfrost-compatible provider; `watch` works with any, though others may take three
+looks to report `closed`.
+
+### React
+
+```tsx
+import { StreamTicker, useClaimable, useStream } from "@hyperfluid-cardano/sdk/react";
+
+const { data: stream, loading } = useStream(hf, streamId);
+return stream ? <StreamTicker stream={stream} /> : null; // 12.438217, ticking
+```
+
+`useStreams(hf, { recipient })` and `useClaimable(hf, address)` work the same way. The chain is read every 30 s; the
+numbers in between come from the stream's own maths. React 18 or later, only if you import this path.
 
 ### Unsigned transactions
 
@@ -96,8 +167,8 @@ const { cbor } = await hf.build.cancel(streamId, {
 
 ### Amounts, tokens and time
 
-- Amounts are decimal strings in token units (`"1000.5"`), or a `bigint` of base units. More decimals than the token
-  has is `BAD_AMOUNT`, never a rounding.
+- Amounts are decimal strings in token units (`"1000.5"`), or a `bigint` of base units. Commas only group thousands:
+  `"1,200.50"` works, `"1,5"` is `BAD_AMOUNT`. So is having more decimals than the token, never a rounding.
 - Tokens come from the registry (`TOKENS`): USDM, USDCx, DJED and iUSD. On Preview and Preprod these are the faucet's
   test tokens; on Mainnet, the real ones. They are matched by policy id and asset name, never by ticker alone. Any other
   token: `{ policyId, assetName, decimals }`.
@@ -124,7 +195,7 @@ Every check throws a `StreamError` with a stable `code`, before anything is sign
 
 | code | meaning |
 |---|---|
-| `WRONG_NETWORK` | the wallet is on another network |
+| `WRONG_NETWORK` | the wallet, or an address to pay, is on another network |
 | `NO_WALLET` | a write without a wallet |
 | `NOT_SENDER` / `NOT_HOLDER` | the wallet can't sign this action |
 | `NOTHING_ACCRUED` | nothing to withdraw yet |
@@ -133,6 +204,8 @@ Every check throws a `StreamError` with a stable `code`, before anything is sign
 | `BAD_AMOUNT` | not a positive amount in the token's decimals |
 | `BAD_STREAM` / `BATCH_SIZE` | the schedule or batch breaks the validator's rules |
 | `WRONG_STATE` | e.g. pausing a paused stream |
+| `BATCH_INCOMPLETE` / `BATCH_PENDING` | a batch stopped part way: pass the error to `resumeBatch` |
+| `HISTORY_UNAVAILABLE` | the provider can't list an asset's transactions |
 | `NEEDS_AUTHORIZATION` | a script sender's action without its withdraw-0 |
 | `UNSAFE_FOR_HOLDER` | the transaction would cost the recipient what they had earned |
 | `NO_SEED`, `BAD_PARAMS`, `NO_BLUEPRINT`, `BLUEPRINT_MISMATCH`, `NOT_A_STREAM` | wallet funds, deployment and data problems |

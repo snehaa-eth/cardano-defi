@@ -28,7 +28,7 @@ export type StreamErrorCode =
   | "STREAM_NOT_FOUND"
   /** A token the registry doesn't list on this network, or ada (not streamable: see tokens.ts). */
   | "TOKEN_NOT_SUPPORTED"
-  /** The wallet is on another network than the SDK. */
+  /** The wallet, or an address to pay, is on another network than the SDK. */
   | "WRONG_NETWORK"
   /** A sender action from a wallet that is not the stream's sender. */
   | "NOT_SENDER"
@@ -36,6 +36,12 @@ export type StreamErrorCode =
   | "NEEDS_AUTHORIZATION"
   /** The built transaction would leave the holder less than they have earned: refused before signing. */
   | "UNSAFE_FOR_HOLDER"
+  /** A batch stopped part way: a BatchError, whose `state` goes to `resumeBatch`. */
+  | "BATCH_INCOMPLETE"
+  /** A batch can't go on yet: its last transaction may still land. Try again after `state.uncertain.expiresAt`. */
+  | "BATCH_PENDING"
+  /** The provider can't list an asset's transactions, so a stream's past can't be read. */
+  | "HISTORY_UNAVAILABLE"
   /** An amount or time that can't be read exactly (e.g. too many decimals). */
   | "BAD_AMOUNT";
 

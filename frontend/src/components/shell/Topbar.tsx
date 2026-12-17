@@ -2,21 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { myTeams, type MyTeam } from "@/lib/teams";
 import a from "./AppShell.module.css";
 import { ConnectControl } from "./ConnectControl";
 import { FaucetButton } from "./FaucetButton";
 
-const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "New stream", templates: "Templates", payroll: "Payroll", split: "Split Streams", admin: "Admin", claim: "Claim", calendar: "Calendar", nft: "NFT" };
+const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "New stream", templates: "Templates", payroll: "Payroll", split: "Split Streams", admin: "Admin", claim: "Claim", calendar: "Calendar", nft: "NFT", team: "Teams", "wallet-test": "Wallet test" };
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 
 /** Home › Streams › Stream c339…, from the path. Segments that aren't a known page are stream ids. */
-function crumbs(path: string): { href: string; label: string }[] {
+function crumbs(path: string, teams: MyTeam[]): { href: string; label: string }[] {
   const parts = path.split("/").filter(Boolean);
   return parts.map((p, i) => ({
     href: "/" + parts.slice(0, i + 1).join("/"),
-    label: LABEL[p] ?? `Stream ${decodeURIComponent(p).length > 12 ? decodeURIComponent(p).slice(0, 8) + "…" : decodeURIComponent(p)}`,
+    label: LABEL[p] ?? (parts[i - 1] === "team" ? (teams.find((t) => t.id === p)?.name ?? "Team") : null) ?? `Stream ${decodeURIComponent(p).length > 12 ? decodeURIComponent(p).slice(0, 8) + "…" : decodeURIComponent(p)}`,
   }));
 }
 
@@ -26,7 +27,10 @@ function crumbs(path: string): { href: string; label: string }[] {
  */
 export function Topbar() {
   const pathname = usePathname();
-  const trail = crumbs(pathname);
+  // Read after mounting: team names live in this browser, so the server can't know them.
+  const [teams, setTeams] = useState<MyTeam[]>([]);
+  useEffect(() => setTeams(myTeams()), [pathname]);
+  const trail = crumbs(pathname, teams);
   return (
     <header className={a.topbar}>
       <nav aria-label="Breadcrumb" className={a.crumbs}>

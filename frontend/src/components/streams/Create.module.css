@@ -335,3 +335,13 @@
 .splitListTitle {
   margin: 0;
 }
+
+/* Split left the phone's tab bar for Teams; New stream links to it there. */
+.phoneOnly { display: none; }
+@media (max-width: 640px) { .phoneOnly { display: inline-flex; } }
+
+/* A team pays: who, first thing under the title. */
+.payer { display: flex; flex-direction: column; gap: 12px; }
+.waiting { display: flex; justify-content: space-between; gap: 16px; padding: 16px 20px; border-radius: 16px; background: var(--hf-yellow, #fbe74e); color: #0f0f0f; text-decoration: none; }
+.waiting:hover { color: #0f0f0f; }
+.fixed { display: flex; align-items: center; background: transparent; border-style: dashed; height: auto; min-height: 48px; padding-top: 8px; padding-bottom: 8px; line-height: 1.3; }

@@ -1,0 +1,10 @@
+.list { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.who { display: flex; flex-direction: column; min-width: 0; }
+.name { font-weight: 600; }
+.note { color: var(--hf-muted, #6e726e); font-size: 14px; max-width: 64ch; }
+.mono { font-family: var(--font-mono, monospace); font-size: 13px; overflow-wrap: anywhere; }
+.log { display: flex; flex-direction: column; gap: 8px; font-size: 14px; overflow-wrap: anywhere; }
+.pass::before { content: "✓ "; font-weight: 700; }
+.fail::before { content: "✕ "; font-weight: 700; }

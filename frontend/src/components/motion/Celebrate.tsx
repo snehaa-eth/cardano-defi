@@ -17,6 +17,9 @@ export interface StreamsCreatedDetail {
   txHash?: string;
   token: string;
   amount: string;
+  /** Other words than "Stream live": a team's stream is approved now and starts later. */
+  headline?: string;
+  sub?: string;
 }
 
 const FILL_MS = 1600;
@@ -67,7 +70,7 @@ function Moment({ detail, onDone }: { detail: StreamsCreatedDetail; onDone: () =
   const life = reduced ? REDUCED_MS : LIFE_MS;
 
   const n = detail.ids.length;
-  const headline = n === 1 ? "Stream live" : `${n} streams live`;
+  const headline = detail.headline ?? (n === 1 ? "Stream live" : `${n} streams live`);
   const cards = detail.ids.slice(0, 3);
 
   const gone = useRef(false);
@@ -163,7 +166,7 @@ function Moment({ detail, onDone }: { detail: StreamsCreatedDetail; onDone: () =
               {headline}
             </span>
             <span className={s.sub} aria-hidden="true">
-              {n === 1 ? "NFT minted · streaming by the second" : `${n} NFTs minted in one transaction`}
+              {detail.sub ?? (n === 1 ? "NFT minted · streaming by the second" : `${n} NFTs minted in one transaction`)}
             </span>
           </div>
         </div>

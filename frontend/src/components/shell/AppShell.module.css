@@ -2,7 +2,9 @@
    White ground, near-black ink, the landing's pastels and its green, its system font stack, 2px black outlines and
    pill shapes. The design tokens are re-set here, so every component inside picks up the look without its own CSS
    changing. Light only. */
-.frame {
+/* .skin: the same look for pages outside the frame (a teammate's link). */
+.frame,
+.skin {
   /* ground and panels */
   --ah-ground: #ffffff;
   --ah-surface: #f3f4f0;
@@ -36,9 +38,6 @@
   --ah-r-inner: 14px;
 
   color-scheme: light;
-  display: grid;
-  grid-template-columns: 256px minmax(0, 1fr);
-  transition: grid-template-columns 0.38s cubic-bezier(0.22, 1, 0.36, 1);
   min-height: 100vh;
   background: #ffffff;
   color: var(--ah-ink);
@@ -46,11 +45,16 @@
   font-variation-settings: normal;
   -webkit-font-smoothing: antialiased;
 }
-.frame ::selection { background: #05c92f; color: #0f0f0f; }
+.frame {
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr);
+  transition: grid-template-columns 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+:is(.frame, .skin) ::selection { background: #05c92f; color: #0f0f0f; }
 /* The landing's display type: medium-heavy and tightly tracked. */
-.frame :global(:is(h1, h2, h3)),
-.frame :global(.ah-display) { letter-spacing: -0.035em; }
-.frame :global(.ah-label) { letter-spacing: 0.06em; }
+:is(.frame, .skin) :global(:is(h1, h2, h3)),
+:is(.frame, .skin) :global(.ah-display) { letter-spacing: -0.035em; }
+:is(.frame, .skin) :global(.ah-label) { letter-spacing: 0.06em; }
 
 /* ----- Sidebar ----- */
 .side {
@@ -317,7 +321,7 @@
 }
 .navShort { display: none; }
 
-/* Phones: the destinations become a bottom tab bar, six icons with short labels, always all visible. */
+/* Phones: the destinations become a bottom tab bar, five icons with short labels, always all visible. */
 @media (max-width: 640px) {
   .column { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
   .nav {
@@ -335,7 +339,7 @@
     backdrop-filter: blur(12px);
     border-top: 1px solid var(--hf-line, #e3e6e0);
   }
-  .navGroup { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+  .navGroup { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   .navLink {
     flex-direction: column;
     justify-content: center;
@@ -348,6 +352,7 @@
     text-align: center;
   }
   .navText { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .navWide { display: none !important; }
   .navLong { display: none; }
   .navShort { display: inline; }
   .navPill { border-radius: 18px; }
@@ -361,3 +366,7 @@
 @media (prefers-reduced-motion: reduce) {
   .navLink[aria-current="page"]::after { content: none; }
 }
+
+/* How many requests wait for this person, on the Teams entry. */
+.badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: auto; padding: 0 6px; border-radius: 999px; background: #0f0f0f; color: #ffffff; font-size: 12px; font-weight: 700; }
+@media (max-width: 1100px) { .badge { position: absolute; top: 2px; right: 2px; } .navLink { position: relative; } }

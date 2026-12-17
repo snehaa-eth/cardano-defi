@@ -1,6 +1,8 @@
 /* "Sign → fill the tank": a full-screen ink overlay over everything; a tank fills with water in ~1.6s, the headline
    lands, then the new Stream NFT card drops in and its #NEW tag turns into the real id. Transform and opacity only. */
 .overlay {
+  /* Outside the app frame, so it names the brand face itself. */
+  font-family: var(--font-space-grotesk, "Space Grotesk"), -apple-system, BlinkMacSystemFont, sans-serif;
   position: fixed;
   inset: 0;
   z-index: 2147483000;

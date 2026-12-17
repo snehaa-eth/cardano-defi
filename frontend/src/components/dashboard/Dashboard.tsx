@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Loading } from "@/components/region/Region";
 import r from "@/components/region/Region.module.css";
 import { NETWORKS } from "@/lib/networks";
+import { TeamStrip } from "@/components/team/TeamStrip";
 import { type LastTx, type Protocol, useNow, useStore } from "@/lib/store";
 import { locked, ratePerDayRaw, type Stream, state, streamed } from "@/lib/stream";
 import { bestMilestone, flowPerDay, historyFeed, pickLanes, ratio, sampleLanes } from "./dashMath";
@@ -80,6 +81,7 @@ export function Dashboard() {
       faucet={faucetButton}
       faucetError={fct.phase === "error" ? fct.message : null}
       openWallet={openWallet}
+      top={<TeamStrip />}
     />
   );
 }
@@ -100,6 +102,7 @@ export function DashboardView({
   faucet,
   faucetError,
   openWallet,
+  top,
 }: {
   ready: boolean;
   streams: Stream[];
@@ -110,6 +113,8 @@ export function DashboardView({
   faucet: ReactNode;
   faucetError: string | null;
   openWallet: () => void;
+  /** Something that can't wait, above the tank. */
+  top?: ReactNode;
 }) {
   // Money figures move once a second (their last digits roll); the lanes glide between those seconds.
   const sec = useNow(1000);
@@ -187,6 +192,7 @@ export function DashboardView({
   return (
     <main className={`${r.page} ${d.root}`}>
       <h1 className={d.srOnly}>Dashboard</h1>
+      {top}
       <div className={d.hero}>{hero}</div>
       {faucetError && (
         <p className={d.faucetError} role="alert">

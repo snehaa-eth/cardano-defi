@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ahead/Button";
+import btn from "@/components/ahead/Button.module.css";
 import { Chip, TokenChip } from "@/components/ahead/Chip";
 import { StreamTicket } from "@/components/ahead/StreamTicket";
 import { TxRef } from "@/components/ahead/TxRef";
@@ -42,8 +43,9 @@ export function StreamDetail({ id }: { id: string }) {
         </Suspense>
         <Panel title="Stream not found">
           <Empty action={<Link href="/streams">My streams →</Link>}>
-            No stream {nftLabel(id)} for this wallet on this network. Streams show to their sender and to whoever holds
-            their NFT; check the wallet and the network switch.
+            No stream {nftLabel(id)} for this wallet on this network. Streams show to their sender, to whoever holds their
+            NFT, and to the admins of the team that sent them (signed in to Team Streams); check the wallet and the network
+            switch.
           </Empty>
         </Panel>
       </main>
@@ -75,6 +77,13 @@ function Detail({ m }: { m: Stream }) {
             <Chip variant={variant}>{label}</Chip>
             <TokenChip token={m.token} />
             <ShareStream id={m.id} network={network} />
+            {m.team ? (
+              <Link href={`/teams/${m.team.id}`}>
+                <Chip tone="blue">Team · {m.team.name}</Chip>
+              </Link>
+            ) : m.senderScript ? (
+              <Chip tone="blue">Multisig sender</Chip>
+            ) : null}
             {can.sender && can.recipient ? (
               <Chip tone="mint">You send &amp; receive</Chip>
             ) : (
@@ -180,17 +189,26 @@ function Actions({ m }: { m: Stream }) {
   return (
     <>
       {error && <Notice>{error}</Notice>}
+      {m.team ? (
+        // The team's treasury is the sender: pause, resume and cancel are proposals its admins sign.
+        <Link href={`/teams/${m.team.id}?tab=Streams`} className={`${btn.button} ${btn.outline} ${s.linkButton}`}>
+          <span className={btn.label}>{ended ? `Sent by ${m.team.name}` : `Pause or cancel in ${m.team.name} →`}</span>
+        </Link>
+      ) : (
+        <>
       <Button
         kind="outline"
         busy={busy === "admin" && can.sender}
         disabled={!can.sender || ended || busy !== null}
         onClick={() => setModal(m.pausedAt !== null ? "resume" : "pause")}
       >
-        {!can.sender ? "Pause · sender only" : busy === "admin" ? "Confirming…" : m.pausedAt !== null ? "Resume" : "Pause"}
+        {!can.sender ? (m.senderScript ? "Pause · team only" : "Pause · sender only") : busy === "admin" ? "Confirming…" : m.pausedAt !== null ? "Resume" : "Pause"}
       </Button>
       <Button kind="outline" disabled={!can.sender || ended || busy !== null} onClick={() => setModal("cancel")}>
-        {!can.sender ? "Cancel · sender only" : "Cancel"}
+        {!can.sender ? (m.senderScript ? "Cancel · team only" : "Cancel · sender only") : "Cancel"}
       </Button>
+        </>
+      )}
       <Button glyph="→" busy={isBusy && can.recipient} disabled={!can.recipient || free <= 0n || busy !== null} onClick={() => setModal("withdraw")}>
         {withdrawLabel}
       </Button>

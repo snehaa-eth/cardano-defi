@@ -208,3 +208,10 @@
 @media (prefers-reduced-motion: reduce) {
   .still { animation: none !important; }
 }
+
+/* Who sent a stream: you, or a team's multisig treasury. */
+.origin { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 18px; vertical-align: 2px; background: #eef0ec; color: #4b4f4b; white-space: nowrap; }
+.originTeam { background: #e3ecff; color: #1c3f8a; }
+.originTeam::before { content: ""; width: 10px; height: 10px; margin-right: 5px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='10' width='16' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='10' width='16' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center / contain no-repeat; }
+.fromRow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: calc(var(--ah-s2) * -1) 0 var(--ah-s4); font-size: 13px; color: var(--ah-ink-2); }
+.teamRow { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 6px; }

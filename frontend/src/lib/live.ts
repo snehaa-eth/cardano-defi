@@ -1,6 +1,6 @@
 "use client";
 
-import { BlockfrostProvider, deserializeAddress, pubKeyAddress, serializeAddressObj, type TxWallet } from "@meshsdk/core";
+import { BlockfrostProvider, deserializeAddress, pubKeyAddress, scriptAddress, serializeAddressObj, type TxWallet } from "@meshsdk/core";
 import { chainBase, chainGet, STREAM_PARAMS, treasuryOf } from "./chain";
 import { metadataName, refName, StreamContract, userName, type StreamUtxo } from "./contract";
 import { NETWORKS, type Network } from "./networks";
@@ -25,6 +25,8 @@ export const keyHashOf = (address: string) => deserializeAddress(address).pubKey
 
 /** The enterprise address of a key on `network`: how a sender is shown when it isn't the connected wallet. */
 export const keyAddress = (keyHash: string, network: Network) => serializeAddressObj(pubKeyAddress(keyHash), NETWORKS[network].networkId);
+/** The enterprise address of a script: a team's treasury, for a multisig sender. */
+export const scriptAddr = (hash: string, network: Network) => serializeAddressObj(scriptAddress(hash), NETWORKS[network].networkId);
 
 export const isAddress = (a: string, network: Network) => {
   try {
@@ -69,7 +71,17 @@ const ms = (t: bigint) => Number(t / 1000n);
 /** A stream UTxO as the UI's Stream. */
 export function toStream(
   su: StreamUtxo,
-  ctx: { network: Network; policyId: string; me: { address: string; keyHash: string } | null; held?: boolean; extra?: Extra; log: ActionLog; batch: string | null },
+  ctx: {
+    network: Network;
+    policyId: string;
+    me: { address: string; keyHash: string } | null;
+    held?: boolean;
+    extra?: Extra;
+    log: ActionLog;
+    batch: string | null;
+    /** The connected wallet's teams, by treasury script hash. */
+    teams?: Map<string, { id: string; name: string }>;
+  },
 ): Stream | null {
   const s = su.stream;
   const token = tokenOf(s.tokenPolicy, s.tokenName);
@@ -87,7 +99,13 @@ export function toStream(
   return {
     id: s.nft,
     name: metadataName(su.metadata) ?? `Stream #${s.nft.slice(0, 6)}`,
-    sender: ctx.me && ctx.me.keyHash === s.senderKeyHash ? ctx.me.address : keyAddress(s.senderKeyHash, ctx.network),
+    sender: s.senderIsScript
+      ? scriptAddr(s.senderKeyHash, ctx.network)
+      : ctx.me && ctx.me.keyHash === s.senderKeyHash
+        ? ctx.me.address
+        : keyAddress(s.senderKeyHash, ctx.network),
+    senderScript: s.senderIsScript ? s.senderKeyHash : null,
+    team: s.senderIsScript ? (ctx.teams?.get(s.senderKeyHash) ?? null) : null,
     recipient: ctx.held && ctx.me ? ctx.me.address : (ctx.extra?.recipient ?? ""),
     token,
     deposit: s.amount,

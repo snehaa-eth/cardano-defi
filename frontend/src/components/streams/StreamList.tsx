@@ -49,17 +49,31 @@ export function CliffStatus({ stream: m, now }: { stream: Stream; now: number })
 }
 
 /** One stream as a ledger row: name and counterparty, amount, Day X of Y with its bar, claimable now, cliff status. */
-export function StreamRow({ stream: m, me, now }: { stream: Stream; me: string | null; now: number }) {
-  const outgoing = m.sender === me;
+/**
+ * Who sent a stream, as a badge: "You", "Team · name" for a team the wallet is an admin of, "Multisig" for another
+ * script sender. Null for someone else's key.
+ */
+export function Origin({ stream: m, me }: { stream: Stream; me: string | null }) {
+  if (m.team) return <span className={`${s.origin} ${s.originTeam}`}>Team · {m.team.name}</span>;
+  if (m.senderScript) return <span className={`${s.origin} ${s.originTeam}`}>Multisig</span>;
+  if (me && m.sender === me) return <span className={s.origin}>You</span>;
+  return null;
+}
+
+export function StreamRow({ stream: m, me, now, origin }: { stream: Stream; me: string | null; now: number; origin?: boolean }) {
+  const outgoing = m.sender === me || Boolean(m.team);
   const other = outgoing ? m.recipient : m.sender;
   const { day, total } = dayOf(m, now);
   const claim = withdrawable(m, now);
   return (
     <Link href={`/streams/${m.id}`} className={s.row}>
       <span className={s.rowName}>
-        <span className={s.rowTitle}>{m.name}</span>
+        <span className={s.rowTitle}>
+          {m.name}
+          {origin && <Origin stream={m} me={me} />}
+        </span>
         <span className={s.rowWho}>
-          {outgoing ? "To" : "From"} {other ? (contactName(other) ?? shortAddress(other)) : "·"}
+          {outgoing ? "To" : "From"} {!outgoing && m.team ? m.team.name : other ? (contactName(other) ?? shortAddress(other)) : "·"}
         </span>
       </span>
       <span className={s.rowToken}>

@@ -242,6 +242,11 @@ export async function waiting(orgs: OrgView[], keys: ProvenKey[]): Promise<{ org
 export async function rebuild(org: OrgView, me: ProvenKey, id: string, input: Parameters<typeof propose>[2]): Promise<ProposalView> {
   const p = await refresh(org.network, await row(org, id));
   if (!["expired", "stale"].includes(p.status)) throw new HttpError(409, "Only an expired or stale proposal is rebuilt.");
+  // Belt and braces: never rebuild one whose own transaction is on chain.
+  if ((await chain(org.network, `txs/${p.txBodyHash}`).catch(() => null))?.ok) {
+    await (await db()).proposals.updateOne({ _id: p._id }, { $set: { status: "confirmed", submittedTxHash: p.txBodyHash } });
+    throw new HttpError(409, "This proposal's transaction is already on chain: it went through, so there's nothing to rebuild.");
+  }
   return propose(org, me, input, p);
 }
 
@@ -275,6 +280,7 @@ const RECHECK_MS = 30_000;
 /** Bring a proposal's status up to date: expired, stale, or confirmed. Chain checks at most every 30 s per proposal. */
 async function refresh(network: Network, p: Row): Promise<Row> {
   let status = p.status;
+  let landed: string | null = null;
   if (OPEN.includes(status) && p.validUntil.getTime() <= Date.now()) status = "expired";
   // Proposed before deadlines were kept inside the chain's horizon: it can't land now, so offer a rebuild.
   else if (OPEN.includes(status) && pastHorizon(p.validUntil.getTime(), network)) status = "stale";
@@ -290,10 +296,16 @@ async function refresh(network: Network, p: Row): Promise<Row> {
           break;
         }
       }
+      // Spent by its own transaction: signed and submitted outside this app (a wallet can), so it landed. Never stale:
+      // a rebuild would pay the same thing a second time.
+      if (status === "stale" && (await chain(network, `txs/${p.txBodyHash}`).catch(() => null))?.ok) {
+        status = "confirmed";
+        landed = p.txBodyHash;
+      }
     }
   }
   if (status === p.status) return p;
   // Only from the status read, so a concurrent submit isn't overwritten.
-  await (await db()).proposals.updateOne({ _id: p._id, status: p.status }, { $set: { status } });
-  return { ...p, status };
+  await (await db()).proposals.updateOne({ _id: p._id, status: p.status }, { $set: { status, ...(landed ? { submittedTxHash: landed } : {}) } });
+  return { ...p, status, ...(landed ? { submittedTxHash: landed } : {}) };
 }

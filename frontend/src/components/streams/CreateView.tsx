@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CliffInfo, LabelWithInfo } from "@/components/form/InfoTip";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -336,7 +337,7 @@ function CreateForm() {
               </div>
 
               <div className={`${c.field}${pf("cliff")}`}>
-                <span className="ah-label">Cliff</span>
+                <LabelWithInfo text="Cliff" infoLabel="What is a cliff?" info={<CliffInfo />} />
                 <div className={f.segment} role="group" aria-label="Cliff">
                   {CLIFFS.map((d) => (
                     <Button key={d} size="small" kind={cliffDays === d ? "ticket" : "outline"} aria-pressed={cliffDays === d} onClick={() => setCliffDays(d)}>

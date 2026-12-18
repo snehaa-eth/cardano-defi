@@ -9,6 +9,7 @@ import type { ActionLog, Extra } from "./live";
 import { DEFAULT_NETWORK, ENABLED_NETWORKS, isNetwork, NETWORKS, type Network } from "./networks";
 import { feeOn, withdrawable, type Stream, type StreamToken, type Token } from "./stream";
 import { TOKEN_INFO, zeroBalances } from "./tokens";
+import { myOrgs } from "./orgClient";
 import { alreadyEnabled, connectWallet, type WalletRead, type WalletSession } from "./wallet";
 
 /**
@@ -166,6 +167,20 @@ function knownTokensOnly(seen: Saved["seen"]): Saved["seen"] {
   );
 }
 
+/**
+ * The teams the connected wallet is an admin of, by treasury script hash, so their streams are listed with the wallet's
+ * own. Needs a signed-in session (Team Streams); without one, or without the teams database, or on mainnet: none.
+ */
+async function teamsOf(network: Network, keyHash: string | null): Promise<Map<string, { id: string; name: string }>> {
+  if (!keyHash || network === "mainnet") return new Map();
+  try {
+    const orgs = await myOrgs(network);
+    return new Map(orgs.filter((o) => o.admins.some((a) => a.keyHash === keyHash)).map((o) => [o.scriptHash, { id: o.id, name: o.name }]));
+  } catch {
+    return new Map();
+  }
+}
+
 function load(): Saved {
   const empty: Saved = { network: DEFAULT_NETWORK, walletId: null, log: {}, seen: {} };
   try {
@@ -251,7 +266,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const me = w ? { address: w.session.address, keyHash: w.keyHash } : null;
       const log = saved.current.log[n] ?? {};
       const held = w ? lv.heldIds(contract.policyId, w.units) : new Set<string>();
-      const mine = all.filter((su) => (me && su.stream.senderKeyHash === me.keyHash) || held.has(su.stream.nft));
+      const teams = await teamsOf(n, me?.keyHash ?? null);
+      if (run !== reading.current || n !== netRef.current) return;
+      const mine = all.filter(
+        (su) =>
+          (me && !su.stream.senderIsScript && su.stream.senderKeyHash === me.keyHash) ||
+          held.has(su.stream.nft) ||
+          (su.stream.senderIsScript && teams.has(su.stream.senderKeyHash)),
+      );
 
       // Per-stream reads (holder, history) only for the wallet's own streams, and only when the stream changed.
       await Promise.all(
@@ -270,8 +292,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const ui = mine.flatMap((su) => {
         const extra = extras.current.get(`${n}:${su.stream.nft}`);
         const first = extra?.history[0]?.txHash;
-        const s = lv.toStream(su, { network: n,
+        const s = lv.toStream(su, {
+          network: n,
           policyId: contract.policyId,
+          teams,
           me,
           held: held.has(su.stream.nft),
           extra,
@@ -293,7 +317,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         persist();
       }
       setStreams(shown);
-      setProtocol({ streams: all.flatMap((su) => lv.toStream(su, { network: n, policyId: contract.policyId, me, log, batch: null }) ?? []), fees });
+      setProtocol({ streams: all.flatMap((su) => lv.toStream(su, { network: n, policyId: contract.policyId, me, log, batch: null, teams }) ?? []), fees });
       setChainError(null);
     } catch (e) {
       if (run === reading.current) setChainError(`Couldn't read the chain: ${e instanceof Error ? e.message : String(e)}`);

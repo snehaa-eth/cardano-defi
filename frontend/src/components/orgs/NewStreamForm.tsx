@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CliffInfo, LabelWithInfo } from "@/components/form/InfoTip";
 import { Button } from "@/components/ahead/Button";
 import f from "@/components/form/Form.module.css";
 import { TokenPicker } from "@/components/form/TokenPicker";
@@ -309,7 +310,7 @@ export function NewStreamForm({
         <p className={o.muted}>A stream starting today starts 10 minutes from now, so the admins have time to sign before any of it accrues.</p>
 
         <div className={c.field}>
-          <span className="ah-label">Cliff</span>
+          <LabelWithInfo text="Cliff" infoLabel="What is a cliff?" info={<CliffInfo />} />
           <div className={f.segment} role="group" aria-label="Cliff">
             {CLIFFS.map((d) => (
               <Button key={d} size="small" kind={cliffDays === d ? "ticket" : "outline"} aria-pressed={cliffDays === d} onClick={() => setCliffDays(d)}>

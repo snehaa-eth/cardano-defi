@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CliffInfo, LabelWithInfo } from "@/components/form/InfoTip";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ahead/Button";
@@ -287,7 +288,7 @@ function SplitForm() {
             </div>
 
             <div className={c.field}>
-              <span className="ah-label">Cliff · the same for every recipient</span>
+              <LabelWithInfo text="Cliff · the same for every recipient" infoLabel="What is a cliff?" info={<CliffInfo />} />
               <div className={f.segment} role="group" aria-label="Cliff">
                 {CLIFFS.map((d) => (
                   <Button key={d} size="small" kind={cliffDays === d ? "ticket" : "outline"} aria-pressed={cliffDays === d} onClick={() => setCliffDays(d)}>

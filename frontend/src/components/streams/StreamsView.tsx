@@ -26,11 +26,16 @@ export function StreamsView({ view = "list" }: { view?: StreamsViewMode }) {
   const { ready, streams, me, network, openWallet } = useStore();
   const now = useNow(100);
   const [tab, setTab] = useState<Tab>("received");
+  /** The Sent tab's filter: everything, only the wallet's own, or one team's. */
+  const [from, setFrom] = useState<string>("all");
 
   const t = now ?? 0;
-  const mine = streams.filter((x) => x.recipient === me || x.sender === me);
+  const mine = streams.filter((x) => x.recipient === me || x.sender === me || x.team);
   const received = mine.filter((x) => x.recipient === me && !finished(x, t));
-  const sent = mine.filter((x) => x.sender === me && !finished(x, t));
+  const sentAll = mine.filter((x) => (x.sender === me || x.team) && !finished(x, t));
+  // The teams that sent something, for the filter.
+  const teams = [...new Map(sentAll.flatMap((x) => (x.team ? [[x.team.id, x.team.name] as const] : []))).entries()];
+  const sent = sentAll.filter((x) => from === "all" || (from === "you" ? !x.team : x.team?.id === from));
   const done = mine.filter((x) => finished(x, t));
   const rows: Stream[] = tab === "received" ? received : tab === "sent" ? sent : done;
   const claimable = received.filter((x) => withdrawable(x, t) > 0n);
@@ -40,7 +45,7 @@ export function StreamsView({ view = "list" }: { view?: StreamsViewMode }) {
       <PageHead
         kicker={`Cardano ${NETWORKS[network].label}${me && now !== null ? ` · ${mine.length} ${mine.length === 1 ? "stream" : "streams"}` : ""}`}
         title="My streams"
-        sub="Everything you send and receive, as a list or on the calendar."
+        sub="Everything you send and receive, and what your teams send, as a list or on the calendar."
         actions={
           <>
             <Link href="/create" className={`${btn.button} ${btn.outline} ${s.linkButton}`}>
@@ -74,7 +79,7 @@ export function StreamsView({ view = "list" }: { view?: StreamsViewMode }) {
               {(
                 [
                   ["received", `Received ${received.length}`],
-                  ["sent", `Sent ${sent.length}`],
+                  ["sent", `Sent ${sentAll.length}`],
                   ["finished", `Finished ${done.length}`],
                 ] as const
               ).map(([k, label]) => (
@@ -94,6 +99,16 @@ export function StreamsView({ view = "list" }: { view?: StreamsViewMode }) {
               </Link>
             )}
           </div>
+          {tab === "sent" && teams.length > 0 && (
+            <div className={s.fromRow} role="group" aria-label="Sent by">
+              <span>From</span>
+              {[["all", "All"], ["you", "You"], ...teams.map(([id, name]) => [id, `Team · ${name}`] as const)].map(([k, label]) => (
+                <Button key={k} size="small" kind={from === k ? "ticket" : "outline"} aria-pressed={from === k} onClick={() => setFrom(k)}>
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
           {!ready || now === null ? (
             <Loading heights={[64, 64, 64]} />
           ) : !me ? (
@@ -126,7 +141,7 @@ export function StreamsView({ view = "list" }: { view?: StreamsViewMode }) {
           ) : (
             <div className={s.list}>
               {rows.map((x) => (
-                <StreamRow key={x.id} stream={x} me={me} now={now} />
+                <StreamRow key={x.id} stream={x} me={me} now={now} origin />
               ))}
             </div>
           )}

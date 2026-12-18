@@ -30,7 +30,9 @@ import {
   declineProposal,
   proposalLink,
 } from "@/lib/orgClient";
-import { useStore, type WalletTools } from "@/lib/store";
+import { useNow, useStore, type WalletTools } from "@/lib/store";
+import { StreamRow } from "@/components/streams/StreamList";
+import sl from "@/components/streams/Streams.module.css";
 import { testTicker, tokenOf } from "@/lib/tokens";
 import { NewStreamForm, treasuryBalances } from "./NewStreamForm";
 import o from "./Orgs.module.css";
@@ -128,7 +130,8 @@ export function OrgWorkspace({ id }: { id: string }) {
   const session = useOrgSession();
   const [org, setOrg] = useState<OrgView | null>(null);
   const [list, setList] = useState<ProposalView[]>([]);
-  const [tab, setTab] = useState<Tab>("Proposals");
+  const askedTab = useSearchParams().get("tab");
+  const [tab, setTab] = useState<Tab>(TABS.find((t) => t === askedTab) ?? "Proposals");
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [review, setReview] = useState<{ built: Built; rebuild?: string } | null>(null);
@@ -749,6 +752,11 @@ function StreamsTab({
   onPropose: (a: OrgAction) => void;
 }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const { streams: mineStreams, protocol, me: wallet } = useStore();
+  const clock = useNow(250);
+  // The rows of /streams: the wallet's view of each stream (with its recipient and history) when the store has it,
+  // else the plain one every stream at the script has.
+  const byId = useMemo(() => new Map([...(protocol?.streams ?? []), ...mineStreams].map((x) => [x.id, x])), [protocol, mineStreams]);
   const now = BigInt(Date.now());
   // Split members next to each other, biggest share first.
   const sent = useMemo(
@@ -762,36 +770,26 @@ function StreamsTab({
   const state = (s: StreamUtxo) => (s.stream.pausedAt !== null ? "Paused" : s.stream.endTime <= now ? "Ended" : s.stream.startTime > now ? "Not started" : "Streaming");
   const ids = (l: StreamUtxo[]) => l.map((s) => s.stream.nft);
 
-  const row = (s: StreamUtxo) => (
-    <tr key={s.stream.nft} data-group={s.stream.group ?? undefined}>
-      <td>
-        <input type="checkbox" checked={picked.has(s.stream.nft)} onChange={(e) => toggle([s.stream.nft], e.target.checked)} aria-label={`Select ${s.stream.nft}`} />
-      </td>
-      <td className={o.mono}>{s.stream.nft.slice(0, 10)}…</td>
-      <td>
-        {amt(s.stream.amount, "headline")} {tickerOf(s.stream.tokenPolicy, s.stream.tokenName, org.network)}
-      </td>
-      <td>{s.stream.group ? `Split · ${s.stream.shareBps / 100}%` : "Single"}</td>
-      <td>{state(s)}</td>
-      <td>{dayMonthYear(Number(s.stream.endTime / 1000n))}</td>
-      <td>
-        <Link href={`/streams/${s.stream.nft}`}>Open →</Link>
-      </td>
-    </tr>
-  );
-  const head = (
-    <thead>
-      <tr>
-        <th />
-        <th>Stream</th>
-        <th>Deposit</th>
-        <th>Kind</th>
-        <th>State</th>
-        <th>Ends</th>
-        <th />
-      </tr>
-    </thead>
-  );
+  const row = (u: StreamUtxo) => {
+    const m = byId.get(u.stream.nft);
+    return (
+      <div key={u.stream.nft} className={sl.teamRow} data-group={u.stream.group ?? undefined}>
+        <input type="checkbox" checked={picked.has(u.stream.nft)} onChange={(e) => toggle([u.stream.nft], e.target.checked)} aria-label={`Select ${m?.name ?? u.stream.nft}`} />
+        {m && clock !== null ? (
+          <StreamRow stream={m} me={wallet} now={clock} />
+        ) : (
+          <Link href={`/streams/${u.stream.nft}`} className={sl.row}>
+            <span className={sl.rowName}>
+              <span className={sl.rowTitle}>{u.stream.nft.slice(0, 10)}…</span>
+              <span className={sl.rowWho}>
+                {amt(u.stream.amount, "headline")} {tickerOf(u.stream.tokenPolicy, u.stream.tokenName, org.network)} · {state(u)}
+              </span>
+            </span>
+          </Link>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className={c.col}>
@@ -805,12 +803,7 @@ function StreamsTab({
         {sent.length === 0 ? (
           <p className={o.muted}>None yet: propose one from New stream.</p>
         ) : (
-          <div className={o.tableWrap}>
-            <table className={o.table}>
-              {head}
-              <tbody>{sent.map(row)}</tbody>
-            </table>
-          </div>
+          <div className={sl.list}>{sent.map(row)}</div>
         )}
         {[...new Set(sent.map((s) => s.stream.group).filter(Boolean))].map((g) => {
           const members = ids(sent.filter((s) => s.stream.group === g));
@@ -848,12 +841,7 @@ function StreamsTab({
         {streams.received.length === 0 ? (
           <p className={o.muted}>None. Anyone can stream to the treasury address; its NFT lands here.</p>
         ) : (
-          <div className={o.tableWrap}>
-            <table className={o.table}>
-              {head}
-              <tbody>{streams.received.map(row)}</tbody>
-            </table>
-          </div>
+          <div className={sl.list}>{streams.received.map(row)}</div>
         )}
         {canAct && pickedIn.length > 0 && (
           <div className={o.actions}>

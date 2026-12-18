@@ -13,8 +13,9 @@ use cardano/transaction.{OutputReference}
 /// (222) named `nft`, minted by this same script. Transferring that token
 /// transfers the stream.
 pub type StreamDatum {
-  /// Authorizes Cancel, Pause, Resume. A script credential (withdraw-0) lets a
-  /// DAO or multisig act as the sender.
+  /// Authorizes Cancel, Pause, Resume. A key signs. A script acts through a
+  /// spent input of its own (an organisation's native multisig treasury, which
+  /// then gets Cancel's remainder back) or through withdraw-0 (a DAO script).
   sender: Credential,
   /// The stream's 28-byte id: blake2b_224 of its seed output reference. The
   /// NFT's names are the CIP-68 labels (100) and (222) followed by this id.

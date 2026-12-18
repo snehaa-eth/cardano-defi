@@ -37,7 +37,11 @@ export type StreamErrorCode =
   /** The built transaction would leave the holder less than they have earned: refused before signing. */
   | "UNSAFE_FOR_HOLDER"
   /** An amount or time that can't be read exactly (e.g. too many decimals). */
-  | "BAD_AMOUNT";
+  | "BAD_AMOUNT"
+  /** An organisation's admins or threshold can't make a usable multisig (see org.ts). */
+  | "BAD_ORG"
+  /** The org treasury doesn't hold enough for the action and its fee. */
+  | "TREASURY_SHORT";
 
 export class StreamError extends Error {
   readonly code: StreamErrorCode;

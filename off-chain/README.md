@@ -138,6 +138,7 @@ Every check throws a `StreamError` with a stable `code`, before anything is sign
 | `WRONG_STATE` | e.g. pausing a paused stream |
 | `NEEDS_AUTHORIZATION` | a script sender's action without its withdraw-0 |
 | `UNSAFE_FOR_HOLDER` | the transaction would cost the recipient what they had earned |
+| `BAD_ORG` / `TREASURY_SHORT` | an organisation's admins or threshold are invalid / its treasury can't cover the action |
 | `NO_SEED`, `BAD_PARAMS`, `NO_BLUEPRINT`, `BLUEPRINT_MISMATCH`, `NOT_A_STREAM` | wallet funds, deployment and data problems |
 
 ```ts
@@ -174,6 +175,48 @@ effect at `until`, capped at the stream's end and at its pause; Resume restarts 
 
 `@hyperfluid-cardano/sdk/node` wires a provider and a mnemonic wallet from environment variables (`CARDANO_NETWORK`,
 `MNEMONIC`, `DEMETER_API_KEY` or a local devnet's `INDEXER_URL`). Don't import it in a browser bundle.
+
+## Organisations: a multisig treasury as sender
+
+An organisation is an M-of-N native-script treasury (`atLeast(M, sig…)`). It can send streams, and its pause, resume
+and cancel need M admin signatures, because the v3 validator accepts a script sender that spends one of its own UTxOs
+in the transaction. A cancel returns the unearned part to the treasury, in an output tagged with the stream.
+
+```ts
+import {
+  createOrg, selectTreasuryUtxos, pickCollateral, addAdminWitnesses, adminsSigned, STREAM_LOVELACE,
+  StreamContract, type Treasury,
+} from "@hyperfluid-cardano/sdk";
+import { validity } from "@meshsdk/core";
+
+const org = createOrg({ name: "Acme", network: "preprod", threshold: 3, admins: [a1, a2, a3, a4, a5] });
+// org.address: fund it. org.scriptHash: the streams' sender. org.warnings: ALL_REQUIRED (M = N), SINGLE_SIGNER (M = 1).
+
+const until = Date.now() + 48 * 3600_000;                       // the proposal's deadline
+const treasury: Treasury = {
+  scriptCbor: org.scriptCbor, scriptHash: org.scriptHash, address: org.address, threshold: org.threshold,
+  utxos: selectTreasuryUtxos(await provider.fetchAddressUTxOs(org.address), { [unit]: amount, lovelace: STREAM_LOVELACE }),
+  collateral: pickCollateral(await proposerWallet.getUtxos())!, // a pure-ada UTxO of 5 ada+ (key-locked)
+  validUntil: until,
+};
+const c = StreamContract.forNetwork("preprod", { provider });
+const { built } = await c.create([{ ...stream, senderKeyHash: org.scriptHash }], [validity({ until })], { treasury });
+// or c.createSplit(split, extra, { treasury }), c.pause/resume/cancel(streams, from, until, { treasury }),
+//    c.withdraw(held, from, until, [], { treasury }) for a stream paid to the org.
+
+// Each admin signs the unsigned body on their own (CIP-30 signTx(tx, true)); merge, check, submit.
+let tx = built.tx;
+for (const w of witnessSets) tx = await addAdminWitnesses(tx, w);   // keeps the body bytes
+if ((await adminsSigned(tx, org.admins.map((a) => a.keyHash))).length < org.threshold) throw new Error("not enough");
+await provider.submitTx(tx);
+```
+
+- `selectTreasuryUtxos` takes few UTxOs (largest first per token, then ada with a 5-ada buffer), so concurrent
+  proposals rarely spend the same one. Put `STREAM_LOVELACE` per new stream into `need.lovelace`: each stream's UTxO
+  and NFT output take about 7.4 ada of min-ada from the treasury.
+- The collateral must be a key-locked UTxO, so the proposer puts it up and signs as one of the M.
+- Pause and cancel take effect at the deadline (`until`), not when they land: keep it short for those.
+- The Hyperfluid app keeps proposals, signatures and deadlines in a database. See the repository README.
 
 ## Limits
 

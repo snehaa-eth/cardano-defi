@@ -1,0 +1,151 @@
+/* Organisations: the list, the wizard, a workspace's tabs, proposals and the treasury. Cards and form fields come
+   from Create.module.css; this file adds what only the org pages have. */
+
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.orgCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--ah-surface, #fff);
+  border: 1px solid var(--ah-line, #e6e8e3);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+.orgCard:hover { color: inherit; transform: translateY(-2px); box-shadow: 0 8px 24px rgb(0 0 0 / 0.06); }
+.orgName { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.proposalFocus { box-shadow: 0 0 0 3px var(--hf-green, #05c92f); }
+.checkOk { margin: 0; font-size: 13px; color: #2f6b3a; }
+.checkBad { margin: 0; font-size: 13px; color: #9b2c2c; font-weight: 600; }
+.muted { color: var(--hf-muted, #6e726e); font-size: 13px; }
+.mono { font-family: var(--ah-font-mono, ui-monospace, monospace); font-size: 12px; word-break: break-all; }
+
+/* Tabs */
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--ah-line, #e6e8e3); padding-bottom: 8px; }
+.tab {
+  border: 0;
+  background: transparent;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hf-muted, #6e726e);
+  cursor: pointer;
+}
+.tab[aria-selected="true"] { background: #eef0ec; color: var(--ah-ink, #0f0f0f); }
+.count { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--ah-ink, #0f0f0f); color: #fff; font-size: 11px; }
+
+/* Status chips */
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eef0ec; color: #4b4f4b; white-space: nowrap; }
+.chipReady { background: #dff7e4; color: #0b6b22; }
+.chipWarn { background: #fff1d6; color: #7a4d00; }
+.chipBad { background: #fde2e0; color: #8a1c12; }
+.chipDone { background: #e3ecff; color: #1c3f8a; }
+
+/* Proposals */
+.proposals { display: flex; flex-direction: column; gap: 14px; }
+.proposal { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 18px; background: var(--ah-surface, #fff); border: 1px solid var(--ah-line, #e6e8e3); }
+.proposalHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.proposalTitle { font-weight: 700; font-size: 15px; }
+.summary { white-space: pre-wrap; font-size: 14px; line-height: 1.55; margin: 0; padding: 12px 14px; border-radius: 12px; background: #f6f7f4; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.error { color: #8a1c12; font-size: 13px; }
+
+/* Treasury */
+.treasury { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: start; }
+.balances { display: flex; gap: 10px; flex-wrap: wrap; }
+.balance { padding: 10px 14px; border-radius: 14px; background: #f6f7f4; }
+.balance b { display: block; font-size: 18px; }
+
+/* Tables (streams, history) */
+.table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 13px; }
+.table td:first-child, .table th { white-space: nowrap; }
+.table th { text-align: left; font-weight: 600; color: var(--hf-muted, #6e726e); padding: 8px 10px; border-bottom: 1px solid var(--ah-line, #e6e8e3); }
+.table td { padding: 10px; border-bottom: 1px solid #f0f1ee; vertical-align: middle; }
+.table tr[data-group] td:first-child { box-shadow: inset 3px 0 0 #b9d8c0; }
+.tableWrap { overflow-x: auto; }
+
+/* Wizard */
+.steps { display: flex; gap: 8px; flex-wrap: wrap; }
+.step { font-size: 13px; font-weight: 600; color: var(--hf-muted, #6e726e); }
+.stepOn { color: var(--ah-ink, #0f0f0f); }
+.adminRow { display: grid; grid-template-columns: minmax(0, 1fr) 160px 36px; gap: 8px; align-items: center; }
+.threshold { display: flex; gap: 6px; flex-wrap: wrap; }
+.warn { padding: 10px 14px; border-radius: 12px; background: #fff1d6; color: #7a4d00; font-size: 13px; }
+.invites { display: flex; flex-direction: column; gap: 10px; }
+.invite { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: #f6f7f4; }
+
+/* Workspace switch (topbar) */
+.switch { height: 36px; border-radius: 999px; border: 1px solid var(--ah-line, #e6e8e3); background: var(--ah-surface, #fff); padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; max-width: 200px; }
+
+@media (max-width: 720px) {
+  .treasury { grid-template-columns: 1fr; }
+  .adminRow { grid-template-columns: minmax(0, 1fr) 36px; }
+  .adminRow > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* The Team Streams banner (a dashboard tank): the big line, and the floating button as a <button>. */
+.figure { margin: 0; font-size: clamp(40px, 8vw, 64px); line-height: 1; letter-spacing: -0.045em; font-weight: 700; overflow-wrap: anywhere; }
+.floatBtn { border: 0; font-family: inherit; cursor: pointer; }
+/* Phones: the line wraps to two, so the tank grows to keep the water under the words. */
+@media (max-width: 640px) { .banner.banner { min-height: 380px; } }
+
+/* Team details: logo (or initials), description, the edit fields. */
+.logo { flex: none; border-radius: 14px; object-fit: cover; background: #f3f4f0; }
+.logoBlank { display: inline-grid; place-items: center; background: #0f0f0f; color: #ffffff; font-weight: 700; letter-spacing: -0.02em; }
+.logoRow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.orgDesc { font-size: 14px; line-height: 1.45; color: var(--hf-ink-2, #4b4f4b); }
+.textarea { height: auto; min-height: 84px; padding-top: 12px; padding-bottom: 12px; resize: vertical; line-height: 1.45; font-family: inherit; }
+.details { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
+.details dt { color: var(--hf-muted, #6e726e); }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+
+/* The treasury address under a team's name: shortened, with Copy. */
+.addressChip { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; max-width: 100%; padding: 6px 6px 6px 14px; border-radius: 999px; background: #f3f4f0; font-size: 13px; }
+.addressLabel { font-weight: 600; color: var(--hf-muted, #6e726e); }
+.copyBtn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: #0f0f0f; color: #ffffff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.copyBtn:hover { background: #2a2a2a; }
+.copyBtn:focus-visible { outline: 2px solid var(--hf-green, #05c92f); outline-offset: 2px; }
+
+/* Under a team's name: the treasury address and its balance. */
+.headMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.balanceChip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 40px; padding: 6px 14px; border-radius: 999px; background: #f3f4f0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.balanceToken { display: inline-flex; gap: 4px; padding-left: 8px; border-left: 1px solid #dcdfd8; }
+
+/* The team's new-stream form: one card per recipient, with the /create amount box. */
+.recipients { display: flex; flex-direction: column; gap: 12px; }
+.recipient { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 18px; background: #ffffff; border: 1px solid #e3e6e0; }
+.recipient .recipientAmount { background: var(--hf-panel, #f3f4f0); height: 56px; }
+.recipient .recipientAmount input { font-size: 26px; }
+.recipientHead { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.recipientNo { font-size: 13px; font-weight: 600; color: #4b4f4b; }
+.footActions { display: inline-flex; gap: 16px; flex: none; }
+
+/* A proposal's approvals: the signatures it needs as slots, and each admin's answer. */
+.approvals { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: #ffffff; border: 1px solid #e3e6e0; }
+.approvalsHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.approvalsTitle { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; margin-bottom: 2px; }
+.approvalsCount { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.approvalsCount strong { font-size: 28px; line-height: 1; letter-spacing: -0.03em; }
+.approvalsCount span { font-size: 14px; color: var(--hf-muted, #6e726e); }
+.approvalsBar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.approvalsSeg { height: 8px; border-radius: 999px; background: #e9ece6; transition: background 300ms ease; }
+.approvalsSegOn { background: var(--hf-green, #05c92f); }
+.approvalsSegOff { background: #e8a39c; }
+.approvers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.approver { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--hf-panel, #f3f4f0); min-width: 0; }
+.approverAvatar { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #ffffff; color: #4b4f4b; border: 1px dashed #c9ccc6; }
+.approverName { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.approverWho { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.approverRole { font-size: 11px; color: var(--hf-muted, #6e726e); }
+.approverState { flex: none; font-size: 12px; color: var(--hf-muted, #6e726e); }
+.approver_signed .approverAvatar { background: var(--hf-green, #05c92f); color: #0f0f0f; border: 0; }
+.approver_signed .approverState { color: #0b6b22; font-weight: 600; }
+.approver_declined .approverAvatar { background: #fde2e0; color: #8a1c12; border: 0; }
+.approver_declined .approverState { color: #8a1c12; font-weight: 600; }
+.approver_declined .approverName { text-decoration: line-through; opacity: 0.7; }
+.approver_noanswer, .approver_notneeded { opacity: 0.6; }
+@media (max-width: 560px) { .approvers { grid-template-columns: 1fr; } }

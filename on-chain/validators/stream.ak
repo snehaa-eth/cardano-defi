@@ -11,7 +11,8 @@ use cardano/transaction.{
 use contracts_library/authorization
 use stream/helpers.{
   accrued, continues, fee_on, group_id, holds, is_clean, locked, lower_time,
-  nft_id, paid_to, ref_name, schedule_ok, upper_time, user_name,
+  nft_id, paid_to, ref_name, refunded, schedule_ok, spends_from, upper_time,
+  user_name,
 }
 use stream/types.{
   BurnNfts, Cancel, MintStreams, NftRedeemer, Pause, Resume, StreamDatum,
@@ -57,8 +58,14 @@ validator stream(treasury: Address, fee_bps: Int) {
     expect Script(policy) = own.address.payment_credential
     let ref_nft = ref_name(d.nft)
     let user_nft = user_name(d.nft)
+    // A script sender acts through a spent input of its own (a native
+    // multisig treasury) or through withdraw-0 (a DAO's Plutus script).
+    let by_treasury = fn() { spends_from(inputs, d.sender, policy) }
     let sender_ok = fn() {
-      authorization.is_authorized(d.sender, extra_signatories, withdrawals)
+      or {
+        authorization.is_authorized(d.sender, extra_signatories, withdrawals),
+        by_treasury(),
+      }
     }
 
     if assets.quantity_of(own.value, policy, ref_nft) != 1 {
@@ -121,18 +128,30 @@ validator stream(treasury: Address, fee_bps: Int) {
           }
           let vested = accrued(d, now)
           let owed = vested - withdrawn
-          if owed <= 0 {
-            assets.quantity_of(mint, policy, ref_nft) == -1
-          } else {
-            carry(
-              StreamDatum {
-                ..d,
-                amount: vested,
-                end_time: now,
-                paused_at: None,
-              },
-              owed,
-            )
+          // A treasury sender gets the unearned part back at its own
+          // credential, tagged to this stream: the admins can't route it to
+          // one of themselves, and one output can't count for two streams.
+          let unearned = in_qty - math.max(owed, 0)
+          and {
+            unearned <= 0 || !by_treasury() || refunded(
+              outputs,
+              d.sender,
+              own_ref,
+              d,
+            ) >= unearned,
+            if owed <= 0 {
+              assets.quantity_of(mint, policy, ref_nft) == -1
+            } else {
+              carry(
+                StreamDatum {
+                  ..d,
+                  amount: vested,
+                  end_time: now,
+                  paused_at: None,
+                },
+                owed,
+              )
+            },
           }
         }
         // Freeze accrual at the latest the tx can land. No funds move.
@@ -2186,4 +2205,370 @@ test cancel_mid_stream_then_again_keeps_real_earnings() {
       ),
     ),
   }
+}
+
+// ---- organisation treasuries: a native multisig as the sender ----
+// The treasury acts by spending one of its own inputs: the ledger then runs
+// its native script (M of N admin keys). On Cancel the unearned part goes back
+// to the treasury's credential, tagged to the stream. Nothing here signs as
+// the sender: `recipient_key` signs, so only the treasury input authorizes.
+
+const org_hash = #"77777777777777777777777777777777777777777777777777777777"
+
+fn org_address() -> Address {
+  address.from_script(org_hash)
+}
+
+fn org_input(hash: ByteArray) -> Input {
+  Input {
+    output_reference: ref(7),
+    output: Output {
+      address: address.from_script(hash),
+      value: assets.from_lovelace(10_000_000),
+      datum: NoDatum,
+      reference_script: None,
+    },
+  }
+}
+
+fn org(d: StreamDatum) -> StreamDatum {
+  StreamDatum { ..d, sender: Script(org_hash) }
+}
+
+/// The org cancels `base()` at day 15: 500 stays for the holder, `refund`
+/// is the output meant to take the other 500 back.
+fn org_cancel(spent: List<Input>, refund: Output) -> Transaction {
+  let d = org(base())
+  let now = t0 + 15 * day
+  tx(
+    [stream_input(0, d, d.amount), ..spent],
+    [continuation(cancelled(d, now, 500_000_000), 500_000_000), refund],
+    now - 600_000,
+    now,
+    recipient_key,
+  )
+}
+
+test org_cancels_with_a_treasury_input() {
+  run(
+    org(base()),
+    Cancel,
+    0,
+    org_cancel([org_input(org_hash)], tagged(org_address(), 0, 500_000_000)),
+  )
+}
+
+test org_cancel_without_a_treasury_input_fails() fail {
+  run(
+    org(base()),
+    Cancel,
+    0,
+    org_cancel([], tagged(org_address(), 0, 500_000_000)),
+  )
+}
+
+test org_cancel_with_another_scripts_input_fails() fail {
+  let other = #"88888888888888888888888888888888888888888888888888888888"
+  run(
+    org(base()),
+    Cancel,
+    0,
+    org_cancel([org_input(other)], tagged(org_address(), 0, 500_000_000)),
+  )
+}
+
+test org_cancel_refund_to_an_admin_fails() fail {
+  run(
+    org(base()),
+    Cancel,
+    0,
+    org_cancel(
+      [org_input(org_hash)],
+      tagged(wallet(sender_key), 0, 500_000_000),
+    ),
+  )
+}
+
+test org_cancel_untagged_refund_fails() fail {
+  run(
+    org(base()),
+    Cancel,
+    0,
+    org_cancel([org_input(org_hash)], untagged(org_address(), 500_000_000)),
+  )
+}
+
+test org_cancel_short_refund_fails() fail {
+  run(
+    org(base()),
+    Cancel,
+    0,
+    org_cancel([org_input(org_hash)], tagged(org_address(), 0, 499_999_999)),
+  )
+}
+
+test org_refund_may_land_at_any_stake_address_of_the_treasury() {
+  let staked = Address {
+    ..org_address(),
+    stake_credential: Some(address.Inline(VerificationKey(treasury_key))),
+  }
+  run(
+    org(base()),
+    Cancel,
+    0,
+    org_cancel([org_input(org_hash)], tagged(staked, 0, 500_000_000)),
+  )
+}
+
+test org_cancel_keeping_less_for_the_holder_fails() fail {
+  // The holder earned 500; the org tries to take 1 of it back.
+  let d = org(base())
+  let now = t0 + 15 * day
+  run(
+    d,
+    Cancel,
+    0,
+    tx(
+      [stream_input(0, d, d.amount), org_input(org_hash)],
+      [
+        continuation(cancelled(d, now, 500_000_000), 499_999_999),
+        tagged(org_address(), 0, 500_000_001),
+      ],
+      now - 600_000,
+      now,
+      recipient_key,
+    ),
+  )
+}
+
+test org_cancel_before_the_cliff_closes_and_refunds_all() {
+  let d = org(StreamDatum { ..base(), cliff_time: t0 + 7 * day })
+  let now = t0 + 3 * day
+  let t = tx(
+    [stream_input(0, d, d.amount), org_input(org_hash)],
+    [tagged(org_address(), 0, d.amount)],
+    now - 600_000,
+    now,
+    recipient_key,
+  )
+  run(d, Cancel, 0, burning(t, [ref_name(d.nft)]))
+}
+
+test org_closing_cancel_without_refund_fails() fail {
+  let d = org(StreamDatum { ..base(), cliff_time: t0 + 7 * day })
+  let now = t0 + 3 * day
+  let t = tx(
+    [stream_input(0, d, d.amount), org_input(org_hash)],
+    [untagged(wallet(sender_key), d.amount)],
+    now - 600_000,
+    now,
+    recipient_key,
+  )
+  run(d, Cancel, 0, burning(t, [ref_name(d.nft)]))
+}
+
+test org_pauses_with_a_treasury_input() {
+  let d = org(base())
+  let now = t0 + 10 * day
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stream_input(0, d, d.amount), org_input(org_hash)],
+      [continuation(StreamDatum { ..d, paused_at: Some(now) }, d.amount)],
+      now - 600_000,
+      now,
+      recipient_key,
+    ),
+  )
+}
+
+test org_pause_without_a_treasury_input_fails() fail {
+  let d = org(base())
+  let now = t0 + 10 * day
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stream_input(0, d, d.amount)],
+      [continuation(StreamDatum { ..d, paused_at: Some(now) }, d.amount)],
+      now - 600_000,
+      now,
+      recipient_key,
+    ),
+  )
+}
+
+test org_resumes_with_a_treasury_input() {
+  let p = t0 + 10 * day
+  let d = org(StreamDatum { ..base(), paused_at: Some(p) })
+  let now = t0 + 12 * day
+  let shift = now - p
+  run(
+    d,
+    Resume,
+    0,
+    tx(
+      [stream_input(0, d, d.amount), org_input(org_hash)],
+      [
+        continuation(
+          StreamDatum {
+            ..d,
+            start_time: d.start_time + shift,
+            cliff_time: d.cliff_time + shift,
+            end_time: d.end_time + shift,
+            paused_at: None,
+          },
+          d.amount,
+        ),
+      ],
+      now,
+      now + 600_000,
+      recipient_key,
+    ),
+  )
+}
+
+test the_stream_script_is_never_a_treasury() fail {
+  // A datum naming the stream script itself as sender: its own input must not
+  // count, or anyone could pause any such stream.
+  let d = StreamDatum { ..base(), sender: Script(script_hash) }
+  let now = t0 + 10 * day
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stream_input(0, d, d.amount)],
+      [continuation(StreamDatum { ..d, paused_at: Some(now) }, d.amount)],
+      now - 600_000,
+      now,
+      recipient_key,
+    ),
+  )
+}
+
+/// The org's two-way 50/50 split (as `group_cancel`), cancelled at day 15.
+fn org_group_cancel(outputs: List<Output>) -> Transaction {
+  let now = t0 + 15 * day
+  tx(
+    [
+      stream_input(0, org(member(0, 500_000_000, 5000)), 500_000_000),
+      stream_input(1, org(member(1, 500_000_000, 5000)), 500_000_000),
+      org_input(org_hash),
+    ],
+    outputs,
+    now - 600_000,
+    now,
+    recipient_key,
+  )
+}
+
+fn org_group_kept() -> List<Output> {
+  let now = t0 + 15 * day
+  [
+    continuation(
+      cancelled(org(member(0, 500_000_000, 5000)), now, 250_000_000),
+      250_000_000,
+    ),
+    continuation(
+      cancelled(org(member(1, 500_000_000, 5000)), now, 250_000_000),
+      250_000_000,
+    ),
+  ]
+}
+
+test org_cancels_whole_group_in_one_tx() {
+  let t = org_group_cancel(
+    list.concat(
+      org_group_kept(),
+      [
+        tagged(org_address(), 0, 250_000_000),
+        tagged(org_address(), 1, 250_000_000),
+      ],
+    ),
+  )
+  and {
+    run(org(member(0, 500_000_000, 5000)), Cancel, 0, t),
+    run(org(member(1, 500_000_000, 5000)), Cancel, 1, t),
+  }
+}
+
+test org_group_one_refund_counted_for_two_streams_fails() fail {
+  // Member 1's 250 went to an admin; member 0's refund can't stand in for it.
+  let t = org_group_cancel(
+    list.concat(
+      org_group_kept(),
+      [
+        tagged(org_address(), 0, 250_000_000),
+        untagged(wallet(sender_key), 250_000_000),
+      ],
+    ),
+  )
+  run(org(member(1, 500_000_000, 5000)), Cancel, 1, t)
+}
+
+test org_group_dropping_one_continuation_fails() fail {
+  let now = t0 + 15 * day
+  let t = org_group_cancel(
+    [
+      continuation(
+        cancelled(org(member(0, 500_000_000, 5000)), now, 250_000_000),
+        250_000_000,
+      ),
+      tagged(org_address(), 0, 250_000_000),
+      tagged(org_address(), 1, 500_000_000),
+    ],
+  )
+  run(org(member(1, 500_000_000, 5000)), Cancel, 1, t)
+}
+
+test org_as_holder_withdraws_through_its_treasury() {
+  // The org holds the stream NFT: spending the treasury UTxO that holds it
+  // (M of N signatures) is the holder's authorization, as for any wallet.
+  let d = base()
+  let now = t0 + 15 * day
+  let nft_at_org = Input {
+    output_reference: ref(9),
+    output: Output {
+      address: org_address(),
+      value: assets.from_lovelace(2_000_000)
+        |> assets.add(script_hash, user_name(d.nft), 1),
+      datum: NoDatum,
+      reference_script: None,
+    },
+  }
+  run(
+    d,
+    Withdraw,
+    0,
+    tx(
+      [stream_input(0, d, d.amount), nft_at_org],
+      [continuation(d, 500_000_000), tagged(treasury(), 0, 5_000_000)],
+      now,
+      now + 600_000,
+      recipient_key,
+    ),
+  )
+}
+
+test key_sender_ignores_a_treasury_input() fail {
+  // A key sender is still a signature: spending some script's input instead
+  // authorizes nothing.
+  let d = base()
+  let now = t0 + 10 * day
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stream_input(0, d, d.amount), org_input(org_hash)],
+      [continuation(StreamDatum { ..d, paused_at: Some(now) }, d.amount)],
+      now - 600_000,
+      now,
+      recipient_key,
+    ),
+  )
 }

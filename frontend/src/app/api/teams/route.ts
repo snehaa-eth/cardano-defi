@@ -1,18 +1,18 @@
+import type { NextRequest } from "next/server";
 import { isNetwork } from "@/lib/networks";
-import { answer, ApiError, bodyOf, change, hashSecret, newId, publicTeam, readMember, text } from "@/lib/teams.server";
+import { body, handle, signedIn } from "@/lib/server/http";
+import { create, mine } from "@/lib/server/orgs";
+import { provenKeys } from "@/lib/server/session";
 
-/** Start a team: a name and its first member. Others join by link. */
-export const POST = (req: Request) =>
-  answer(async () => {
-    const b = await bodyOf(req);
-    if (!isNetwork(b.network) || b.network === "mainnet") throw new ApiError(400, "Teams work on Preview and Preprod only for now.");
-    const network = b.network;
-    const name = text(b.name, 40, "The team name");
-    const member = await readMember(b.member);
-    const secret = newId() + newId();
-    return change((db) => {
-      const id = newId();
-      const team = (db.teams[id] = { id, network, name, members: [member], required: null, secrets: { [member.keyHash]: hashSecret(secret) } });
-      return { team: publicTeam(team), secret };
-    });
+/** GET ?network= → { orgs }: the teams this browser's proven wallets are joined admins of. */
+export function GET(req: NextRequest) {
+  return handle(async () => {
+    const n = req.nextUrl.searchParams.get("network");
+    return Response.json({ orgs: await mine(await provenKeys(), isNetwork(n) ? n : undefined) });
   });
+}
+
+/** POST { name, network, threshold, admins: [{ address, label? }] } → { org, invites }. No transaction: the treasury exists at once. */
+export function POST(req: Request) {
+  return handle(async () => Response.json(await create(await signedIn(), await body(req)), { status: 201 }));
+}

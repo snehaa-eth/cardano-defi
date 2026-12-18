@@ -1,6 +1,6 @@
 "use client";
 
-import type { TxWallet } from "@meshsdk/core";
+import type { TxWallet, UTxO } from "@meshsdk/core";
 import { tokenOf, zeroBalances } from "./tokens";
 import type { Token } from "./stream";
 
@@ -46,6 +46,10 @@ export interface WalletRead {
    * when the user switches network or account in the extension; it throws when the extension revoked this session.
    */
   fingerprint: () => Promise<string>;
+  /** CIP-30 signData with the change address: how an org admin proves their key to the app (lib/server/session.ts). */
+  signData: (message: string) => Promise<{ signature: string; key: string }>;
+  /** The wallet's UTxOs, read now (an org proposer's collateral comes from them). */
+  utxos: () => Promise<UTxO[]>;
 }
 
 /** The wallets the product names, in this order, whether installed or not; `ids` are their `window.cardano` keys. */
@@ -154,6 +158,8 @@ export async function connectWallet(id: string): Promise<WalletRead> {
     utxoTxs: [...new Set(utxos.map((u) => u.input.txHash))].slice(0, 3),
     signer: wallet.walletInstance as unknown as TxWallet,
     fingerprint: () => fingerprintOf(wallet.walletInstance),
+    signData: (message: string) => wallet.signData(message, address),
+    utxos: () => wallet.getUtxos(),
   };
 }
 

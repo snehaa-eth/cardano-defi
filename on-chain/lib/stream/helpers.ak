@@ -6,7 +6,7 @@ use aiken/collection/list
 use aiken/crypto
 use aiken/interval.{Finite, Interval}
 use aiken/primitive/bytearray
-use cardano/address.{Address}
+use cardano/address.{Address, Credential, Script, VerificationKey}
 use cardano/assets.{Assets, PolicyId}
 use cardano/transaction.{Datum, InlineDatum, Input, Output, OutputReference}
 use contracts_library/vesting/linear
@@ -122,6 +122,48 @@ pub fn paid_to(
       }
     },
   )
+}
+
+/// Streamed asset paid to any address whose payment credential is `cred`, by
+/// outputs tagged with the inline datum `own_ref` (as in `paid_to`). The stake
+/// part is free: a treasury can receive at any of its addresses.
+pub fn refunded(
+  outputs: List<Output>,
+  cred: Credential,
+  own_ref: OutputReference,
+  d: StreamDatum,
+) -> Int {
+  let tag: Data = own_ref
+  list.foldl(
+    outputs,
+    0,
+    fn(o, acc) {
+      if o.address.payment_credential == cred && o.datum == InlineDatum(tag) {
+        acc + locked(d, o.value)
+      } else {
+        acc
+      }
+    },
+  )
+}
+
+/// Does the transaction spend an input held by the script sender `cred`? For
+/// a native multisig treasury this is how it acts: spending its input makes
+/// the ledger run the native script, so M of its N keys signed. The stream
+/// script itself never counts: its own inputs are spent by every action.
+pub fn spends_from(
+  inputs: List<Input>,
+  cred: Credential,
+  own_policy: PolicyId,
+) -> Bool {
+  when cred is {
+    Script(hash) ->
+      hash != own_policy && list.any(
+        inputs,
+        fn(i) { i.output.address.payment_credential == cred },
+      )
+    VerificationKey(_) -> False
+  }
 }
 
 /// Only ada, the streamed asset and exactly one of the stream's own reference

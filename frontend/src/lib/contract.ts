@@ -2,6 +2,8 @@ import { blake2b } from "@noble/hashes/blake2b";
 import {
   applyParamsToScript,
   byteString,
+  collateral,
+  collateralReturn,
   conStr0,
   conStr1,
   conStr2,
@@ -31,6 +33,22 @@ import {
 } from "@meshsdk/core";
 
 import { splitAmounts } from "./split";
+
+/**
+ * An organisation's treasury paying and acting for itself (lib/org.ts): its UTxOs are spent with its native script
+ * (M admin signatures), change goes back to it, and the proposer's own pure-ada UTxO is the collateral. The same as
+ * the SDK's `Treasury` (off-chain/src/stream.ts).
+ */
+export type Treasury = {
+  scriptCbor: string;
+  scriptHash: string;
+  address: string;
+  threshold: number;
+  utxos: UTxO[];
+  collateral: UTxO;
+  /** A proposal's deadline (POSIX ms): the validity upper bound, unless the parts already set one. */
+  validUntil?: number;
+};
 
 export { MAX_SPLIT, splitAmounts } from "./split";
 
@@ -247,7 +265,8 @@ export type NewSplit = Omit<NewOnchainStream, "recipient" | "amount" | "label"> 
 const json = (content: object) => ({ type: "JSON" as const, content });
 
 /** The payout tag: the spent stream's OutputReference as inline datum. */
-const tag = (u: UTxO) => ({ type: "inline" as const, data: json(outputReference(u.input.txHash, u.input.outputIndex)) });
+/** The inline datum a treasury refund carries: the stream UTxO it refunds (spec/stream.md: Script senders). */
+export const tag = (u: UTxO) => ({ type: "inline" as const, data: json(outputReference(u.input.txHash, u.input.outputIndex)) });
 
 export const REDEEMER = { Withdraw: conStr0([]), Cancel: conStr1([]), Pause: conStr2([]), Resume: conStr3([]) };
 
@@ -322,10 +341,10 @@ export class StreamContract {
   }
 
   /** Create streams in one transaction (batch payroll): each funded at the script with its reference token, its user token to its recipient. */
-  async create(streams: NewOnchainStream[]): Promise<{ built: BuiltTx; ids: string[] }> {
+  async create(streams: NewOnchainStream[], treasury?: Treasury): Promise<{ built: BuiltTx; ids: string[] }> {
     if (streams.length === 0) throw new Error("No streams to create");
     if (streams.length > 255) throw new Error("At most 255 streams per transaction");
-    const { built, ids } = await this.mintStreams(streams, null);
+    const { built, ids } = await this.mintStreams(streams, null, treasury);
     return { built, ids };
   }
 
@@ -333,7 +352,7 @@ export class StreamContract {
    * Create a split stream: one payment of `total` to up to 3 recipients, each with their own share, NFT and stream
    * UTxO, in one transaction. Refuses a recipient named twice.
    */
-  async createSplit(split: NewSplit): Promise<{ built: BuiltTx; ids: string[]; group: string; amounts: bigint[] }> {
+  async createSplit(split: NewSplit, treasury?: Treasury): Promise<{ built: BuiltTx; ids: string[]; group: string; amounts: bigint[] }> {
     const amounts = splitAmounts(split.total, split.recipients.map((r) => r.shareBps));
     const seen = new Set<string>();
     for (const r of split.recipients) {
@@ -346,18 +365,25 @@ export class StreamContract {
     const { built, ids, group } = await this.mintStreams(
       recipients.map((r, i) => ({ ...shared, recipient: r.recipient, label: r.label, amount: amounts[i]! })),
       recipients.map((r) => r.shareBps),
+      treasury,
     );
     return { built, ids, group: group!, amounts };
   }
 
   /** Mint `streams` from one seed: a batch (`shares` null) or a split group with those shares. */
-  private async mintStreams(streams: NewOnchainStream[], shares: number[] | null): Promise<{ built: BuiltTx; ids: string[]; group: string | null }> {
-    // One spent wallet UTxO seeds every NFT id of the batch.
-    const seed = (await this.walletUtxos()).find((u) => u.input.outputIndex <= 255);
-    if (!seed) throw new Error("This wallet has no UTxO to seed the stream NFTs. Fund it with some ada first.");
+  private async mintStreams(
+    streams: NewOnchainStream[],
+    shares: number[] | null,
+    treasury?: Treasury,
+  ): Promise<{ built: BuiltTx; ids: string[]; group: string | null }> {
+    // One spent UTxO seeds every NFT id of the batch: a wallet UTxO, or a treasury UTxO for an org (spent anyway).
+    const seed = (treasury ? treasury.utxos : await this.walletUtxos()).find((u) => u.input.outputIndex <= 255);
+    if (!seed) throw new Error(treasury ? "The treasury has no UTxO: fund it first." : "This wallet has no UTxO to seed the stream NFTs. Fund it with some ada first.");
+    // An org's streams name its treasury script as their sender.
+    if (treasury) streams = streams.map((n) => ({ ...n, senderKeyHash: treasury.scriptHash, senderIsScript: true }));
     const ids = streams.map((_, i) => nftId(seed.input, i));
     const group = shares ? groupId(seed.input) : null;
-    const parts: TxPart[] = [spend.pubKey({ utxo: seed })];
+    const parts: TxPart[] = treasury ? [] : [spend.pubKey({ utxo: seed })];
     const minted: Record<string, bigint> = {};
     streams.forEach((n, i) => {
       const id = ids[i]!;
@@ -376,7 +402,25 @@ export class StreamContract {
       );
     });
     parts.push(mint.plutus({ script: this.plutus, redeemer: { data: json(mintStreams(seed, streams.length)) }, assets: minted }));
-    return { built: await this.builder.build(parts, { payer: this.payer }), ids, group };
+    return { built: await this.buildFor(parts, treasury), ids, group };
+  }
+
+  /** Build `parts`, paid by the wallet, or by an org's treasury (its inputs, its change, the proposer's collateral). */
+  private buildFor(parts: TxPart[], treasury?: Treasury): Promise<BuiltTx> {
+    if (!treasury) return this.builder.build(parts, { payer: this.payer });
+    if (treasury.utxos.length === 0) throw new Error("The treasury has no UTxO to spend: fund it first.");
+    return this.builder.build(
+      [
+        ...parts,
+        ...(treasury.validUntil !== undefined && !parts.some((p) => (p as { kind?: string }).kind === "validity")
+          ? [validity({ until: treasury.validUntil })]
+          : []),
+        ...treasury.utxos.map((utxo) => spend.native({ utxo, script: treasury.scriptCbor })),
+        collateral({ utxo: treasury.collateral }),
+        collateralReturn({ address: treasury.collateral.output.address }),
+      ],
+      { payer: { changeAddress: treasury.address, utxos: [] }, extraKeyWitnesses: treasury.threshold, topUpCollateral: false },
+    );
   }
 
   private async walletUtxos(): Promise<UTxO[]> {
@@ -390,8 +434,9 @@ export class StreamContract {
   }
 
   /** The NFT holder takes what accrued by `from` on each stream, in one transaction; a last withdrawal burns the NFT. */
-  async withdraw(list: StreamUtxo[], from: number, until: number): Promise<BuiltTx> {
-    const wallet = await this.walletUtxos();
+  async withdraw(list: StreamUtxo[], from: number, until: number, treasury?: Treasury): Promise<BuiltTx> {
+    // An org holding the NFT withdraws from its treasury: the NFT's UTxO is among the treasury UTxOs spent.
+    const wallet = treasury ? treasury.utxos : await this.walletUtxos();
     const parts: TxPart[] = [validity({ from, until })];
     const nftInputs = new Map<string, UTxO>();
     const burns: string[] = [];
@@ -420,9 +465,9 @@ export class StreamContract {
       }
       if (fee > 0n) parts.push(output({ address: this.script.treasury, value: { [unitOf(s)]: fee }, datum: tag(u) }));
     }
-    for (const n of nftInputs.values()) parts.push(spend.pubKey({ utxo: n }));
+    if (!treasury) for (const n of nftInputs.values()) parts.push(spend.pubKey({ utxo: n }));
     if (burns.length > 0) parts.push(this.burn(burns));
-    return this.builder.build(parts, { payer: this.payer });
+    return this.buildFor(parts, treasury);
   }
 
   /**
@@ -430,11 +475,11 @@ export class StreamContract {
    * holder earned stays locked for them; the sender gets the rest. A stream with nothing owed closes (and if this
    * wallet holds its NFT, that is burned too).
    */
-  async cancel(streams: StreamUtxo | StreamUtxo[], from: number, until: number): Promise<BuiltTx> {
+  async cancel(streams: StreamUtxo | StreamUtxo[], from: number, until: number, treasury?: Treasury): Promise<BuiltTx> {
     const list = Array.isArray(streams) ? streams : [streams];
     if (list.length === 0) throw new Error("No streams picked.");
-    const wallet = await this.walletUtxos();
-    const parts: TxPart[] = [validity({ from, until }), ...this.senderAuth(list)];
+    const parts: TxPart[] = [validity({ from, until }), ...this.senderAuth(list, treasury)];
+    const wallet = treasury ? treasury.utxos : await this.walletUtxos();
     const burns: string[] = [];
     for (const su of list) {
       const { utxo: u, stream: s } = su;
@@ -447,35 +492,40 @@ export class StreamContract {
       parts.push(spend.plutus({ utxo: u, script: this.plutus, redeemer: { data: json(REDEEMER.Cancel) } }));
       if (owed <= 0n) {
         const nft = this.nftIn(wallet, s);
-        if (nft) parts.push(spend.pubKey({ utxo: nft }));
+        if (nft && !treasury) parts.push(spend.pubKey({ utxo: nft }));
         burns.push(refName(s.nft), ...(nft ? [userName(s.nft)] : []));
       } else {
         const next: OnchainStream = { ...s, amount: vested, endTime: now, pausedAt: null };
         parts.push(this.continuation(su, next, owed));
       }
+      // An org gets the unearned part back at its treasury, tagged to this stream (spec/stream.md: Script senders).
+      if (treasury && s.senderIsScript && s.senderKeyHash === treasury.scriptHash) {
+        const unearned = lockedIn(s, u) - (owed > 0n ? owed : 0n);
+        if (unearned > 0n) parts.push(output({ address: treasury.address, value: { [unitOf(s)]: unearned }, datum: tag(u) }));
+      }
     }
     if (burns.length > 0) parts.push(this.burn(burns));
-    return this.builder.build(parts, { payer: this.payer });
+    return this.buildFor(parts, treasury);
   }
 
   /** Freeze accrual at `until` (capped at the end, as the validator does), on each stream, in one transaction. */
-  pause(list: StreamUtxo[], from: number, until: number): Promise<BuiltTx> {
+  pause(list: StreamUtxo[], from: number, until: number, treasury?: Treasury): Promise<BuiltTx> {
     const next = list.map((su) => {
       const at = BigInt(until) < su.stream.endTime ? BigInt(until) : su.stream.endTime;
       return [su, { ...su.stream, pausedAt: at }] as const;
     });
-    return this.carry(next, REDEEMER.Pause, from, until);
+    return this.carry(next, REDEEMER.Pause, from, until, treasury);
   }
 
   /** Restart at `from`: each schedule moves out by the time paused. */
-  resume(list: StreamUtxo[], from: number, until: number): Promise<BuiltTx> {
+  resume(list: StreamUtxo[], from: number, until: number, treasury?: Treasury): Promise<BuiltTx> {
     const next = list.map((su) => {
       const s = su.stream;
       if (s.pausedAt === null) throw new Error("Stream is not paused.");
       const shift = BigInt(from) > s.pausedAt ? BigInt(from) - s.pausedAt : 0n;
       return [su, { ...s, startTime: s.startTime + shift, cliffTime: s.cliffTime + shift, endTime: s.endTime + shift, pausedAt: null }] as const;
     });
-    return this.carry(next, REDEEMER.Resume, from, until);
+    return this.carry(next, REDEEMER.Resume, from, until, treasury);
   }
 
   private burn(names: string[]) {
@@ -490,23 +540,27 @@ export class StreamContract {
     });
   }
 
-  private carry(list: (readonly [StreamUtxo, OnchainStream])[], redeemer: object, from: number, until: number) {
+  private carry(list: (readonly [StreamUtxo, OnchainStream])[], redeemer: object, from: number, until: number, treasury?: Treasury) {
     if (list.length === 0) throw new Error("No streams picked.");
-    const parts: TxPart[] = [validity({ from, until }), ...this.senderAuth(list.map(([su]) => su))];
+    const parts: TxPart[] = [validity({ from, until }), ...this.senderAuth(list.map(([su]) => su), treasury)];
     for (const [su, next] of list) {
       parts.push(
         spend.plutus({ utxo: su.utxo, script: this.plutus, redeemer: { data: json(redeemer) } }),
         this.continuation(su, next, lockedIn(su.stream, su.utxo)),
       );
     }
-    return this.builder.build(parts, { payer: this.payer });
+    return this.buildFor(parts, treasury);
   }
 
-  /** Each key sender signs. A script sender (multisig, DAO) authorizes with its own withdraw-0, which this app can't build. */
-  private senderAuth(list: StreamUtxo[]): TxPart[] {
+  /**
+   * Each key sender signs. An org's treasury authorizes by the treasury inputs `buildFor` spends. Another script
+   * sender (a DAO's withdraw-0) is beyond this app.
+   */
+  private senderAuth(list: StreamUtxo[], treasury?: Treasury): TxPart[] {
     const keys = new Set<string>();
     for (const { stream: s } of list) {
-      if (s.senderIsScript) throw new Error("This stream's sender is a script (a multisig or DAO): act on it from that script's own tool.");
+      if (s.senderIsScript && treasury?.scriptHash === s.senderKeyHash) continue;
+      if (s.senderIsScript) throw new Error("This stream's sender is a team's treasury: act on it from that team's page in Team Streams.");
       keys.add(s.senderKeyHash);
     }
     return [...keys].map((keyHash) => guard.pubKey({ keyHash }));

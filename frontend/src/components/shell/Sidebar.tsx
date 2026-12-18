@@ -8,7 +8,7 @@ import { LiquidWaves } from "@/components/landing/LiquidWaves";
 import { BRAND } from "@/lib/brand";
 import { NETWORKS } from "@/lib/networks";
 import { useStore } from "@/lib/store";
-import { useNeedsYou } from "@/components/team/useNeedsYou";
+import { useNeedsYou } from "@/components/orgs/useNeedsYou";
 import a from "./AppShell.module.css";
 import { ChainStatus } from "./ChainStatus";
 
@@ -21,7 +21,8 @@ const I = (d: ReactNode) => (
 /**
  * The destinations, in the order people use them: watch, take what is yours, start a stream, pay a team, manage. Pages
  * without their own entry light up the entry they belong to (`also`): templates start a stream, the calendar is a view
- * of the streams, and admin's batch pause / resume is reached from the Sent streams.
+ * of the streams, and admin's batch pause / resume is reached from the Sent streams. Team Streams are shared multisig
+ * treasuries: their pages act for the org, every action a proposal its admins sign.
  */
 const NAV: { href: string; label: string; short?: string; /** Not in the phone's tab bar: reached from New stream there. */ wide?: boolean; also?: string[]; icon: ReactNode }[][] = [
   [
@@ -31,7 +32,7 @@ const NAV: { href: string; label: string; short?: string; /** Not in the phone's
     { href: "/split", label: "Split Streams", short: "Split", wide: true, icon: I(<><path d="M4 12h6" /><path d="M10 12c3 0 4-6 8-6h2" /><path d="M10 12c3 0 4 6 8 6h2" /><path d="M10 12h10" /></>) },
     { href: "/payroll", label: "Payroll", wide: true, icon: I(<><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14c2 .8 3 3 3 6" /></>) },
     { href: "/streams", label: "Streams", also: ["/calendar", "/admin"], icon: I(<><path d="M3 8c3-3 6 3 9 0s6 3 9 0" /><path d="M3 14c3-3 6 3 9 0s6 3 9 0" /></>) },
-    { href: "/team", label: "Teams", icon: I(<><rect x="4" y="9" width="16" height="11" rx="2" /><path d="M9 9V6a3 3 0 0 1 6 0v3" /><path d="m9.5 14.5 2 2 3.5-3.5" /></>) },
+    { href: "/teams", label: "Team Streams", short: "Teams", icon: I(<><rect x="4" y="9" width="16" height="11" rx="2" /><path d="M9 9V6a3 3 0 0 1 6 0v3" /><path d="m9.5 14.5 2 2 3.5-3.5" /></>) },
   ],
 ];
 
@@ -125,7 +126,7 @@ export function Sidebar() {
         />
         {NAV.map((group, g) => (
           <div key={g} className={a.navGroup}>
-            {group.filter((n) => n.href !== "/team" || network !== "mainnet").map((n) => (
+            {group.filter((n) => n.href !== "/teams" || network !== "mainnet").map((n) => (
               <Link
                 key={n.href}
                 href={n.href}
@@ -146,7 +147,7 @@ export function Sidebar() {
                     n.label
                   )}
                 </span>
-                {n.href === "/team" && waiting.length > 0 && (
+                {n.href === "/teams" && waiting.length > 0 && (
                   <span className={a.badge}>
                     {waiting.length}
                     <span className="ah-sr"> waiting for you</span>

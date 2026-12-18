@@ -27,10 +27,10 @@ export type Deployment = {
 };
 
 // v2 (split streams, Cancel and Pause capped at the end): on the testnets.
-const SCRIPT_HASH = "de97c02eec5009bfcaa4237010c3b54636259419a1ca6b14aa849c02";
+const SCRIPT_HASH = "40190a3e2e4c84fd1b6b25a1c15eba64da351302ce80c9edfd39bb58";
 const TESTNET_TREASURY =
   "addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl";
-const TESTNET_ADDRESS = "addr_test1wr0f0spwa3gqn0725s3hqyxrk4rrvfv5rxsu56c542zfcqsdhufxu";
+const TESTNET_ADDRESS = "addr_test1wpqpjz379exgflgmdvj6rs27hfjd5dgnqt8gpj0dl5umkkqd4wk6v";
 
 // v1, still the mainnet beta's until its streams are migrated. A build of this validator refuses it
 // (BLUEPRINT_MISMATCH), and a release refuses to publish while any network is behind.

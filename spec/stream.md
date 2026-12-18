@@ -1,4 +1,4 @@
-# Stream: per-second token streaming (v2: split streams)
+# Stream: per-second token streaming (v3: split streams, organisation treasuries)
 
 A sender locks a deposit at the `stream` validator. It accrues linearly between `start_time` and `end_time` to whoever
 holds the stream's NFT. The holder withdraws whatever has accrued, at any time. 1% of each payout goes to the protocol
@@ -10,11 +10,14 @@ Composed from [contracts-library](https://github.com/input-output-hk/contracts-l
 
 ## Actors
 
-- **Sender**: locks the deposit. Authorizes Cancel, Pause and Resume. A script credential here is how "sender **or**
-  DAO admin" works: the DAO's script authorizes by running as a withdraw-0 in the same transaction.
+- **Sender**: locks the deposit. Authorizes Cancel, Pause and Resume. A key sender signs. A script sender authorizes in
+  either of two ways (see *Script senders* below):
+  - **Treasury**: an organisation's native multisig (M of N admin keys) spends one of its own inputs in the same
+    transaction. The ledger runs the native script, so M admins signed.
+  - **Withdraw-0**: a DAO's Plutus script runs as a withdraw-0 in the same transaction.
 - **Holder** (the recipient): whoever holds the stream's user token. Authorizes Withdraw by spending the UTxO that holds
   the token in the same transaction. Transferring the token transfers the stream.
-- **Treasury**: receives the fee. Fixed per deployment (a validator parameter), so no datum can redirect it.
+- **Protocol treasury**: receives the fee. Fixed per deployment (a validator parameter), so no datum can redirect it.
 
 ## Assets
 
@@ -65,7 +68,7 @@ of the asset in the UTxO. So Withdraw leaves the datum unchanged.
 | | authorized by | `now` read from | rule |
 |---|---|---|---|
 | `Withdraw` | holder | validity lower bound | `now ≥ start_time`. `claim = accrued(now) − withdrawn > 0`. The treasury gets `floor(claim × fee_bps / 10000)`. If `amount − accrued(now) > 0`, a continuation keeps it. Otherwise the stream closes, and the reference and user tokens are both burned. |
-| `Cancel` | sender | validity upper bound, capped at `end_time` and at `paused_at` if paused | `owed = accrued(now) − withdrawn`. If `owed ≤ 0` the stream closes and its reference token is burned. Otherwise the continuation has `amount = accrued(now)`, `end_time = now`, `paused_at = None` and holds at least `owed`: fully vested, so the holder can withdraw it at any time. The sender takes the rest. |
+| `Cancel` | sender | validity upper bound, capped at `end_time` and at `paused_at` if paused | `owed = accrued(now) − withdrawn`. If `owed ≤ 0` the stream closes and its reference token is burned. Otherwise the continuation has `amount = accrued(now)`, `end_time = now`, `paused_at = None` and holds at least `owed`: fully vested, so the holder can withdraw it at any time. The sender takes the rest; a treasury sender takes it at its own credential, tagged (see *Script senders*). |
 | `Pause` | sender | validity upper bound, capped at `end_time` | requires `paused_at = None`. The continuation has `paused_at = Some(now)` and keeps the whole locked quantity. |
 | `Resume` | sender | validity lower bound | requires `paused_at = Some(p)`. `shift = max(0, now − p)`. The continuation moves `start`, `cliff` and `end` out by `shift`, sets `paused_at = None`, and keeps the whole locked quantity. Accrued is unchanged. |
 
@@ -78,6 +81,23 @@ the difference.
 
 A UTxO at the script without its reference token is not a stream (funds sent there by mistake). Only Cancel by the
 sender named in its datum can spend it.
+
+**Script senders**
+
+`sender_ok` holds when `authorization.is_authorized(sender, extra_signatories, withdrawals)` holds (a signature, or a
+withdraw-0 for a script), **or** when `sender = Script(h)`, `h` is not this script's own hash, and the transaction spends
+an input whose payment credential is `Script(h)`. The own-hash exclusion matters: every stream action spends a stream
+input, so a datum naming the stream script as sender would otherwise let anyone act on it.
+
+When Cancel is authorized through a treasury input, the unearned part (`in_qty − max(owed, 0)`, all of it on a closing
+cancel) must be paid to outputs whose payment credential is the sender's, each tagged with the inline datum
+`OutputReference` of the stream it settles, as fee outputs are. The stake part of that address is free. The admins can't
+route the remainder to one of themselves, and in a group cancel each stream needs its own refund. A withdraw-0 sender is
+not held to this rule: its Plutus script may have no spend handler, and funds paid to its credential could be lost; its
+own script decides where the remainder goes.
+
+An organisation that holds a stream's user token is its holder like any wallet: spending the treasury UTxO that holds the
+token (M of N signatures) authorizes Withdraw.
 
 **Mint redeemers**
 
@@ -116,8 +136,10 @@ refused off-chain: the validator never knows the recipient, which is whoever hol
 - **Withdraw**: spend the stream with `Withdraw` and the holder's UTxO that holds the user token. Pay the tagged fee.
   On the last withdrawal, burn both tokens (`BurnNfts`).
 - **Split**: a Create whose streams form a group (above). One transaction, up to 3 recipients.
-- **Cancel**, **Pause**, **Resume**: spend the stream (or every live member of a group) with the redeemer, set a finite validity range, and add the
-  sender's signature.
+- **Cancel**, **Pause**, **Resume**: spend the stream (or every live member of a group) with the redeemer, set a finite
+  validity range, and authorize as the sender: its signature, a withdraw-0, or (an organisation) a spent treasury input
+  with the native script and M admin signatures. An organisation's Cancel pays each stream's unearned part back to the
+  treasury in an output tagged with that stream's `OutputReference`.
 - **Transfer**: an ordinary payment of the user token. No script runs.
 
 ## Invariants
@@ -137,9 +159,14 @@ refused off-chain: the validator never knows the recipient, which is whoever hol
    time it lands.
 9. A group's amounts add up to its total, its shares to 10000, and every member streams the same token on the same
    schedule from the same sender.
+10. An organisation acts only with M of its N admin signatures (a spent treasury input), never through the stream
+    script's own inputs, and on Cancel its unearned remainder returns to the treasury's credential, one tagged output per
+    stream.
 
 ## Not in v1
 
 - Rebalance and the Settings datum.
 - DAO clawback beyond Cancel by a script-credential sender.
+- Org membership, proposals and signature collection: off chain (the app and SDK). The contract sees only the
+  treasury's credential.
 - Updating an NFT's metadata.

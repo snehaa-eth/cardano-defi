@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Loading } from "@/components/region/Region";
 import r from "@/components/region/Region.module.css";
 import { NETWORKS } from "@/lib/networks";
-import { TeamStrip } from "@/components/team/TeamStrip";
 import { type LastTx, type Protocol, useNow, useStore } from "@/lib/store";
 import { locked, ratePerDayRaw, type Stream, state, streamed } from "@/lib/stream";
 import { bestMilestone, flowPerDay, historyFeed, pickLanes, ratio, sampleLanes } from "./dashMath";
@@ -81,7 +80,6 @@ export function Dashboard() {
       faucet={faucetButton}
       faucetError={fct.phase === "error" ? fct.message : null}
       openWallet={openWallet}
-      top={<TeamStrip />}
     />
   );
 }

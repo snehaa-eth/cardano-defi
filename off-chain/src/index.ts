@@ -13,5 +13,6 @@ export * from "./contract.js";
 export * from "./deployments.js";
 export * from "./errors.js";
 export * from "./hyperfluid.js";
+export * from "./org.js";
 export * from "./stream.js";
 export * from "./tokens.js";

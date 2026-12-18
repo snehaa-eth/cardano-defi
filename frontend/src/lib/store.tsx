@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { BuiltTx } from "@meshsdk/core";
+import type { BuiltTx, UTxO } from "@meshsdk/core";
 import { awaitTx, chainTip, detectWalletNetwork, fetchValidatorCode, type Tip } from "./chain";
 import { registerSelf } from "./contacts";
 import type { StreamContract, StreamUtxo } from "./contract";
@@ -63,6 +63,22 @@ export interface Protocol {
   fees: bigint;
 }
 
+/**
+ * What the org pages (multisig proposals) need from the connected wallet: build a transaction without sending it,
+ * sign one partially (CIP-30 signTx with partialSign: the other admins sign too), sign a login message, read UTxOs.
+ */
+export interface WalletTools {
+  network: Network;
+  address: string;
+  keyHash: string;
+  signData: (message: string) => Promise<{ signature: string; key: string }>;
+  /** The wallet's witnesses for `tx`, for the app to merge with the other admins'. */
+  signTx: (tx: string) => Promise<string>;
+  utxos: () => Promise<UTxO[]>;
+  /** A contract on the app's network, for reads and building (nothing is signed or sent). */
+  contract: () => Promise<StreamContract>;
+}
+
 interface Store {
   /** The first chain read has finished (or failed). */
   ready: boolean;
@@ -107,6 +123,8 @@ interface Store {
   create: (items: NewStream[], batch?: boolean) => Promise<string[]>;
   /** Lock one payment split between up to 3 recipients, each with their own stream and NFT; resolves to their ids. */
   createSplit: (split: NewSplit) => Promise<string[]>;
+  /** The connected wallet's tools for org work, where a transaction is proposed rather than sent (null with no wallet). */
+  walletTools: () => WalletTools | null;
   /** The server faucet for the test stablecoins: on when the frontend has a faucet key. */
   faucet: boolean;
   /** Whole tokens of each per claim. */
@@ -593,6 +611,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return made.built;
         }, event("created", `Split ${split.recipients.length} ways · each recipient's Stream NFT minted`));
         return ids;
+      },
+      walletTools: () => {
+        const w = wallet;
+        if (!w) return null;
+        const n = network;
+        return {
+          network: n,
+          address: w.session.address,
+          keyHash: w.keyHash,
+          signData: (message) => w.signData(message),
+          signTx: (tx) => {
+            if (!w.signer.signTx) throw new Error("This wallet can't sign transactions.");
+            return w.signer.signTx(tx, true);
+          },
+          utxos: () => w.utxos(),
+          contract: async () => {
+            const compiled = codeRef.current;
+            if (!compiled) throw new Error("The stream contract isn't built: blueprint/plutus.json is missing.");
+            if (w.session.networkId !== NETWORKS[n].networkId) throw new Error(`Switch your wallet to ${NETWORKS[n].label} to act here.`);
+            return (await live()).openContract(n, compiled, w.signer);
+          },
+        };
       },
       // The faucet hands out test tokens: never on mainnet.
       faucet: faucet && network !== "mainnet",

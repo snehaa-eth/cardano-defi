@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { OrgApiError, provenKeys, signIn, signOut, type ProvenKey } from "@/lib/orgClient";
+import { OrgApiError, provenKeys, setActingKey, signIn, signOut, type ProvenKey } from "@/lib/orgClient";
 import { useStore } from "@/lib/store";
 
 export type OrgSession = {
@@ -49,6 +49,8 @@ export function useOrgSession(): OrgSession {
   // With no wallet connected (yet: wallets reconnect after a reload), the session's first key, to look; signing still
   // needs the wallet, which every action checks.
   const mine = tools ? ((keys ?? []).find((k) => k.keyHash === tools.keyHash) ?? null) : ((keys ?? [])[0] ?? null);
+  // Act as the connected wallet's key, not whichever key this browser proved first.
+  setActingKey(tools?.keyHash ?? null);
 
   const doSignIn = useCallback(async () => {
     const t = walletTools();

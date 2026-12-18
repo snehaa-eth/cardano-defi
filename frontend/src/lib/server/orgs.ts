@@ -1,10 +1,11 @@
 import "server-only";
+import { headers } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 import { createOrg, MAX_ORG_NAME, type OrgWarning, warnings } from "@/lib/org";
 import { isNetwork, type Network } from "@/lib/networks";
 import { cleanProfile } from "@/lib/teamProfile";
 import { db, isDuplicate, newId, type OrgDoc } from "./db";
-import { HttpError } from "./http";
+import { ACTING_KEY_HEADER, HttpError } from "./http";
 import type { ProvenKey } from "./session";
 
 export const INVITE_TTL_MS = 14 * 24 * 3600_000;
@@ -127,12 +128,32 @@ export async function mine(keys: ProvenKey[], network?: Network): Promise<OrgVie
   return rows.map(view);
 }
 
-/** One org, for a joined admin only. */
-export async function forAdmin(keys: ProvenKey[], id: string): Promise<{ org: OrgView; me: ProvenKey }> {
+/**
+ * One org, for a joined admin only. To look, any of this browser's keys that is a joined admin will do. To act
+ * (`act`), only the acting key (the connected wallet's, first in `keys`; see signedIn): a browser that also holds
+ * another admin's key must never sign, decline or propose as that admin by mistake.
+ */
+export async function forAdmin(keys: ProvenKey[], id: string, act = false): Promise<{ org: OrgView; me: ProvenKey }> {
   const row = await (await db()).orgs.findOne({ _id: id });
-  const me = row && keys.find((k) => row.admins.some((a) => a.keyHash === k.keyHash && a.joinedAt));
-  if (!row || !me) throw new HttpError(404, "No such team among yours.");
-  return { org: view(row), me };
+  // Outsiders (no key of this browser is a joined admin) learn nothing, not even that the team exists.
+  const member = row && keys.find((k) => row.admins.some((a) => a.keyHash === k.keyHash && a.joinedAt));
+  if (!row || !member) throw new HttpError(404, "No such team among yours.");
+  if (act) {
+    // The connected wallet's key, which the app names; without the header (an older page), the session's first.
+    const acting = (await headers()).get(ACTING_KEY_HEADER);
+    const me = acting ? keys.find((k) => k.keyHash === acting) : keys[0];
+    if (!me) throw new HttpError(401, "The connected wallet isn't signed in to Team Streams in this browser: sign in with it, then try again.");
+    const admin = row.admins.find((a) => a.keyHash === me.keyHash);
+    if (!admin) throw new HttpError(403, `The connected wallet isn't an admin of ${row.name}: switch to an admin's wallet.`);
+    if (!admin.joinedAt) {
+      throw new HttpError(
+        403,
+        `${admin.label || "This admin"} hasn't joined ${row.name} yet, so can't sign or decline. Open your invite link with this wallet first (any admin who has joined can make a new one from the Treasury tab).`,
+      );
+    }
+    return { org: view(row), me };
+  }
+  return { org: view(row), me: member };
 }
 
 /** Change a team's name or details (only the fields given). Any joined admin may: none of it touches the treasury or the chain. */

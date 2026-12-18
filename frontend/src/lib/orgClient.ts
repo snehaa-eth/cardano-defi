@@ -54,8 +54,16 @@ export class OrgApiError extends Error {
   }
 }
 
+/** The connected wallet's admin key, sent with every call so the server acts as it (see signedIn on the server). */
+let actingKey: string | null = null;
+export const setActingKey = (keyHash: string | null) => {
+  actingKey = keyHash;
+};
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const r = await fetch(path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (actingKey) headers["x-team-key"] = actingKey;
+  const r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const json = (await r.json().catch(() => ({}))) as T & { error?: string };
   if (!r.ok) throw new OrgApiError(r.status, json.error ?? `The server answered ${r.status}.`);
   return json;

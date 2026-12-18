@@ -13,7 +13,7 @@ export function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
 export function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   return handle(async () => {
     const { id } = await ctx.params;
-    const { org } = await forAdmin(await signedIn(), id);
+    const { org } = await forAdmin(await signedIn(), id, true);
     return Response.json({ org: await updateProfile(org, await body(req)) });
   });
 }

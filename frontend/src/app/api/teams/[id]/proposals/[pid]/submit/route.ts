@@ -6,7 +6,7 @@ import { submit } from "@/lib/server/proposals";
 export function POST(_req: Request, ctx: { params: Promise<{ id: string; pid: string }> }) {
   return handle(async () => {
     const { id, pid } = await ctx.params;
-    const { org } = await forAdmin(await signedIn(), id);
+    const { org } = await forAdmin(await signedIn(), id, true);
     return Response.json({ proposal: await submit(org, pid) });
   });
 }

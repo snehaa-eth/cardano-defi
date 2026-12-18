@@ -5,7 +5,7 @@ import { forAdmin, invite } from "@/lib/server/orgs";
 export function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   return handle(async () => {
     const { id } = await ctx.params;
-    const { org } = await forAdmin(await signedIn(), id);
+    const { org } = await forAdmin(await signedIn(), id, true);
     const keyHash = str((await body<{ keyHash: string }>(req)).keyHash, "keyHash");
     const admin = org.admins.find((a) => a.keyHash === keyHash);
     if (!admin) throw new HttpError(404, "Not an admin of this team.");

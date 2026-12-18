@@ -155,3 +155,34 @@ describe.skipIf(!code)("checkOrgTx", () => {
     await expect(checkOrgTx(c, org, "preprod", built.tx, { ...split, total: 90_000_000n } as OrgAction, now)).rejects.toThrow(/split/);
   });
 });
+
+// The check before a signature is sent: it must be the connected admin's, not another account's of the same wallet.
+describe.skipIf(!code)("requireSignedBy", () => {
+  it("accepts the connected admin's signature and refuses another admin's, naming both", async () => {
+    const { MeshWallet, deserializeAddress } = await import("@meshsdk/core");
+    const { requireSignedBy } = await import("./witness");
+    const wallet = async () => {
+      const w = new MeshWallet({ networkId: 0, key: { type: "mnemonic", words: MeshWallet.brew() as string[] } });
+      await w.init();
+      const address = await w.getChangeAddress();
+      return { w, address, keyHash: deserializeAddress(address).pubKeyHash };
+    };
+    const [me, yashu] = [await wallet(), await wallet()];
+    const team = orgTreasury([me.keyHash, yashu.keyHash], 2, "preprod");
+    const c = new StreamContract({ provider, network: "preprod", compiledCode: code!, treasury: treasuryOf("preprod"), feeBps: 100 });
+    const collateral = utxo("cc".repeat(32), 0, me.address, [{ unit: "lovelace", quantity: "5000000" }]);
+    const funds = [utxo("aa".repeat(32), 0, team.address, [{ unit: "lovelace", quantity: "500000000" }, { unit: USDM_UNIT, quantity: "1000000000" }])];
+    const { built } = await c.create(
+      [{ tokenPolicy: USDM.policy, tokenName: USDM.name, startTime: BigInt(START) * 1000n, cliffTime: BigInt(START) * 1000n, endTime: BigInt(END) * 1000n, senderKeyHash: team.scriptHash, amount: 40_000_000n, recipient: RECIPIENT, label: "One" }],
+      { ...team, threshold: 2, utxos: funds, collateral, validUntil: now + 3600_000 },
+    );
+    const view = { admins: [{ keyHash: me.keyHash, address: me.address, label: "Me" }, { keyHash: yashu.keyHash, address: yashu.address, label: "Yashu" }] } as never;
+
+    const byYashu = await yashu.w.signTx(built.tx, true, false);
+    await expect(requireSignedBy(view, built.tx, byYashu, yashu.keyHash)).resolves.toBeUndefined();
+
+    // The wallet shows Yashu but its active account is Me: refused before anything is sent, with both named.
+    const byMe = await me.w.signTx(built.tx, true, false);
+    await expect(requireSignedBy(view, built.tx, byMe, yashu.keyHash)).rejects.toThrow(/signed as Me .*not as Yashu/);
+  });
+});

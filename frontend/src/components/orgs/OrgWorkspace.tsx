@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pastHorizon } from "@/lib/deadlines";
+import { requireSignedBy } from "@/lib/witness";
 import { Button } from "@/components/ahead/Button";
 import { Modal, modalStyles as ms } from "@/components/modal/Modal";
 import { QrCode } from "@/components/public/QrCode";
@@ -67,6 +68,8 @@ const STATUS: Record<ProposalView["status"], [string, string]> = {
 };
 const OPEN = ["awaiting_signatures", "ready"];
 const DONE = ["submitted", "confirmed"];
+/** The History tab: proposals that are over, whether or not they went on chain. */
+const HISTORY = [...DONE, "declined", "closed", "rebuilt"];
 
 /** A token's ticker from its policy and hex name, the hex when it isn't one the app knows. */
 export function tickerOf(policy: string, name: string, network: OrgView["network"]): string {
@@ -177,7 +180,10 @@ export function OrgWorkspace({ id }: { id: string }) {
   }, []);
 
   const tools: WalletTools | null = wallet ? walletTools() : null;
-  const me = org?.admins.find((a) => a.keyHash === tools?.keyHash) ?? null;
+  /** The connected wallet's admin entry; it can act (sign, decline, propose) only once that admin has joined. */
+  const admin = org?.admins.find((a) => a.keyHash === tools?.keyHash) ?? null;
+  const me = admin?.joined ? admin : null;
+  const joinedNames = org?.admins.filter((a) => a.joined).map((a) => a.label || shortAddress(a.address)) ?? [];
   const wrongNetwork = org && tools && tools.network !== org.network;
 
   const loadStreams = useCallback(async () => {
@@ -235,6 +241,7 @@ export function OrgWorkspace({ id }: { id: string }) {
       const { built, rebuild } = review;
       await verify(built.unsignedTx, built.params as Record<string, unknown>);
       const signed = await tools.signTx(built.unsignedTx);
+      await requireSignedBy(org, built.unsignedTx, signed, tools.keyHash);
       if (rebuild) await rebuildProposal(org.id, rebuild, { unsignedTx: built.unsignedTx, summary: built.summary, signed });
       else await propose(org.id, { kind: built.kind, params: built.params, unsignedTx: built.unsignedTx, summary: built.summary, signed });
       setReview(null);
@@ -294,7 +301,14 @@ export function OrgWorkspace({ id }: { id: string }) {
 
       {error && <Notice>{error}</Notice>}
       {org && wrongNetwork && <Notice>This team is on {NETWORKS[org.network].label}: switch the app (and your wallet) to it to build or sign.</Notice>}
-      {org && tools && !me && <Notice>The connected wallet isn't one of this team's admins: you can look, but not propose or sign.</Notice>}
+      {org && tools && !admin && <Notice>The connected wallet isn't one of this team's admins: you can look, but not propose or sign.</Notice>}
+      {org && admin && !admin.joined && (
+        <Notice>
+          You&apos;re listed as an admin ({admin.label || shortAddress(admin.address)}) but haven&apos;t joined {org.name} yet, so you can&apos;t
+          sign, decline or propose. Ask an admin who has joined ({joinedNames.join(", ")}) for your invite link (Treasury tab, Admins,
+          Invite) and open it with this wallet.
+        </Notice>
+      )}
 
       <div className={o.tabs} role="tablist">
         {TABS.map((t) => (
@@ -328,7 +342,9 @@ export function OrgWorkspace({ id }: { id: string }) {
                 if (!tools || !selected.unsignedTx) return;
                 // Never sign on the summary's word: the transaction itself must be the action.
                 await verify(selected.unsignedTx, selected.params);
-                await signProposal(org.id, selected.id, await tools.signTx(selected.unsignedTx));
+                const signed = await tools.signTx(selected.unsignedTx);
+                await requireSignedBy(org, selected.unsignedTx, signed, tools.keyHash);
+                await signProposal(org.id, selected.id, signed);
               })
             }
             onSubmit={() => act(`submit:${selected.id}`, () => submitProposal(org.id, selected.id))}
@@ -859,16 +875,26 @@ function StreamsTab({
 const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
 function HistoryTab({ org, list }: { org: OrgView; list: ProposalView[] }) {
-  const done = list.filter((p) => DONE.includes(p.status));
+  // Everything that's over: what went on chain, and what was declined, closed or replaced by a rebuild. Newest first.
+  const done = list.filter((p) => HISTORY.includes(p.status)).sort((x, y) => Date.parse(y.createdAt) - Date.parse(x.createdAt));
+  const name = (k: string) => {
+    const a = org.admins.find((x) => x.keyHash === k);
+    return a ? a.label || shortAddress(a.address) : `${k.slice(0, 8)}…`;
+  };
+  const outcome = (p: ProposalView) =>
+    p.status === "declined" ? `Declined by ${p.declinedBy.map(name).join(", ")}` :
+    p.status === "closed" ? `Closed by ${name(p.createdBy)} (proposer)` :
+    p.status === "rebuilt" ? "Replaced by a rebuilt proposal" : null;
   const exportCsv = () => {
     const lines = [
-      ["date", "kind", "status", "signed_by", "tx_hash", "explorer", "summary"].join(","),
+      ["date", "kind", "status", "signed_by", "declined_by", "tx_hash", "explorer", "summary"].join(","),
       ...done.map((p) =>
         [
           p.createdAt,
           p.kind,
           p.status,
           p.signedBy.map((k) => org.admins.find((a) => a.keyHash === k)?.address ?? k).join(" "),
+          p.declinedBy.map((k) => org.admins.find((a) => a.keyHash === k)?.address ?? k).join(" "),
           p.submittedTxHash ?? "",
           p.submittedTxHash ? txUrl(org.network, p.submittedTxHash) : "",
           p.summary,
@@ -891,7 +917,7 @@ function HistoryTab({ org, list }: { org: OrgView; list: ProposalView[] }) {
         </Button>
       </div>
       {done.length === 0 ? (
-        <p className={o.muted}>Nothing submitted yet.</p>
+        <p className={o.muted}>Nothing yet: proposals land here once they go on chain, or are declined or closed.</p>
       ) : (
         <div className={o.tableWrap}>
           <table className={o.table}>
@@ -900,8 +926,9 @@ function HistoryTab({ org, list }: { org: OrgView; list: ProposalView[] }) {
                 <th>Date</th>
                 <th>Action</th>
                 <th>What</th>
+                <th>Signatures</th>
                 <th>Status</th>
-                <th>Transaction</th>
+                <th>Result</th>
               </tr>
             </thead>
             <tbody>
@@ -909,15 +936,23 @@ function HistoryTab({ org, list }: { org: OrgView; list: ProposalView[] }) {
                 <tr key={p.id}>
                   <td>{dayMonthYear(Math.floor(Date.parse(p.createdAt) / 1000))}</td>
                   <td>{KIND_TITLE[p.kind]}</td>
-                  <td>{p.summary.split("\n")[0]}</td>
+                  <td title={p.summary}>
+                    {gist(p.summary).line}
+                    {gist(p.summary).more > 0 && <span className={o.muted}> + {gist(p.summary).more} more</span>}
+                  </td>
+                  <td className={o.mono}>
+                    {p.signedBy.length}/{org.threshold}
+                  </td>
                   <td>
                     <span className={`${o.chip} ${STATUS[p.status][1]}`}>{STATUS[p.status][0]}</span>
                   </td>
                   <td>
-                    {p.submittedTxHash && (
+                    {p.submittedTxHash ? (
                       <a href={txUrl(org.network, p.submittedTxHash)} target="_blank" rel="noreferrer" className={o.mono}>
                         {p.submittedTxHash.slice(0, 12)}… ↗
                       </a>
+                    ) : (
+                      <span className={o.muted}>{outcome(p)}</span>
                     )}
                   </td>
                 </tr>

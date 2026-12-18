@@ -15,7 +15,7 @@ export function GET(_req: Request, ctx: Ctx) {
 /** POST { kind, params, unsignedTx, summary, signed } → { proposal }: `signed` is the proposer's own signature. */
 export function POST(req: Request, ctx: Ctx) {
   return handle(async () => {
-    const { org, me } = await forAdmin(await signedIn(), (await ctx.params).id);
+    const { org, me } = await forAdmin(await signedIn(), (await ctx.params).id, true);
     return Response.json({ proposal: await propose(org, me, await body(req)) }, { status: 201 });
   });
 }

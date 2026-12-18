@@ -76,9 +76,12 @@ async function sign(p: Row, org: OrgView, signed: string, me?: ProvenKey): Promi
     if (e instanceof SignatureError) throw new HttpError(400, e.message);
     throw new HttpError(400, "That isn't a signature of this transaction.");
   }
-  if (me && !keys.includes(me.keyHash)) throw new HttpError(400, "Sign with your own admin wallet.");
+  const who = (k: string) => org.admins.find((a) => a.keyHash === k)?.label || `the admin ${k.slice(0, 8)}…`;
+  if (me && !keys.includes(me.keyHash)) {
+    throw new HttpError(400, `Your wallet signed as ${keys.map(who).join(" and ")}, not as ${who(me.keyHash)}. Switch your wallet to ${who(me.keyHash)}'s account, reload the page and sign again.`);
+  }
   const fresh = keys.filter((k) => !p.signatures.some((s) => s.keyHash === k));
-  if (fresh.length === 0) throw new HttpError(409, "You have already signed this proposal.");
+  if (fresh.length === 0) throw new HttpError(409, `${keys.map(who).join(" and ")} already signed this proposal.`);
   if (fresh.some((k) => (p.declines ?? []).some((d) => d.keyHash === k))) throw new HttpError(409, "You declined this proposal, so you can't sign it.");
   // One guarded update: only while the proposal is open and none of these keys has signed (two admins signing at once
   // can't both slip past a stale read).

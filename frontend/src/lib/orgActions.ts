@@ -1,6 +1,7 @@
 "use client";
 
 import type { BuiltTx, UTxO } from "@meshsdk/core";
+import { DEADLINE_MS } from "./deadlines";
 import { accrued, feeOn as feeAt, lockedIn, type StreamContract, type StreamUtxo, type Treasury } from "./contract";
 import { amt, dayMonthYear, shortAddress } from "./format";
 import { pickCollateral, selectTreasuryUtxos, STREAM_LOVELACE } from "./org";
@@ -15,21 +16,11 @@ import { testTicker, tokenUnit } from "./tokens";
  * proposer's wallet puts up the collateral) and a plain-English summary of what it does, for every admin to read
  * before signing.
  *
- * Deadlines. A proposal's deadline is its transaction's validity upper bound: after it, the transaction can't land.
- * Create, split and withdraw get 7 days. Pause and cancel get 48 hours, because the contract makes them take effect
- * at the upper bound (the latest the transaction could land, so a holder is never shorted): a 7-day deadline would
- * keep the stream running for 7 more days. The summary says when they take effect.
+ * Deadlines. A proposal's deadline is its transaction's validity upper bound: after it, the transaction can't land. It
+ * is set by network (./deadlines): 24 hours on preprod and mainnet, 5 hours on preview, because the chain can't read a
+ * bound past its forecast horizon. Pause and cancel take effect at the upper bound (the latest the transaction could
+ * land, so a holder is never shorted); the summary says when.
  */
-
-export const DEADLINE_MS: Record<ProposalKind, number> = {
-  create: 7 * 24 * 3600_000,
-  batch: 7 * 24 * 3600_000,
-  split: 7 * 24 * 3600_000,
-  withdraw: 7 * 24 * 3600_000,
-  resume: 48 * 3600_000,
-  pause: 48 * 3600_000,
-  cancel: 48 * 3600_000,
-};
 
 export type Built = { unsignedTx: string; summary: string; kind: ProposalKind; params: object };
 
@@ -66,7 +57,7 @@ export async function buildAction(org: OrgView, tools: WalletTools, action: OrgA
   // Whole seconds: the slots are, and the validator reads the bounds back as the slot times (a pause's pausedAt must
   // equal the upper bound exactly).
   const now = Math.floor(Date.now() / 1000) * 1000;
-  const until = now + DEADLINE_MS[action.kind];
+  const until = now + DEADLINE_MS[org.network];
   const deadline = `Deadline ${when(until)}: after it the transaction can't land, and the proposal must be rebuilt.`;
 
   if (action.kind === "create" || action.kind === "split") {

@@ -29,7 +29,7 @@ const now = Math.floor(Date.now() / 1000) * 1000;
 const USDM = tokenUnit("tUSDM", "preprod");
 const USDM_UNIT = USDM.policy + USDM.name;
 const sec = (ms: number) => Math.floor(ms / 1000);
-// Starts after a cancel's 48-hour deadline, so a cancel refunds everything.
+// Starts after a cancel's 24-hour deadline, so a cancel refunds everything.
 const START = sec(now) + 3 * 86400;
 const END = START + 30 * 86400;
 
@@ -63,10 +63,10 @@ describe.skipIf(!code)("checkOrgTx", () => {
   const times = { tokenPolicy: USDM.policy, tokenName: USDM.name, startTime: BigInt(START) * 1000n, cliffTime: BigInt(START) * 1000n, endTime: BigInt(END) * 1000n };
   const newStreams = (list: { recipient: string; amount: bigint }[]) =>
     list.map((s, i) => ({ ...times, recipient: s.recipient, amount: s.amount, senderKeyHash: org.scriptHash, label: `S${i}` }));
-  const until7d = now + 7 * 86400_000 - 60_000;
+  const untilDay = now + 24 * 3600_000 - 60_000;
 
   async function made() {
-    const { built } = await c.create(newStreams(create.streams), t(funds, until7d));
+    const { built } = await c.create(newStreams(create.streams), t(funds, untilDay));
     const outs = built.outputs.map((o) => toMeshUtxo(o as never));
     const streams: StreamUtxo[] = [];
     for (const u of outs) if (u.output.address === c.script.address) streams.push(parseStream(u));
@@ -90,7 +90,7 @@ describe.skipIf(!code)("checkOrgTx", () => {
   });
 
   it("refuses a create with a stream the proposal doesn't name", async () => {
-    const extra = await c.create(newStreams([...create.streams, { recipient: RECIPIENT, amount: 30_000_000n }]), t(funds, until7d));
+    const extra = await c.create(newStreams([...create.streams, { recipient: RECIPIENT, amount: 30_000_000n }]), t(funds, untilDay));
     await expect(checkOrgTx(c, org, "preprod", extra.built.tx, create, now)).rejects.toBeInstanceOf(OrgTxRefused);
   });
 
@@ -101,14 +101,14 @@ describe.skipIf(!code)("checkOrgTx", () => {
   });
 
   it("refuses a deadline further out than the app sets", async () => {
-    const { built } = await c.create(newStreams(create.streams), t(funds, now + 30 * 86400_000));
+    const { built } = await c.create(newStreams(create.streams), t(funds, now + 30 * 3600_000));
     await expect(checkOrgTx(c, org, "preprod", built.tx, create, now)).rejects.toThrow(/deadline/);
   });
 
   it("passes a pause of the named stream, and refuses it as a resume, a cancel, or another stream's pause", async () => {
     const { streams, change } = await made();
     const s = streams[0]!;
-    const until = now + 48 * 3600_000 - 60_000;
+    const until = now + 24 * 3600_000 - 60_000;
     const built = await c.pause([s], now - 60_000, until, t(change, until));
     const pause: OrgAction = { kind: "pause", ids: [s.stream.nft] };
     const facts = await checkOrgTx(c, org, "preprod", built.tx, pause, now);
@@ -120,7 +120,7 @@ describe.skipIf(!code)("checkOrgTx", () => {
 
   it("passes a cancel whose refund comes back to the treasury", async () => {
     const { streams, change } = await made();
-    const until = now + 48 * 3600_000 - 60_000;
+    const until = now + 24 * 3600_000 - 60_000;
     const ids = streams.map((s) => s.stream.nft);
     const built = await c.cancel(streams, now - 60_000, until, t(change, until));
     const facts = await checkOrgTx(c, org, "preprod", built.tx, { kind: "cancel", ids }, now);
@@ -146,7 +146,7 @@ describe.skipIf(!code)("checkOrgTx", () => {
     };
     const { built } = await c.createSplit(
       { ...times, senderKeyHash: org.scriptHash, total: 100_000_000n, recipients: split.recipients.map((r) => ({ recipient: r.address, shareBps: r.shareBps, label: "x" })) },
-      t(funds, until7d),
+      t(funds, untilDay),
     );
     const facts = await checkOrgTx(c, org, "preprod", built.tx, split, now);
     expect(facts.streams.map((s) => s.after.amount).sort()).toEqual([40_000_000n, 60_000_000n]);

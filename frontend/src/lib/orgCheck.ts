@@ -3,7 +3,7 @@
 import { toMeshUtxo } from "@meshsdk/core";
 import { lockedIn, metadataName, parseStream, userName, type OnchainStream, type StreamContract } from "./contract";
 import type { Network } from "./networks";
-import { DEADLINE_MS } from "./orgActions";
+import { DEADLINE_MS } from "./deadlines";
 import type { OrgAction } from "./orgParams";
 import { tokenUnit } from "./tokens";
 
@@ -63,7 +63,7 @@ export async function checkOrgTx(
   const until = blind.validity?.until;
   if (until == null) throw bad("it never expires");
   const kind = action.kind;
-  if (Number(until) > now + DEADLINE_MS[kind] + DEADLINE_SLACK_MS) throw bad("its deadline is further away than the app ever sets");
+  if (Number(until) > now + DEADLINE_MS[network] + DEADLINE_SLACK_MS) throw bad("its deadline is further away than the app ever sets");
   const fee = BigInt(blind.fee);
   if (fee > MAX_ORG_FEE) throw bad("its network fee is far too high");
 

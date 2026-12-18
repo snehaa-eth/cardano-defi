@@ -180,9 +180,10 @@ In the app (**Team Streams** in the sidebar, `/teams`). The contract, spec and S
    word alone. An admin may **Decline** instead; once too few are left to reach M, the proposal is declined. Its
    proposer may **Close** it. The server verifies every signature against the
    transaction body and merges them without changing a byte of it. Once M have signed, anyone submits.
-5. **Deadlines.** A proposal's deadline is its transaction's validity bound: 7 days for creating and withdrawing,
-   48 hours for pause and cancel. Pause and cancel take effect at the deadline (the contract favours the recipient),
-   so the summary says when. A proposal that passes its deadline is **expired**; one whose treasury UTxO another
+5. **Deadlines.** A proposal's deadline is its transaction's validity bound: 24 hours on preprod and mainnet,
+   5 hours on preview. The chain can't read a bound past its forecast horizon (3k/f slots: 36 hours, or 7.2 on
+   preview), and refuses such a transaction at submit (`PastHorizon`). Pause and cancel take effect at the deadline
+   (the contract favours the recipient), so the summary says when. A proposal that passes its deadline is **expired**; one whose treasury UTxO another
    transaction spent first is **stale**. Either shows **Rebuild**, which builds it again from its stored parameters
    for the admins to sign afresh.
 

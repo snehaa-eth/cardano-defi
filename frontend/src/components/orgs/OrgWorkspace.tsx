@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pastHorizon } from "@/lib/deadlines";
 import { Button } from "@/components/ahead/Button";
 import { Modal, modalStyles as ms } from "@/components/modal/Modal";
 import { QrCode } from "@/components/public/QrCode";
@@ -526,7 +527,13 @@ function ProposalCard({
             Rebuild
           </Button>
         )}
-        {p.status === "stale" && <span className={o.muted}>A UTxO it spends was spent by another transaction.</span>}
+        {p.status === "stale" && (
+          <span className={o.muted}>
+            {pastHorizon(Date.parse(p.validUntil), org.network, now)
+              ? "Its deadline is too far ahead for the chain to read, so it can't land. Rebuild it: the new one has a nearer deadline, and the admins sign again."
+              : "A UTxO it spends was spent by another transaction."}
+          </span>
+        )}
         {p.submittedTxHash && (
           <a href={txUrl(org.network, p.submittedTxHash)} target="_blank" rel="noreferrer">
             View transaction ↗

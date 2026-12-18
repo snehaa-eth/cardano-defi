@@ -1,4 +1,5 @@
 import "server-only";
+import { DEADLINE_MS, deadlineText, pastHorizon } from "@/lib/deadlines";
 import type { Network } from "@/lib/networks";
 import { providerBase } from "@/lib/provider.server";
 import { db, isDuplicate, newId, type ProposalDoc } from "./db";
@@ -13,14 +14,16 @@ import { acceptWitnesses, assemble, readTx, SignatureError } from "./txs";
  * server stores it with its body hash, inputs and deadline, verifies every signature itself, and submits once M are in.
  *
  *   awaiting_signatures → ready → submitted → confirmed
- *            ├→ expired (deadline passed) / stale (an input spent elsewhere) → Rebuild → a new proposal
+ *            ├→ expired (deadline passed) / stale (an input spent elsewhere, or a deadline too far ahead for the
+ *            │   chain to read) → Rebuild → a new proposal
  *            ├→ declined (so many admins said no that the threshold can't be reached)
  *            └→ closed (its proposer withdrew it)
  */
 
 export const KINDS = ["create", "batch", "split", "pause", "resume", "cancel", "withdraw"] as const;
 export type Kind = (typeof KINDS)[number];
-const MAX_DEADLINE_MS = 7 * 24 * 3600_000 + 3600_000;
+/** Slack on a proposal's deadline, for the proposer's clock. */
+const DEADLINE_SLACK_MS = 15 * 60_000;
 const OPEN = ["awaiting_signatures", "ready"];
 
 export type ProposalView = {
@@ -108,7 +111,9 @@ export async function propose(
   if (facts.witnesses > 0) throw new HttpError(400, "Propose the unsigned transaction; your signature goes separately.");
   if (facts.validUntil === null) throw new HttpError(400, "The transaction needs a deadline (a validity upper bound).");
   if (facts.validUntil <= Date.now()) throw new HttpError(400, "The transaction's deadline has already passed.");
-  if (facts.validUntil > Date.now() + MAX_DEADLINE_MS) throw new HttpError(400, "A proposal can stay open 7 days at most.");
+  if (facts.validUntil > Date.now() + DEADLINE_MS[org.network] + DEADLINE_SLACK_MS) {
+    throw new HttpError(400, `A proposal's deadline can be ${deadlineText(org.network)} away at most: the chain can't read a time further ahead.`);
+  }
   const c = await db();
   const row: ProposalDoc = {
     _id: newId(),
@@ -271,6 +276,8 @@ const RECHECK_MS = 30_000;
 async function refresh(network: Network, p: Row): Promise<Row> {
   let status = p.status;
   if (OPEN.includes(status) && p.validUntil.getTime() <= Date.now()) status = "expired";
+  // Proposed before deadlines were kept inside the chain's horizon: it can't land now, so offer a rebuild.
+  else if (OPEN.includes(status) && pastHorizon(p.validUntil.getTime(), network)) status = "stale";
   else if ((OPEN.includes(status) || status === "submitted") && Date.now() - (checked.get(p._id) ?? 0) > RECHECK_MS) {
     checked.set(p._id, Date.now());
     if (status === "submitted" && p.submittedTxHash) {

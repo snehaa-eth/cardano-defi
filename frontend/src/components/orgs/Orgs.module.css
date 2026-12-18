@@ -16,7 +16,6 @@
 }
 .orgCard:hover { color: inherit; transform: translateY(-2px); box-shadow: 0 8px 24px rgb(0 0 0 / 0.06); }
 .orgName { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
-.proposalFocus { box-shadow: 0 0 0 3px var(--hf-green, #05c92f); }
 .checkOk { margin: 0; font-size: 13px; color: #2f6b3a; }
 .checkBad { margin: 0; font-size: 13px; color: #9b2c2c; font-weight: 600; }
 .muted { color: var(--hf-muted, #6e726e); font-size: 13px; }
@@ -46,10 +45,7 @@
 .chipDone { background: #e3ecff; color: #1c3f8a; }
 
 /* Proposals */
-.proposals { display: flex; flex-direction: column; gap: 14px; }
-.proposal { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 18px; background: var(--ah-surface, #fff); border: 1px solid var(--ah-line, #e6e8e3); }
 .proposalHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.proposalTitle { font-weight: 700; font-size: 15px; }
 .summary { white-space: pre-wrap; font-size: 14px; line-height: 1.55; margin: 0; padding: 12px 14px; border-radius: 12px; background: #f6f7f4; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .error { color: #8a1c12; font-size: 13px; }
@@ -140,7 +136,7 @@
 .approverAvatar { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #ffffff; color: #4b4f4b; border: 1px dashed #c9ccc6; }
 .approverName { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .approverWho { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.approverRole { font-size: 11px; color: var(--hf-muted, #6e726e); }
+.approverRole { font-size: 11px; color: var(--hf-muted, #6e726e); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .approverState { flex: none; font-size: 12px; color: var(--hf-muted, #6e726e); }
 .approver_signed .approverAvatar { background: var(--hf-green, #05c92f); color: #0f0f0f; border: 0; }
 .approver_signed .approverState { color: #0b6b22; font-weight: 600; }
@@ -149,3 +145,41 @@
 .approver_declined .approverName { text-decoration: line-through; opacity: 0.7; }
 .approver_noanswer, .approver_notneeded { opacity: 0.6; }
 @media (max-width: 560px) { .approvers { grid-template-columns: 1fr; } }
+
+/* Proposals as a grid of tiles: a signature ring, what it does, who signed. A tile opens the proposal in a modal. */
+.proposalGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.proposalGrid > :only-child:not(.tile) { grid-column: 1 / -1; }
+.proposalDetail { display: flex; flex-direction: column; gap: 14px; }
+.tile {
+  display: flex; flex-direction: column; gap: 14px; padding: 18px; text-align: left; font: inherit; color: inherit;
+  border-radius: 22px; background: var(--hf-panel, #f3f4f0); border: 1px solid transparent; cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.tile:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(15, 15, 15, 0.08); border-color: #e3e6e0; }
+.tile:focus-visible { outline: 2px solid var(--hf-ink, #0f0f0f); outline-offset: 2px; }
+.tileYou { border-color: var(--hf-green, #05c92f); background: #f4fcf5; }
+.tileTop { display: flex; align-items: center; gap: 14px; }
+.tileHead { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.tileKind { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
+.tileGist { font-size: 13px; line-height: 1.45; color: #2b2e2b; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.9em; }
+.tileFoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
+.tileMeta { font-size: 12px; color: var(--hf-muted, #6e726e); white-space: nowrap; }
+.tileYourTurn { color: #0b6b22; }
+.faces { display: flex; }
+.face { display: grid; place-items: center; width: 26px; height: 26px; margin-left: -6px; border-radius: 999px; font-size: 10px; font-weight: 700; background: #ffffff; color: #6e726e; border: 2px solid var(--hf-panel, #f3f4f0); }
+.face:first-child { margin-left: 0; }
+.faceOn { background: var(--hf-green, #05c92f); color: #0f0f0f; }
+.faceOff { background: #fde2e0; color: #8a1c12; }
+.tileYou .face { border-color: #f4fcf5; }
+
+.ring { position: relative; flex: none; display: inline-grid; place-items: center; }
+.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.ringTrack { fill: none; stroke: #e2e5df; }
+.ringFill { fill: none; stroke: var(--hf-green, #05c92f); transition: stroke-dasharray 500ms ease; }
+.ring_ready .ringFill { stroke: #0b6b22; }
+.ring_bad .ringFill { stroke: #e0766b; }
+.ring_idle .ringFill { stroke: #9aa09a; }
+.ringText { position: relative; display: flex; align-items: baseline; font-variant-numeric: tabular-nums; }
+.ringText strong { font-size: 22px; line-height: 1; letter-spacing: -0.03em; }
+.ringText span { font-size: 12px; color: var(--hf-muted, #6e726e); margin-left: 1px; }
+.approverAddr { font-family: var(--ah-font-mono, ui-monospace, monospace); font-size: 11px; }

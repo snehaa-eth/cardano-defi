@@ -140,6 +140,16 @@ export function OrgWorkspace({ id }: { id: string }) {
   const [checks, setChecks] = useState<Record<string, string>>({});
   /** A proposal opened from a shared link (?p=): shown first and highlighted. */
   const focus = useSearchParams().get("p");
+  /** The proposal open in the modal: picked from the grid, or the one a shared link (?p=) names. */
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (focus && !opened.current && list.some((p) => p.id === focus)) {
+      opened.current = true;
+      setOpenId(focus);
+    }
+  }, [focus, list]);
+  const selected = openId ? (list.find((p) => p.id === openId) ?? null) : null;
 
   const signedIn = Boolean(session.mine);
   const reload = useCallback(async () => {
@@ -293,33 +303,40 @@ export function OrgWorkspace({ id }: { id: string }) {
       </div>
 
       {org && tab === "Proposals" && (
-        <div className={o.proposals}>
+        <div className={o.proposalGrid}>
           {open.length === 0 && <Empty>No open proposals. Start one from New stream, or from a stream in Streams.</Empty>}
           {open.map((p) => (
-            <ProposalCard
-              key={p.id}
-              p={p}
-              org={org}
-              now={now}
-              mine={me?.keyHash ?? null}
-              check={checks[p.id]}
-              focused={p.id === focus}
-              busy={busy}
-              onSign={() =>
-                act(`sign:${p.id}`, async () => {
-                  if (!tools || !p.unsignedTx) return;
-                  // Never sign on the summary's word: the transaction itself must be the action.
-                  await verify(p.unsignedTx, p.params);
-                  await signProposal(org.id, p.id, await tools.signTx(p.unsignedTx));
-                })
-              }
-              onSubmit={() => act(`submit:${p.id}`, () => submitProposal(org.id, p.id))}
-              onDecline={() => act(`decline:${p.id}`, () => declineProposal(org.id, p.id))}
-              onClose={() => act(`close:${p.id}`, () => closeProposal(org.id, p.id))}
-              onRebuild={() => void build(actionFromParams(p.params), p.id)}
-            />
+            <ProposalTile key={p.id} p={p} org={org} now={now} mine={me?.keyHash ?? null} onOpen={() => setOpenId(p.id)} />
           ))}
         </div>
+      )}
+
+      {org && selected && (
+        <Modal label="Proposal" title={KIND_TITLE[selected.kind]} wide onClose={() => setOpenId(null)}>
+          <ProposalCard
+            p={selected}
+            org={org}
+            now={now}
+            mine={me?.keyHash ?? null}
+            check={checks[selected.id]}
+            busy={busy}
+            onSign={() =>
+              act(`sign:${selected.id}`, async () => {
+                if (!tools || !selected.unsignedTx) return;
+                // Never sign on the summary's word: the transaction itself must be the action.
+                await verify(selected.unsignedTx, selected.params);
+                await signProposal(org.id, selected.id, await tools.signTx(selected.unsignedTx));
+              })
+            }
+            onSubmit={() => act(`submit:${selected.id}`, () => submitProposal(org.id, selected.id))}
+            onDecline={() => act(`decline:${selected.id}`, () => declineProposal(org.id, selected.id))}
+            onClose={() => act(`close:${selected.id}`, () => closeProposal(org.id, selected.id))}
+            onRebuild={() => {
+              setOpenId(null);
+              void build(actionFromParams(selected.params), selected.id);
+            }}
+          />
+        </Modal>
       )}
 
       {org && tab === "Treasury" && (
@@ -426,7 +443,11 @@ function Approvals({ p, org, mine }: { p: ProposalView; org: OrgView; mine: stri
               </span>
               <span className={o.approverWho}>
                 <span className={o.approverName}>{a.label || shortAddress(a.address)}</span>
-                {roles && <span className={o.approverRole}>{roles}</span>}
+                <span className={o.approverRole}>
+                  {a.label && <span className={o.approverAddr}>{shortAddress(a.address)}</span>}
+                  {a.label && roles && " · "}
+                  {roles}
+                </span>
               </span>
               <span className={o.approverState}>{state === "waiting" && a.keyHash === mine ? "Your signature" : state[0]!.toUpperCase() + state.slice(1)}</span>
             </li>
@@ -437,13 +458,92 @@ function Approvals({ p, org, mine }: { p: ProposalView; org: OrgView; mine: stri
   );
 }
 
+/** A ring that fills as admins sign, with "signed / needed" in its centre. */
+function SignatureRing({ have, need, tone, size = 72 }: { have: number; need: number; tone: "on" | "ready" | "bad" | "idle"; size?: number }) {
+  const stroke = 7;
+  const r = (size - stroke) / 2;
+  const len = 2 * Math.PI * r;
+  const frac = need > 0 ? Math.min(have / need, 1) : 0;
+  // One gap per signature slot, so the ring reads as "3 to collect", not a percentage.
+  const gap = need > 1 ? 4 : 0;
+  const slot = len / need;
+  return (
+    <span className={`${o.ring} ${o[`ring_${tone}`]}`} style={{ width: size, height: size }} role="img" aria-label={`${have} of ${need} signatures`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <circle className={o.ringTrack} cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} strokeDasharray={`${slot - gap} ${gap}`} />
+        <circle
+          className={o.ringFill}
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          strokeWidth={stroke}
+          strokeDasharray={`${len * frac} ${len}`}
+          strokeLinecap={frac > 0 && frac < 1 ? "round" : "butt"}
+        />
+      </svg>
+      <span className={o.ringText}>
+        <strong>{Math.min(have, need)}</strong>
+        <span>/{need}</span>
+      </span>
+    </span>
+  );
+}
+
+/** What a proposal does, in one line: its first bullet (who gets what), or its first sentence. */
+function gist(summary: string): { line: string; more: number } {
+  const lines = summary.split("\n");
+  const bullets = lines.filter((l) => l.startsWith("•"));
+  if (bullets.length) return { line: bullets[0]!.replace(/^•\s*/, ""), more: bullets.length - 1 };
+  return { line: (lines[0] ?? "").replace(/[:.]\s.*$|:$/, ""), more: 0 };
+}
+
+/** A proposal in the grid: its progress at a glance. Opens the whole proposal in a modal. */
+function ProposalTile({ p, org, now, mine, onOpen }: { p: ProposalView; org: OrgView; now: number; mine: string | null; onOpen: () => void }) {
+  const [label, cls] = STATUS[p.status];
+  const signed = new Set(p.signedBy);
+  const declined = new Set(p.declinedBy ?? []);
+  const openNow = OPEN.includes(p.status);
+  const left = (Date.parse(p.validUntil) - now) / 1000;
+  const yourTurn = openNow && mine !== null && org.admins.some((a) => a.keyHash === mine) && !signed.has(mine) && !declined.has(mine);
+  const tone = p.status === "ready" ? "ready" : p.status === "awaiting_signatures" || p.status === "submitting" ? "on" : p.status === "declined" || p.status === "expired" || p.status === "stale" ? "bad" : "idle";
+  const { line, more } = gist(p.summary);
+  return (
+    <button type="button" className={`${o.tile} ${yourTurn ? o.tileYou : ""}`} onClick={onOpen}>
+      <span className={o.tileTop}>
+        <SignatureRing have={p.signedBy.length} need={org.threshold} tone={tone} />
+        <span className={o.tileHead}>
+          <span className={o.tileKind}>{KIND_TITLE[p.kind]}</span>
+          <span className={`${o.chip} ${cls}`}>{label}</span>
+        </span>
+      </span>
+      <span className={o.tileGist}>
+        {line}
+        {more > 0 && <span className={o.muted}> + {more} more</span>}
+      </span>
+      <span className={o.tileFoot}>
+        <span className={o.faces} aria-label="Admins">
+          {org.admins.map((a) => (
+            <span
+              key={a.keyHash}
+              className={`${o.face} ${signed.has(a.keyHash) ? o.faceOn : declined.has(a.keyHash) ? o.faceOff : ""}`}
+              title={`${a.label || shortAddress(a.address)}: ${signed.has(a.keyHash) ? "signed" : declined.has(a.keyHash) ? "declined" : "not yet"}`}
+            >
+              {adminInitials(a.label)}
+            </span>
+          ))}
+        </span>
+        <span className={o.tileMeta}>{yourTurn ? <strong className={o.tileYourTurn}>Your signature</strong> : openNow ? (left > 0 ? `${countdown(left)} left` : "Expired") : null}</span>
+      </span>
+    </button>
+  );
+}
+
 function ProposalCard({
   p,
   org,
   now,
   mine,
   check,
-  focused,
   busy,
   onSign,
   onSubmit,
@@ -456,7 +556,6 @@ function ProposalCard({
   now: number;
   mine: string | null;
   check?: string;
-  focused?: boolean;
   busy: string | null;
   onSign: () => void;
   onSubmit: () => void;
@@ -470,20 +569,15 @@ function ProposalCard({
   const openNow = OPEN.includes(p.status);
   const declined = new Set(p.declinedBy ?? []);
   const answered = mine !== null && (signed.has(mine) || declined.has(mine));
-  const ref = useRef<HTMLElement | null>(null);
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (focused) ref.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [focused]);
   const copy = async () => {
     await navigator.clipboard.writeText(proposalLink(org.id, p.id));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <article ref={ref} className={`${o.proposal} ${focused ? o.proposalFocus : ""}`}>
+    <article className={o.proposalDetail}>
       <div className={o.proposalHead}>
-        <span className={o.proposalTitle}>{KIND_TITLE[p.kind]}</span>
         <span className={o.actions}>
           <span className={`${o.chip} ${cls}`}>{label}</span>
           {openNow && <span className={o.chip}>{left > 0 ? `Expires in ${countdown(left)}` : "Expired"}</span>}

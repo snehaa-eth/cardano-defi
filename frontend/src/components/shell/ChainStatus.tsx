@@ -20,7 +20,7 @@ export function ChainStatus({ compact = false }: { compact?: boolean }) {
           ? tip
             ? `${NETWORKS[n].label} · block ${tip.height.toLocaleString()} · epoch ${tip.epoch}`
             : tip === null
-              ? `${NETWORKS[n].label} · provider not reachable`
+              ? `${NETWORKS[n].label} · can't connect right now`
               : NETWORKS[n].label
           : `Switch to ${NETWORKS[n].label}`;
         return (

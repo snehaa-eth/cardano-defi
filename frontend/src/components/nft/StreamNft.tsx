@@ -6,7 +6,7 @@ import { contactName } from "@/lib/contacts";
 import { hashBits, nftLabel, state, streamed, type Stream } from "@/lib/stream";
 import s from "./StreamNft.module.css";
 
-const STATUS = { scheduled: "Scheduled", cliff: "Before cliff", streaming: "Streaming", paused: "Paused", done: "Streamed", cancelled: "Cancelled" } as const;
+const STATUS = { scheduled: "Scheduled", cliff: "Before cliff", streaming: "Streaming", paused: "Paused", done: "Finished", cancelled: "Cancelled" } as const;
 
 /**
  * The Stream NFT as the wallet will show it: its CIP-68 image, drawn from the reference token's datum. Serial,
@@ -27,7 +27,7 @@ export function StreamNft({ stream: m, now, small, preview }: { stream: Stream; 
     <figure className={cls} aria-label={`Stream NFT ${preview ? "preview" : nftLabel(m.id)}`}>
       <div className={s.top}>
         <div className={s.row}>
-          <span className={s.label}>Stream NFT · CIP-68</span>
+          <span className={s.label}>Stream NFT</span>
           <TokenChip token={m.token} />
         </div>
         <span className={`${s.no} ah-display`}>{preview ? "#NEW" : nftLabel(m.id)}</span>

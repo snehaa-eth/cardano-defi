@@ -16,11 +16,11 @@ import s from "./Streams.module.css";
 const d: Record<string, string> = { ...dash, ...tank };
 
 export const STATE_CHIP: Record<StreamState, [ChipVariant, string]> = {
-  scheduled: ["owed", "Scheduled"],
-  cliff: ["pending", "Cliff"],
+  scheduled: ["owed", "Not started"],
+  cliff: ["pending", "Before cliff"],
   streaming: ["resting", "Streaming"],
   paused: ["blocked", "Paused"],
-  done: ["repaid", "Streamed"],
+  done: ["repaid", "Finished"],
   cancelled: ["blocked", "Cancelled"],
 };
 
@@ -55,7 +55,7 @@ export function CliffStatus({ stream: m, now }: { stream: Stream; now: number })
  */
 export function Origin({ stream: m, me }: { stream: Stream; me: string | null }) {
   if (m.team) return <span className={`${s.origin} ${s.originTeam}`}>Team · {m.team.name}</span>;
-  if (m.senderScript) return <span className={`${s.origin} ${s.originTeam}`}>Multisig</span>;
+  if (m.senderScript) return <span className={`${s.origin} ${s.originTeam}`}>Team wallet</span>;
   if (me && m.sender === me) return <span className={s.origin}>You</span>;
   return null;
 }
@@ -86,7 +86,7 @@ export function StreamRow({ stream: m, me, now, origin }: { stream: Stream; me: 
       </span>
       <span className={s.rowAmount}>
         {amt(claim, "headline")}
-        <span className={s.rowOf}>claimable</span>
+        <span className={s.rowOf}>to withdraw</span>
       </span>
       <span className={s.rowState}>
         <CliffStatus stream={m} now={now} />

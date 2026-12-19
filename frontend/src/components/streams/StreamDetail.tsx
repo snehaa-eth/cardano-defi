@@ -43,9 +43,8 @@ export function StreamDetail({ id }: { id: string }) {
         </Suspense>
         <Panel title="Stream not found">
           <Empty action={<Link href="/streams">My streams →</Link>}>
-            No stream {nftLabel(id)} for this wallet on this network. Streams show to their sender, to whoever holds their
-            NFT, and to the admins of the team that sent them (signed in to Team Streams); check the wallet and the network
-            switch.
+            This wallet can&apos;t see stream {nftLabel(id)} on this network. Only its sender, its recipient and the admins of
+            the team that sent it can see it. Check the connected wallet and the network.
           </Empty>
         </Panel>
       </main>
@@ -82,7 +81,7 @@ function Detail({ m }: { m: Stream }) {
                 <Chip tone="blue">Team · {m.team.name}</Chip>
               </Link>
             ) : m.senderScript ? (
-              <Chip tone="blue">Multisig sender</Chip>
+              <Chip tone="blue">Sent by a team</Chip>
             ) : null}
             {can.sender && can.recipient ? (
               <Chip tone="mint">You send &amp; receive</Chip>
@@ -121,23 +120,23 @@ function Figures({ m, now }: { m: Stream; now: number | null }) {
   const { day, total } = dayOf(m, now);
   const u = (x: bigint) => withUnit(amt(x, "headline"), m.token);
   return (
-    <Panel title="If withdrawn now" right={day === 0 ? "Not started" : `Day ${day} of ${total}`}>
+    <Panel title="If you withdraw now" right={day === 0 ? "Not started" : `Day ${day} of ${total}`}>
       <div className={lf.figs}>
         <div className={lf.fig}>
           <span className={lf.label}>Streamed so far</span>
           <Ticker className={lf.value} value={tokens(streamed(m, now))} decimals={6} roll={4} unit={m.token} />
         </div>
         <div className={lf.fig}>
-          <span className={lf.label}>Withdrawable now</span>
+          <span className={lf.label}>Ready to withdraw</span>
           <Ticker className={lf.value} value={tokens(free)} decimals={6} roll={4} unit={m.token} />
         </div>
       </div>
       <Breakdown
         rows={[
           ["Rate", `${ratePerDay(ratePerDayRaw(m, now))} ${m.token} / day`],
-          ["Withdrawable", u(free)],
+          ["Ready to withdraw", u(free)],
           ["Fee · 1%", `− ${u(fee)}`],
-          ["Remaining locked", u(locked(m) - free)],
+          ["Still in the stream", u(locked(m) - free)],
           ["You receive", u(free - fee)],
         ]}
       />
@@ -174,16 +173,16 @@ function Actions({ m }: { m: Stream }) {
   if (!me) {
     return (
       <Button kind="outline" onClick={openWallet}>
-        Connect wallet to act
+        Connect wallet
       </Button>
     );
   }
 
   const withdrawLabel =
-    !can.recipient ? "Withdraw · recipient only" :
+    !can.recipient ? "Withdraw (recipient only)" :
     isBusy ? "Confirming…" :
     free > 0n ? `Withdraw ${withUnit(amt(free, "headline"), m.token)}` :
-    st === "cliff" ? "Locked until cliff" :
+    st === "cliff" ? "Waiting for cliff" :
     st === "paused" ? "Paused" : "Nothing to withdraw";
 
   return (
@@ -214,17 +213,17 @@ function Actions({ m }: { m: Stream }) {
       </Button>
 
       {modal === "withdraw" && (
-        <Modal label={`Stream NFT ${nftLabel(m.id)}`} title="Withdraw accrued" onClose={() => setModal(null)}>
+        <Modal label={`Stream NFT ${nftLabel(m.id)}`} title="Withdraw earnings" onClose={() => setModal(null)}>
           <Breakdown
             rows={[
-              ["Accrued", u(free)],
-              ["Fee · 1% to treasury", `− ${u(feeOn(free))}`],
+              ["Earned", u(free)],
+              ["Fee · 1%", `− ${u(feeOn(free))}`],
               ["You receive", u(free - feeOn(free))],
             ]}
           />
           <p className={ms.note}>
-            {locked(m) - free > 0n ? `${u(locked(m) - free)} keeps streaming.` : "This is the last withdrawal: the Stream NFT is burned."} The
-            amount is what accrued a minute before signing, the earliest moment the transaction can land.
+            {locked(m) - free > 0n ? `${u(locked(m) - free)} keeps streaming.` : "This is the last withdrawal, so the stream closes and its NFT is removed."} You
+            get what was earned up to about a minute ago.
           </p>
           <div className={ms.actions}>
             <Button kind="outline" size="small" onClick={() => setModal(null)}>
@@ -241,20 +240,20 @@ function Actions({ m }: { m: Stream }) {
         <Modal label={`Stream NFT ${nftLabel(m.id)}`} title="Pause this stream" onClose={() => setModal(null)}>
           <Breakdown
             rows={[
-              ["Accrued frozen at", u(streamed(m, now))],
-              ["Unstreamed · refundable on cancel", u(m.deposit - streamed(m, now))],
+              ["Earned so far (kept)", u(streamed(m, now))],
+              ["Not yet paid · refunded if you cancel", u(m.deposit - streamed(m, now))],
             ]}
           />
           <p className={ms.note}>
-            Accrual stops now. What has accrued stays the recipient&apos;s to withdraw; nothing more accrues until you resume, and the end then moves
-            out by however long the stream was paused. Only the sender can pause or resume.
+            Payments stop now. The recipient keeps what they&apos;ve earned. When you resume, the end date moves back by the time
+            paused.
           </p>
           <div className={ms.actions}>
             <Button kind="outline" size="small" onClick={() => setModal(null)}>
               Keep streaming
             </Button>
             <Button size="small" glyph="→" onClick={() => go(() => pause([m.id]))}>
-              Sign pause
+              Pause stream
             </Button>
           </div>
         </Modal>
@@ -264,20 +263,20 @@ function Actions({ m }: { m: Stream }) {
         <Modal label={`Stream NFT ${nftLabel(m.id)}`} title="Resume this stream" onClose={() => setModal(null)}>
           <Breakdown
             rows={[
-              ["Frozen since", m.pausedAt !== null ? dayMonthYear(m.pausedAt) : "·"],
-              ["Accrued, held", u(streamed(m, now))],
-              ["End moves out", m.pausedAt !== null ? `${Math.max(0, Math.round((now - m.pausedAt) / DAY))} days` : "·"],
+              ["Paused since", m.pausedAt !== null ? dayMonthYear(m.pausedAt) : "·"],
+              ["Earned so far", u(streamed(m, now))],
+              ["End date moves by", m.pausedAt !== null ? `${Math.max(0, Math.round((now - m.pausedAt) / DAY))} days` : "·"],
             ]}
           />
           <p className={ms.note}>
-            Accrual restarts from where it froze, at the same rate. The schedule shifts by the time spent paused, so the stream now ends that much later.
+            Payments restart at the same rate. The end date moves back by the time paused.
           </p>
           <div className={ms.actions}>
             <Button kind="outline" size="small" onClick={() => setModal(null)}>
               Not now
             </Button>
             <Button size="small" glyph="→" onClick={() => go(() => resume([m.id]))}>
-              Sign resume
+              Resume stream
             </Button>
           </div>
         </Modal>
@@ -287,21 +286,20 @@ function Actions({ m }: { m: Stream }) {
         <Modal label={`Stream NFT ${nftLabel(m.id)}`} title="Cancel this stream" onClose={() => setModal(null)}>
           <Breakdown
             rows={[
-              ["Recipient keeps (earned, stays claimable)", u(free)],
-              ["Back to you (unstreamed)", u(unstreamed(m, now))],
+              ["Recipient keeps (earned so far)", u(free)],
+              ["Back to you (not yet paid)", u(unstreamed(m, now))],
             ]}
           />
           <p className={ms.note}>
-            The schedule ends now. The earned share stays locked for the NFT holder to withdraw (1% fee then); with nothing
-            earned the stream closes. Figures move by up to two minutes of accrual: the validator stops the stream at the
-            latest moment the transaction can land.
+            The stream stops. The recipient can still withdraw what they earned (1% fee then), and the rest comes back to
+            you. Figures can shift by up to two minutes of payments, depending on when it confirms.
           </p>
           <div className={ms.actions}>
             <Button kind="outline" size="small" onClick={() => setModal(null)}>
               Keep streaming
             </Button>
             <Button size="small" glyph="→" onClick={() => go(() => cancel(m.id))}>
-              Sign cancel
+              Cancel stream
             </Button>
           </div>
         </Modal>
@@ -314,8 +312,8 @@ function Actions({ m }: { m: Stream }) {
 function Ledger({ m }: { m: Stream }) {
   const rows = [...m.events].reverse();
   return (
-    <Panel title="Ledger" right={rows.length === 0 ? undefined : `${rows.length} tx`}>
-      {rows.length === 0 && <Empty>No transactions read yet.</Empty>}
+    <Panel title="History" right={rows.length === 0 ? undefined : `${rows.length} tx`}>
+      {rows.length === 0 && <Empty>No activity yet.</Empty>}
       <div className={r.rows}>
         {rows.map((e, i) => (
           <div key={`${e.txHash}:${i}`} className={r.row}>
@@ -330,13 +328,13 @@ function Ledger({ m }: { m: Stream }) {
             <span className={r.amount}>{e.amount !== null ? amt(e.amount, "headline") : "·"}</span>
             <span className={r.back}>
               {e.kind === "withdraw" && e.amount !== null ? (
-                <Chip variant="repaid">+{amt(e.amount - (e.fee ?? 0n), "headline")} out</Chip>
+                <Chip variant="repaid">+{amt(e.amount - (e.fee ?? 0n), "headline")} paid</Chip>
               ) : e.kind === "created" ? (
                 <span className="ah-label">Locked</span>
               ) : e.kind === "cancel" ? (
                 <span className="ah-label">Refunded</span>
               ) : e.kind === "update" ? (
-                <span className="ah-label">On chain</span>
+                <span className="ah-label">Updated</span>
               ) : null}
             </span>
             <span className={r.link}>

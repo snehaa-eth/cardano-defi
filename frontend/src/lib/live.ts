@@ -92,8 +92,8 @@ export function toStream(
     const known = ctx.log[h.txHash];
     if (known) return { ...known, txHash: h.txHash, time: h.time };
     return i === 0
-      ? { kind: "created", time: h.time, amount: s.amount, txHash: h.txHash, note: "Deposit locked · Stream NFT minted" }
-      : { kind: "update", time: h.time, amount: null, txHash: h.txHash, note: "Stream updated on chain" };
+      ? { kind: "created", time: h.time, amount: s.amount, txHash: h.txHash, note: "Deposit locked · Stream NFT created" }
+      : { kind: "update", time: h.time, amount: null, txHash: h.txHash, note: "Stream updated" };
   });
   const cancel = Object.entries(ctx.log).find(([hash, e]) => e.kind === "cancel" && history.some((h) => h.txHash === hash));
   return {
@@ -141,10 +141,10 @@ export function txError(e: unknown): string {
   const raw = e instanceof Error ? e.message : typeof e === "object" && e !== null ? JSON.stringify(e) : String(e);
   const info = (e as { info?: string })?.info;
   const msg = info ?? raw;
-  if (/declin|reject|refus|cancel|denied|user/i.test(msg) && /sign|declin|reject|user/i.test(msg)) return "You declined to sign in the wallet.";
-  if (/insufficient|not enough|UTxO Balance|balance/i.test(msg)) return "Not enough funds in the wallet for this transaction (tokens plus ada for fees and deposits).";
-  if (/collateral/i.test(msg)) return "The wallet has no collateral. Set collateral in the wallet (about 5 tADA), then try again.";
-  if (/BadInputs|already been spent|ValueNotConserved/i.test(msg)) return "The chain moved on since this was built. Wait for the last transaction to settle, then try again.";
-  if (/OutsideValidityInterval/i.test(msg)) return "The transaction's time window passed before it landed. Try again.";
+  if (/declin|reject|refus|cancel|denied|user/i.test(msg) && /sign|declin|reject|user/i.test(msg)) return "You cancelled in your wallet. Nothing was sent.";
+  if (/insufficient|not enough|UTxO Balance|balance/i.test(msg)) return "Your wallet doesn't have enough for this. You need the tokens plus a little ada for fees. Nothing was sent.";
+  if (/collateral/i.test(msg)) return "Your wallet needs collateral turned on (about 5 test ada). Turn it on in your wallet's settings, then try again. Nothing was sent.";
+  if (/BadInputs|already been spent|ValueNotConserved/i.test(msg)) return "Your last transaction is still confirming. Wait a minute, then try again. Nothing was sent.";
+  if (/OutsideValidityInterval/i.test(msg)) return "This took too long to confirm and expired. Nothing was sent. Try again.";
   return msg.length > 400 ? `${msg.slice(0, 400)}…` : msg;
 }

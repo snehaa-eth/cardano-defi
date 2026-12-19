@@ -43,10 +43,10 @@ export function WalletModal() {
   if (!walletOpen) return null;
 
   if (me && wallet) {
-    const on = walletNetwork ? NETWORKS[walletNetwork].label : "Unknown until funded";
+    const on = walletNetwork ? NETWORKS[walletNetwork].label : "Unknown until it holds funds";
     const empty = balances.ADA === 0n;
     return (
-      <Modal label={`CIP-30 · ${NETWORKS[network].label}`} title="Your wallet" onClose={closeWallet}>
+      <Modal label={`Wallet · ${NETWORKS[network].label}`} title="Your wallet" onClose={closeWallet}>
         <div className={s.account}>
           <div className={s.accountHead}>
             {wallet.icon && <img src={wallet.icon} alt="" />}
@@ -55,7 +55,7 @@ export function WalletModal() {
           <span className={s.accountAddr}>
             {shortAddress(me)} <CopyButton value={me} label="Copy address" />
           </span>
-          <span className={s.accountLabel}>tADA balance · {on}</span>
+          <span className={s.accountLabel}>Test ada · {on}</span>
           <span className={`${s.accountBig} ${s.accountAda} ah-display`}>
             <TokenIcon token="ADA" size={28} label="ada" />
             {ADA_SIGN} {amt(balances.ADA, "headline")}
@@ -75,11 +75,11 @@ export function WalletModal() {
         </div>
         {empty && network !== "mainnet" && (
           <p className={s.note}>
-            No test ada yet. Get some for {NETWORKS[network].label} from the{" "}
+            No test ada yet. Get free test ada for {NETWORKS[network].label} from the{" "}
             <a href={NETWORKS[network].faucet} target="_blank" rel="noreferrer">
-              Cardano testnet faucet ↗
+              Cardano faucet ↗
             </a>
-            , then reopen this.
+            , then reopen this. You need a little ada for network fees.
           </p>
         )}
         <p className={s.note}>
@@ -101,7 +101,7 @@ export function WalletModal() {
                 requestTokens().catch((e: unknown) => setFaucetError(e instanceof Error ? e.message : String(e)));
               }}
             >
-              {busy === "faucet" ? "Sending…" : "Get test tokens"}
+              {busy === "faucet" ? "Sending…" : "Get test dollars"}
             </Button>
           )}
           <Button kind="outline" size="small" onClick={disconnect}>
@@ -131,7 +131,7 @@ export function WalletModal() {
         >
           {ext.icon ? <img className={s.walletIcon} src={ext.icon} alt="" /> : <span className={s.walletMark} aria-hidden="true">{name[0]}</span>}
           <span className={s.walletName}>{name}</span>
-          <span className="ah-label">{connecting === ext.id ? "Approve in wallet…" : "Detected"}</span>
+          <span className="ah-label">{connecting === ext.id ? "Waiting for your wallet…" : "Installed"}</span>
         </button>
       </li>
     ) : (
@@ -151,7 +151,7 @@ export function WalletModal() {
     );
 
   return (
-    <Modal label={`CIP-30 · ${NETWORKS[network].label}`} title="Connect a wallet" onClose={closeWallet}>
+    <Modal label={`Wallet · ${NETWORKS[network].label}`} title="Connect a wallet" onClose={closeWallet}>
       {found === null ? (
         <p className={s.note}>Looking for wallets…</p>
       ) : (
@@ -162,7 +162,7 @@ export function WalletModal() {
       )}
       {walletError && <p className={s.error} role="alert">{walletError}</p>}
       <p className={s.note}>
-        Set the wallet to Preview or Preprod. The app follows the wallet&apos;s testnet when it connects.
+        Use a test network in your wallet (Preview or Preprod). The app switches to match it.
       </p>
     </Modal>
   );

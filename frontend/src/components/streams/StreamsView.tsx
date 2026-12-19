@@ -45,7 +45,7 @@ export function StreamsView({ view = "list" }: { view?: StreamsViewMode }) {
       <PageHead
         kicker={`Cardano ${NETWORKS[network].label}${me && now !== null ? ` · ${mine.length} ${mine.length === 1 ? "stream" : "streams"}` : ""}`}
         title="My streams"
-        sub="Everything you send and receive, and what your teams send, as a list or on the calendar."
+        sub="Streams you send and receive, including your teams'."
         actions={
           <>
             <Link href="/create" className={`${btn.button} ${btn.outline} ${s.linkButton}`}>
@@ -55,7 +55,7 @@ export function StreamsView({ view = "list" }: { view?: StreamsViewMode }) {
               <span className={btn.stub} aria-hidden="true">
                 <span className="ah-glyph">→</span>
               </span>
-              <span className={btn.label}>{claimable.length > 0 ? `Claim from ${claimable.length}` : "Claim"}</span>
+              <span className={btn.label}>{claimable.length > 0 ? `Withdraw from ${claimable.length}` : "Withdraw"}</span>
             </Link>
           </>
         }
@@ -90,12 +90,12 @@ export function StreamsView({ view = "list" }: { view?: StreamsViewMode }) {
             </div>
             {tab === "sent" && (
               <Link href="/admin" className={s.sideLink}>
-                Batch pause / resume →
+                Pause or resume several →
               </Link>
             )}
             {tab === "received" && claimable.length > 0 && (
               <Link href="/claim" className={s.sideLink}>
-                Claim page →
+                Withdraw →
               </Link>
             )}
           </div>
@@ -119,7 +119,7 @@ export function StreamsView({ view = "list" }: { view?: StreamsViewMode }) {
                 </Button>
               }
             >
-              Connect a wallet to see the streams you send and receive, ticking every second.
+              Connect a wallet to see your streams.
             </EmptyTank>
           ) : rows.length === 0 ? (
             <EmptyTank
@@ -133,10 +133,10 @@ export function StreamsView({ view = "list" }: { view?: StreamsViewMode }) {
               }
             >
               {tab === "received"
-                ? "Nothing is streaming to you yet. When someone sends you a stream it shows up here, or send one to yourself to try it."
+                ? "Nothing is coming to you yet. Streams sent to you show up here, or send one to yourself to try it."
                 : tab === "sent"
-                  ? "You haven't sent a stream yet. Lock a deposit once and it pays out every second."
-                  : "No finished streams yet. Streams land here once they've fully paid out or closed."}
+                  ? "You haven't sent a stream yet. Deposit once and it pays out every second."
+                  : "No finished streams yet. Streams show here once they've fully paid out or closed."}
             </EmptyTank>
           ) : (
             <div className={s.list}>

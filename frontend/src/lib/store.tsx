@@ -320,7 +320,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setProtocol({ streams: all.flatMap((su) => lv.toStream(su, { network: n, policyId: contract.policyId, me, log, batch: null, teams }) ?? []), fees });
       setChainError(null);
     } catch (e) {
-      if (run === reading.current) setChainError(`Couldn't read the chain: ${e instanceof Error ? e.message : String(e)}`);
+      if (run === reading.current) setChainError(`Couldn't load streams from Cardano: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       if (run === reading.current) setReady(true);
     }
@@ -458,7 +458,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (w.session.networkId !== NETWORKS[n].networkId)
         throw new Error(n === "mainnet" ? "Switch your wallet to Mainnet to sign here." : `Switch your wallet to ${NETWORKS[n].label} (it is on Mainnet).`);
       const wn = await detectWalletNetwork(w.utxoTxs, w.session.networkId);
-      if (wn && wn !== n) throw new Error(`Your wallet is on ${NETWORKS[wn].label}, the app on ${NETWORKS[n].label}. Switch one so they match.`);
+      if (wn && wn !== n) throw new Error(`Your wallet is on ${NETWORKS[wn].label} but the app is on ${NETWORKS[n].label}. Switch one so they match.`);
       setBusy(tag);
       const lv = await live();
       try {
@@ -491,7 +491,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const pick = useCallback((ids: string[]) => {
     const list = ids.map((id) => utxos.current.get(id));
-    if (list.some((x) => !x)) throw new Error("That stream changed on chain. Refresh and try again.");
+    if (list.some((x) => !x)) throw new Error("That stream just changed. Refresh the page and try again.");
     return list as StreamUtxo[];
   }, []);
 
@@ -506,7 +506,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }).slice(0, 5);
       if (due.length === 0) throw new Error("Nothing to withdraw yet.");
       const gross = due.reduce((t, id) => t + withdrawable(streams.find((x) => x.id === id)!, from / 1000), 0n);
-      await transact(tag, due.length > 1 ? `Withdraw from ${due.length} streams` : "Withdraw", (c) => c.withdraw(pick(due), from, nowMs() + 300_000), event("withdraw", due.length > 1 ? `Withdrawn with ${due.length - 1} other streams · 1% to treasury` : "Accrued paid out · 1% to treasury", due.length === 1 ? gross : null, due.length === 1 ? feeOn(gross) : undefined));
+      await transact(tag, due.length > 1 ? `Withdraw from ${due.length} streams` : "Withdraw", (c) => c.withdraw(pick(due), from, nowMs() + 300_000), event("withdraw", due.length > 1 ? `Withdrawn with ${due.length - 1} other streams · 1% fee` : "Earnings paid out · 1% fee", due.length === 1 ? gross : null, due.length === 1 ? feeOn(gross) : undefined));
     };
     return {
       ready,
@@ -582,16 +582,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ids.length > 1 ? "admin" : ids[0]!,
           ids.length > 1 ? `Cancel ${ids.length} streams` : "Cancel",
           (c) => c.cancel(pick(ids), t - 60_000, t + 120_000),
-          event("cancel", "Stopped by the sender · unstreamed refunded, earned share stays claimable"),
+          event("cancel", "Stopped by the sender · unpaid part refunded, earned part still withdrawable"),
         );
       },
       pause: async (ids) => {
         const t = nowMs();
-        await transact("admin", ids.length > 1 ? `Pause ${ids.length} streams` : "Pause", (c) => c.pause(pick(ids), t - 60_000, t + 120_000), event("pause", "Accrual frozen"));
+        await transact("admin", ids.length > 1 ? `Pause ${ids.length} streams` : "Pause", (c) => c.pause(pick(ids), t - 60_000, t + 120_000), event("pause", "Payments on hold"));
       },
       resume: async (ids) => {
         const t = nowMs();
-        await transact("admin", ids.length > 1 ? `Resume ${ids.length} streams` : "Resume", (c) => c.resume(pick(ids), t - 60_000, t + 120_000), event("resume", "Accrual restarts · end moved out by the time paused"));
+        await transact("admin", ids.length > 1 ? `Resume ${ids.length} streams` : "Resume", (c) => c.resume(pick(ids), t - 60_000, t + 120_000), event("resume", "Payments restart · end date pushed back by the pause"));
       },
       create: async (items, batch) => {
         const w = walletRef.current;
@@ -615,7 +615,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           );
           ids = made.ids;
           return made.built;
-        }, event("created", items.length > 1 ? `Created in a payroll batch of ${items.length} · Stream NFTs minted` : "Deposit locked · Stream NFT minted"));
+        }, event("created", items.length > 1 ? `Created in a payroll of ${items.length} · Stream NFTs created` : "Deposit locked · Stream NFT created"));
         return ids;
       },
       createSplit: async (split) => {
@@ -641,7 +641,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           });
           ids = made.ids;
           return made.built;
-        }, event("created", `Split ${split.recipients.length} ways · each recipient's Stream NFT minted`));
+        }, event("created", `Split ${split.recipients.length} ways · a Stream NFT for each recipient`));
         return ids;
       },
       walletTools: () => {
@@ -672,7 +672,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       requestTokens: async () => {
         if (!wallet) throw new Error("Connect a wallet first.");
         const n = netRef.current;
-        if (n === "mainnet") throw new Error("There is no faucet on mainnet.");
+        if (n === "mainnet") throw new Error("Test dollars are only on the test networks.");
         setBusy("faucet");
         try {
           const res = await fetch("/api/faucet", {
@@ -681,10 +681,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             body: JSON.stringify({ network: n, address: wallet.session.address }),
           });
           const body = (await res.json()) as { txHash?: string; error?: string };
-          if (!res.ok || !body.txHash) throw new Error(body.error ?? "The faucet didn't answer.");
-          setLastTx({ hash: body.txHash, network: n, label: "Test tokens", state: "pending" });
+          if (!res.ok || !body.txHash) throw new Error(body.error ?? "Couldn't get test dollars right now. Try again in a minute.");
+          setLastTx({ hash: body.txHash, network: n, label: "Test dollars", state: "pending" });
           const landed = await awaitTx(n, body.txHash);
-          setLastTx({ hash: body.txHash, network: n, label: "Test tokens", state: landed ? "confirmed" : "timeout" });
+          setLastTx({ hash: body.txHash, network: n, label: "Test dollars", state: landed ? "confirmed" : "timeout" });
           if (landed) await readWallet(wallet.session.id).catch(() => undefined);
         } finally {
           setBusy(null);

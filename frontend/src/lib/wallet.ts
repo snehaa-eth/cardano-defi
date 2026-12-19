@@ -120,8 +120,8 @@ export function enableError(e: unknown, wallet: string): string {
     }
   }
   if (/no (cardano )?wallet|create or restore|no account|not (yet )?(created|set ?up)|onboard/i.test(info))
-    return `${wallet} is installed but has no wallet yet. Open ${wallet}, create or restore a testnet wallet, then connect again.`;
-  if (code === -3 || /declin|reject|refus|cancel|denied/i.test(info)) return `${wallet} declined the connection.`;
+    return `${wallet} is installed but has no wallet yet. Open ${wallet}, create or restore a wallet, then connect again.`;
+  if (code === -3 || /declin|reject|refus|cancel|denied/i.test(info)) return `The connection was declined in ${wallet}. Try again and approve it there.`;
   if (/lock/i.test(info)) return `${wallet} is locked. Unlock it, then connect again.`;
   if (code === -4 || /account/i.test(info)) return `${wallet} switched accounts. Connect again.`;
   return `Couldn't connect to ${wallet}: ${info}`;

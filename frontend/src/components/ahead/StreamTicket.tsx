@@ -32,7 +32,7 @@ interface Props {
 
 /** A party: its contact name if known, the short address, and copy. */
 function Party({ address, label, right }: { address: string; label: string; right?: boolean }) {
-  const name = address ? contactName(address) : "Reading the NFT holder…";
+  const name = address ? contactName(address) : "Loading recipient…";
   return (
     <div className={`${s.end} ${right ? s.endRight : ""}`}>
       <span className="ah-label">{label}</span>
@@ -88,7 +88,7 @@ export function StreamTicket({ stream: m, draft, busy, actions, now: fixedNow }:
             </span>
             <hr />
           </div>
-          <Party address={m.recipient} label={`To · NFT holder · ends ${dayMonth(m.end)}`} right />
+          <Party address={m.recipient} label={`To · ends ${dayMonth(m.end)}`} right />
         </div>
 
         <div className={s.principalRow}>
@@ -115,7 +115,7 @@ export function StreamTicket({ stream: m, draft, busy, actions, now: fixedNow }:
       <div className={s.stubBottom}>
         <div className={s.meterHead}>
           <div>
-            <span className="ah-label">{st === "cliff" ? "Accrued · locked until cliff" : "Streamed to recipient"}</span>
+            <span className="ah-label">{st === "cliff" ? "Earned · unlocks at the cliff" : "Streamed to recipient"}</span>
             <div>
               <span className={`${s.big} ah-display`}>{now === null ? "···" : amt(shown, draft ? "headline" : "exact")}</span>
               <span className={s.of}>of {withUnit(owed(m.deposit, "headline"), m.token)}</span>

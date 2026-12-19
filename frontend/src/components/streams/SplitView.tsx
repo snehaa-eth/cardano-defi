@@ -49,8 +49,8 @@ export function SplitView() {
             <span className={c.liveDot} aria-hidden="true" />
             Split stream · Cardano {NETWORKS[network].label}
           </span>
-          <h1 className={`${c.h1} ah-display`}>Split Streams</h1>
-          <p className={c.sub}>One payment, up to {MAX_SPLIT} recipients: each gets their own share, stream and NFT.</p>
+          <h1 className={`${c.h1} ah-display`}>Split a payment</h1>
+          <p className={c.sub}>Share one payment between up to {MAX_SPLIT} people. Each gets their own stream.</p>
         </div>
         <div className={r.headEnd}>
           <Link href="/create" className={`${btn.button} ${btn.outline} ${c.headLink}`}>
@@ -105,10 +105,10 @@ function SplitForm() {
   const badAddr = addrs.findIndex((a) => !looksLikeAddress(a, network === "mainnet"));
   let amounts: bigint[] | null = null;
   let splitProblem: string | null =
-    badAddr >= 0 ? `Recipient ${badAddr + 1} must be a ${NETWORKS[network].label} address (${network === "mainnet" ? "addr1" : "addr_test1"}…).` :
-    new Set(addrs).size !== addrs.length ? "A recipient appears twice: each gets their own share." :
+    badAddr >= 0 ? `Recipient ${badAddr + 1}: paste a ${NETWORKS[network].label} wallet address (it starts with ${network === "mainnet" ? "addr1" : "addr_test1"}).` :
+    new Set(addrs).size !== addrs.length ? "A recipient is listed twice." :
     badPct >= 0 ? `Recipient ${badPct + 1}'s share must be a percentage above 0, with at most 2 decimals.` :
-    sumBps !== 10_000 ? `The shares add up to ${bpsToPercent(sumBps)}%: they must add up to 100%.` : null;
+    sumBps !== 10_000 ? `The shares add up to ${bpsToPercent(sumBps)}%. They need to add up to 100%.` : null;
   if (!splitProblem && raw) {
     try {
       amounts = splitAmounts(raw, bps as number[]);
@@ -127,13 +127,13 @@ function SplitForm() {
   }, [raw, badPct, sumBps, bps]);
 
   const problem =
-    !me ? "Connect a wallet to sign." :
+    !me ? "Connect a wallet to continue." :
     script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
-    !tokenOn(token, network) ? `${TOKEN_INFO[token].name} is only on Preprod: pick another token.` :
+    !tokenOn(token, network) ? `${TOKEN_INFO[token].name} is only on Preprod. Pick another token.` :
     raw === null || raw === 0n ? "Enter a total above zero." :
-    raw > balances[token] ? `More than your ${withUnit(amt(balances[token], "headline"), testTicker(token, network))}.` :
+    raw > balances[token] ? `That's more than your ${withUnit(amt(balances[token], "headline"), testTicker(token, network))}.` :
     splitProblem ? splitProblem :
-    new TextEncoder().encode(name).length > 50 ? "Keep the name under 50 bytes." :
+    new TextEncoder().encode(name).length > 50 ? "Keep the name shorter." :
     !startDate || !endDate || span <= 0 ? "The end date must be after the start date." :
     end <= today ? "The end date must be in the future." :
     cliffDays * DAY >= span ? "The cliff must end before the stream does." : null;
@@ -171,7 +171,7 @@ function SplitForm() {
             <h2 id="split-terms" className={c.cardTitle}>
               New split
             </h2>
-            <span className={c.cardMeta}>Nothing is signed until you review</span>
+            <span className={c.cardMeta}>You review before anything is sent</span>
           </div>
           <form
             id="split-form"
@@ -269,7 +269,7 @@ function SplitForm() {
                 </span>
               </span>
               <span className={f.fieldFoot}>
-                <span className={f.help}>Balance {withUnit(amt(balances[token], "headline"), testTicker(token, network))}</span>
+                <span className={f.help}>You have {withUnit(amt(balances[token], "headline"), testTicker(token, network))}</span>
                 <button type="button" className={f.textAction} onClick={() => setAmount(amt(balances[token], "headline").replace(/,/g, ""))}>
                   Max
                 </button>
@@ -299,7 +299,7 @@ function SplitForm() {
             </div>
 
             <label className={c.field}>
-              <span className="ah-label">Name · on each NFT, with the share</span>
+              <span className="ah-label">Stream name</span>
               <input className={c.input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={name} maxLength={50} />
             </label>
 
@@ -315,7 +315,7 @@ function SplitForm() {
               </Button>
             ) : (
               <Button type="submit" glyph="→" className={f.wide} disabled={Boolean(problem)}>
-                Review and Sign
+                Review
               </Button>
             )}
           </form>
@@ -346,15 +346,15 @@ function SplitForm() {
               <dd>{cliffDays === 0 ? "None" : start ? dayMonthYear(start + cliffDays * DAY) : "·"}</dd>
             </div>
             <div className={c.row}>
-              <dt>Fee · 1%, at withdraw</dt>
+              <dt>Fee · 1%, when withdrawn</dt>
               <dd>{raw ? withUnit(amt(feeOn(raw), "headline"), token) : "·"}</dd>
             </div>
             <div className={c.row}>
-              <dt>Transactions to sign</dt>
+              <dt>Wallet signatures</dt>
               <dd>1</dd>
             </div>
             <div className={`${c.row} ${c.rowTotal}`}>
-              <dt>You lock</dt>
+              <dt>You deposit</dt>
               <dd>{raw ? withUnit(amt(raw, "headline"), token) : "·"}</dd>
             </div>
           </dl>
@@ -370,15 +370,15 @@ function SplitForm() {
                 `${who(s.address, i)} · ${bpsToPercent(bps[i]!)}%`,
                 `${withUnit(amt(amounts![i]!, "headline"), token)} · ${withUnit(amt(perDay(amounts![i]!), "headline"), token)}/day`,
               ]),
-              ["Window", `${dayMonthYear(start)} → ${dayMonthYear(end)}`],
+              ["Dates", `${dayMonthYear(start)} → ${dayMonthYear(end)}`],
               ["Cliff", cliffDays === 0 ? "None" : `${cliffDays} days`],
-              ["Fee · 1% on withdraw", withUnit(amt(feeOn(raw), "headline"), token)],
-              ["You lock now", withUnit(amt(raw, "headline"), token)],
+              ["Fee · 1%, when withdrawn", withUnit(amt(feeOn(raw), "headline"), token)],
+              ["You deposit now", withUnit(amt(raw, "headline"), token)],
             ]}
           />
           <p className={ms.note}>
-            One transaction: each recipient gets their own stream and Stream NFT, and withdraws on their own. You can pause,
-            resume or cancel the whole split at once; a cancel leaves each recipient exactly what they earned.
+            Each recipient gets their own stream and withdraws on their own. You can pause, resume or cancel the whole split at
+            once. If you cancel, each recipient keeps what they earned.
           </p>
           {error && <p className={ms.note}>{error}</p>}
           <div className={ms.actions}>
@@ -386,7 +386,7 @@ function SplitForm() {
               Edit
             </Button>
             <Button size="small" glyph="→" busy={busy === "create"} disabled={busy !== null} onClick={() => void sign()}>
-              {busy === "create" ? "Sign in wallet, then wait for a block…" : "Sign and lock"}
+              {busy === "create" ? "Waiting for your wallet…" : "Sign and start"}
             </Button>
           </div>
         </Modal>

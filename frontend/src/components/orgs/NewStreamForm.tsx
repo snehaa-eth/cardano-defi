@@ -105,18 +105,18 @@ export function NewStreamForm({
   const sending = mode === "pay" ? amounts.reduce<bigint>((a, b) => a + (b ?? 0n), 0n) : (rawTotal ?? 0n);
   const has = balances?.[token] ?? null;
   const ticker = testTicker(token, network);
-  const hasText = has === null ? "Reading the treasury…" : `Treasury has ${withUnit(amt(has, "headline"), ticker)}`;
+  const hasText = has === null ? "Checking the team wallet…" : `Team wallet has ${withUnit(amt(has, "headline"), ticker)}`;
   // prettier-ignore
   const problem =
     !tokenOn(token, network) ? `${TOKEN_INFO[token].name} isn't on ${NETWORKS[network].label}: pick another token.` :
-    badAddr >= 0 ? `Recipient ${badAddr + 1} must be a ${NETWORKS[network].label} address, not the treasury's own.` :
+    badAddr >= 0 ? `Recipient ${badAddr + 1} must be a ${NETWORKS[network].label} wallet address, not the team wallet's own.` :
     new Set(rows.map((r) => r.address)).size !== rows.length ? "A recipient appears twice." :
     mode === "pay" && amounts.some((a) => a === null || a === 0n) ? "Give each recipient an amount above zero." :
     mode === "split" && (rawTotal === null || rawTotal === 0n) ? "Enter the total to split." :
     mode === "split" && (bps.some((b) => b === null || b === 0) || sumBps !== 10_000) ? `The shares add up to ${bpsToPercent(sumBps)}%: they must add up to 100%.` :
     !startDate || !endDate || span <= 0 ? "The end date must be after the start." :
     cliffDays * DAY >= span ? "The cliff must end before the stream does." :
-    has !== null && sending > has ? `That's ${withUnit(amt(sending, "headline"), ticker)}; the treasury has ${withUnit(amt(has, "headline"), ticker)}. Fund it from the Treasury tab, or send less.` :
+    has !== null && sending > has ? `That's ${withUnit(amt(sending, "headline"), ticker)}. The team wallet has ${withUnit(amt(has, "headline"), ticker)}. Add funds, or send less.` :
     null;
 
   const submit = () => {
@@ -148,8 +148,8 @@ export function NewStreamForm({
   return (
     <section className={c.card}>
       <div className={c.cardHead}>
-        <h2 className={c.cardTitle}>New stream from the treasury</h2>
-        <span className={c.cardMeta}>Becomes a proposal: {org.threshold} admins sign</span>
+        <h2 className={c.cardTitle}>New stream from the team</h2>
+        <span className={c.cardMeta}>Sent once {org.threshold} admins approve</span>
       </div>
       <form
         className={c.form}
@@ -267,7 +267,7 @@ export function NewStreamForm({
             <span className={f.help}>
               {mode === "split"
                 ? `Shares total ${bpsToPercent(sumBps)}%`
-                : `${rows.length} stream${rows.length > 1 ? "s" : ""}, one transaction · total ${withUnit(amt(sending, "headline"), ticker)} · ${hasText.replace("Treasury has", "treasury has")}`}
+                : `${rows.length} stream${rows.length > 1 ? "s" : ""}, one transaction · total ${withUnit(amt(sending, "headline"), ticker)} · ${hasText.replace("Team wallet has", "team wallet has")}`}
             </span>
             <span className={o.footActions}>
               {mode === "pay" && rows.length === 1 && has !== null && has > 0n && (
@@ -338,7 +338,7 @@ export function NewStreamForm({
           </span>
         )}
         <Button type="submit" glyph="→" className={f.wide} busy={busy} disabled={Boolean(problem) || busy}>
-          {busy ? "Building…" : "Build and review"}
+          {busy ? "Preparing…" : "Review"}
         </Button>
       </form>
     </section>

@@ -130,7 +130,7 @@ function Cta({ network, token }: { network: Network; token: string | null }) {
       <div className={s.ctaCard}>
         <span className={s.ctaKicker}>Hyperfluid</span>
         <p className={s.ctaTitle}>Get paid by the second too</p>
-        <p className={s.ctaSub}>Stablecoin streams on Cardano. Each stream is an NFT: whoever holds it withdraws.</p>
+        <p className={s.ctaSub}>Stablecoin streams on Cardano. Each stream is an NFT, and whoever holds it gets paid.</p>
         <Link href="/" className={s.ctaButton}>
           Start a stream <span className="ah-glyph" aria-hidden="true">→</span>
         </Link>
@@ -274,7 +274,7 @@ function Parties({ p }: { p: PublicStream }) {
       <span className={s.arrow} aria-hidden="true">
         →
       </span>
-      <Party label={p.closed ? "To (NFT burned)" : "To"} address={p.holder} network={p.network} fallback={p.closed ? "Stream closed" : "Unknown holder"} />
+      <Party label={p.closed ? "To (stream closed)" : "To"} address={p.holder} network={p.network} fallback={p.closed ? "Stream closed" : "Unknown holder"} />
       {self && <span className={s.selfNote}>Same wallet on both ends: a self-stream.</span>}
     </div>
   );
@@ -302,7 +302,7 @@ function Progress({ p, now }: { p: PublicStream; now: number }) {
         {hasCliff && <Moment label="Cliff" t={m.cliff} />}
         <Moment label={p.cancelled ? "Ended (cancelled)" : "End"} t={m.end} />
       </dl>
-      {m.pausedAt !== null && <p className={s.small}>Frozen since {dayMonthYear(m.pausedAt)}, {clock(m.pausedAt)} UTC. Resuming moves the end out by the time paused.</p>}
+      {m.pausedAt !== null && <p className={s.small}>Paused since {dayMonthYear(m.pausedAt)}, {clock(m.pausedAt)} UTC. Resuming pushes the end date back by the time paused.</p>}
     </section>
   );
 }
@@ -327,7 +327,7 @@ function Facts({ p, perDay }: { p: PublicStream; perDay: bigint }) {
     ["Rate", `${ratePerDay(perDay)} ${m.token} / day`],
     ["Deposit", u(m.deposit)],
     ["Withdrawn by the recipient", u(m.withdrawn)],
-    ["Still locked in the contract", u(locked)],
+    ["Still in the stream", u(locked)],
     ["Fee", "1% of each withdrawal"],
   ];
   return (
@@ -358,11 +358,11 @@ function History({ p }: { p: PublicStream }) {
   const u = (x: bigint) => withUnit(amt(x, "headline"), m.token);
   const rows = [...p.events].reverse();
   const what = (e: PublicEvent) => {
-    if (e.kind === "created") return `${u(e.amount ?? m.deposit)} locked · NFT minted`;
-    if (e.kind === "withdraw") return `${u(e.amount ?? 0n)}${e.fee ? ` · ${u(e.fee)} fee` : ""}${e.closes ? " · NFT burned" : ""}`;
+    if (e.kind === "created") return `${u(e.amount ?? m.deposit)} deposited · stream started`;
+    if (e.kind === "withdraw") return `${u(e.amount ?? 0n)}${e.fee ? ` · ${u(e.fee)} fee` : ""}${e.closes ? " · stream closed" : ""}`;
     if (e.kind === "cancel") return `${u(e.amount ?? 0n)} back to the sender${e.closes ? " · stream closed" : ""}`;
-    if (e.kind === "pause") return "Accrual frozen";
-    if (e.kind === "resume") return "Accrual restarted";
+    if (e.kind === "pause") return "Payments on hold";
+    if (e.kind === "resume") return "Payments restarted";
     return "Changed on chain";
   };
   return (
@@ -442,8 +442,8 @@ function ChainDown({ message, onRetry, loading }: { message: string; onRetry?: (
   return (
     <main className={`${s.main} ${s.empty}`}>
       <Mark size={72} />
-      <h1 className={s.title}>Couldn&apos;t reach the chain</h1>
-      <p className={s.emptyText}>This page reads the stream straight from Cardano, and the chain provider didn&apos;t answer. The stream itself is fine.</p>
+      <h1 className={s.title}>Couldn&apos;t load this stream</h1>
+      <p className={s.emptyText}>We couldn&apos;t reach Cardano just now. The stream itself is fine. Try again in a minute.</p>
       <p className={s.small}>{message}</p>
       {onRetry && (
         <button type="button" className={s.ctaButton} onClick={onRetry} disabled={loading} aria-busy={loading}>
@@ -463,7 +463,7 @@ export function PublicSkeleton({ network }: { network: Network }) {
         <div className={s.skelLine} />
         <div className={s.skelTitle} />
         <div className={`${tank.tank} ${s.tank}`}>
-          <span className={tank.kicker}>Reading the chain…</span>
+          <span className={tank.kicker}>Loading…</span>
         </div>
       </main>
     </div>

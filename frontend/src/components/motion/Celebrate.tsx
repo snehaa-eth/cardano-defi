@@ -20,6 +20,12 @@ export interface StreamsCreatedDetail {
   /** Other words than "Stream live": a team's stream is approved now and starts later. */
   headline?: string;
   sub?: string;
+  /** Over the tank, instead of "Locking <amount> <token>": a team's payment locks nothing. */
+  lead?: string;
+  /** The card's label and foot, instead of "Stream NFT · CIP-68" and "Held by the recipient", and its tag instead of the NFT's id. */
+  cardLabel?: string;
+  cardFoot?: string;
+  tag?: string;
 }
 
 const FILL_MS = 1600;
@@ -148,7 +154,7 @@ function Moment({ detail, onDone }: { detail: StreamsCreatedDetail; onDone: () =
       }}
     >
       <p className={s.sr} role="status" aria-live="polite">
-        {filled ? `${headline}. ${n === 1 ? "Stream NFT" : `${n} Stream NFTs`} minted${n === 1 ? `, ${nftLabel(detail.ids[0]!)}` : ""}.` : ""}
+        {filled ? (detail.cardLabel ? `${headline}. ${detail.sub ?? ""}` : `${headline}. ${n === 1 ? "Stream NFT" : `${n} Stream NFTs`} minted${n === 1 ? `, ${nftLabel(detail.ids[0]!)}` : ""}.`) : ""}
       </p>
       <div
         className={s.stage}
@@ -160,7 +166,7 @@ function Moment({ detail, onDone }: { detail: StreamsCreatedDetail; onDone: () =
           <Water level={level} fillMs={FILL_MS} fast={!filled} ease="cubic-bezier(0.45, 0, 0.35, 1)" />
           <div className={s.tankText}>
             <span className={s.pct} aria-hidden="true">
-              Locking {detail.amount} {detail.token}
+              {detail.lead ?? `Locking ${detail.amount} ${detail.token}`}
             </span>
             <span className={`${s.headline} ah-display`} aria-hidden="true">
               {headline}
@@ -175,10 +181,10 @@ function Moment({ detail, onDone }: { detail: StreamsCreatedDetail; onDone: () =
           {[...cards].reverse().map((id) => (
             <div key={id} className={s.card} aria-hidden={id !== cards[0] || undefined}>
               <div className={s.cardTop}>
-                <span className={s.cardLabel}>Stream NFT · CIP-68</span>
+                <span className={s.cardLabel}>{detail.cardLabel ?? "Stream NFT · CIP-68"}</span>
                 <span className={s.tag}>
                   <span className={s.tagNew}>#NEW</span>
-                  <span className={s.tagId}>{nftLabel(id)}</span>
+                  <span className={s.tagId}>{detail.tag ?? nftLabel(id)}</span>
                 </span>
               </div>
               <span className={s.cardAmount}>
@@ -186,7 +192,7 @@ function Moment({ detail, onDone }: { detail: StreamsCreatedDetail; onDone: () =
                 <small>{detail.token}</small>
               </span>
               <div className={s.cardFoot}>
-                <span>{n === 1 ? "Held by the recipient" : `${n} recipients`}</span>
+                <span>{detail.cardFoot ?? (n === 1 ? "Held by the recipient" : `${n} recipients`)}</span>
                 {detail.txHash && id === cards[0] && (
                   <a className={s.tx} href={txUrl(network, detail.txHash)} target="_blank" rel="noreferrer" aria-label={`Transaction ${shortHash(detail.txHash)} on the explorer`}>
                     tx {shortHash(detail.txHash)} ↗

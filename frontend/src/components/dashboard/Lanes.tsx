@@ -15,7 +15,7 @@ const METER: Record<Lane["state"], MeterMode> = { scheduled: "draft", cliff: "cl
 
 const who = (a: string) => (a ? (contactName(a) ?? shortAddress(a)) : "·");
 
-const STATE_LABEL: Partial<Record<Lane["state"], string>> = { paused: "Paused", cliff: "In cliff", scheduled: "Scheduled", done: "Done · unclaimed" };
+const STATE_LABEL: Partial<Record<Lane["state"], string>> = { paused: "Paused", cliff: "Before cliff", scheduled: "Not started", done: "Ended · ready to withdraw" };
 
 /**
  * One horizontal lane per stream: a slim track (the cliff hatched), a glowing dot at the share streamed right now,

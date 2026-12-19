@@ -66,7 +66,7 @@ export function Dashboard() {
   const faucetButton: ReactNode = faucet ? (
     <button type="button" className={me ? d.faucetQuiet : d.faucet} onClick={fct.click} disabled={fct.phase === "sending"} aria-busy={fct.phase === "sending" || undefined}>
       <span className={d.faucetDrop} aria-hidden="true" />
-      {fct.phase === "sending" || fct.phase === "want" ? (me ? "Sending…" : "Connect to claim…") : fct.phase === "sent" ? "Received ✓" : `Get ${faucetAmount} test stables`}
+      {fct.phase === "sending" || fct.phase === "want" ? (me ? "Sending…" : "Connect a wallet…") : fct.phase === "sent" ? "Received ✓" : `Get ${faucetAmount} test dollars`}
     </button>
   ) : null;
   return (
@@ -194,7 +194,7 @@ export function DashboardView({
       <div className={d.hero}>{hero}</div>
       {faucetError && (
         <p className={d.faucetError} role="alert">
-          Faucet: {faucetError}
+          Couldn't send test dollars: {faucetError}
         </p>
       )}
       <StatTiles protocol={protocol} now={t} loading={loading} networkLabel={net} />

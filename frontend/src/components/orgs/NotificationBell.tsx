@@ -14,6 +14,10 @@ const ago = (iso: string) => {
   return `${Math.floor(s / 86_400)} d ago`;
 };
 
+/** A mark per kind of notification, and what tapping it does. */
+const GLYPH: Record<string, string> = { invite: "+", sign: "✎", sent: "✓", moved: "→" };
+const GO: Record<string, string> = { invite: "Join", sign: "Approve", sent: "See it", moved: "Open the new team" };
+
 /**
  * The bell in the top bar: the connected wallet's saved notifications (invites, signatures asked for, payments sent,
  * teams moved). Shown once that wallet has signed in to Team Streams; empty and silent otherwise.
@@ -69,7 +73,11 @@ export function NotificationBell() {
           <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
           <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
         </svg>
-        {unread > 0 && <span className={o.bellCount}>{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && (
+          <span key={unread} className={o.bellCount}>
+            {unread > 9 ? "9+" : unread}
+          </span>
+        )}
       </button>
       {open && (
         <div className={o.bellMenu} role="dialog" aria-label="Notifications">
@@ -78,7 +86,7 @@ export function NotificationBell() {
             {unread > 0 && (
               <button
                 type="button"
-                className={o.tab}
+                className={o.bellMark}
                 onClick={() => {
                   setList((l) => l.map((x) => ({ ...x, read: true })));
                   void markNotificationsRead("all").catch(() => undefined);
@@ -92,8 +100,15 @@ export function NotificationBell() {
             {list.map((n) => (
               <li key={n.id}>
                 <button type="button" className={o.bellItem} data-unread={!n.read || undefined} onClick={() => go(n)}>
-                  <span>{n.text}</span>
-                  <span className={o.muted}>{ago(n.createdAt)}</span>
+                  <span className={o.bellGlyph} data-kind={n.kind} aria-hidden="true">
+                    {GLYPH[n.kind] ?? "•"}
+                  </span>
+                  <span className={o.bellBody}>
+                    <span>{n.text}</span>
+                    <span className={o.bellMeta}>
+                      {ago(n.createdAt)} · <b>{GO[n.kind] ?? "Open"} →</b>
+                    </span>
+                  </span>
                 </button>
               </li>
             ))}

@@ -42,7 +42,7 @@ export function AdminView() {
   const options: SelectOption[] = [
     ...batches.map((b) => {
       const n = mine.filter((x) => x.batch === b).length;
-      return { value: `batch:${b}`, label: "Whole payroll batch", sub: `${n} streams · one transaction`, mark: String(n), end: <Chip>Batch</Chip> };
+      return { value: `batch:${b}`, label: "Whole payroll batch", sub: `${n} streams at once`, mark: String(n), end: <Chip>Batch</Chip> };
     }),
     ...mine.map((x) => ({
       value: x.id,
@@ -86,14 +86,14 @@ export function AdminView() {
     picked.length === 0 ? "Pick a stream." :
     action === "pause" && running.length === 0 ? "Everything picked is already paused." :
     action === "resume" && paused.length === 0 ? "Nothing picked is paused." :
-    busy !== null && busy !== "admin" ? "Another transaction is on its way." : null;
+    busy !== null && busy !== "admin" ? "Another transaction is still confirming." : null;
 
   const sign = () => {
     setError(null);
     setDone(null);
     const ids = (action === "resume" ? paused : running).map((x) => x.id);
     (action === "pause" ? pause(ids) : resume(ids))
-      .then(() => setDone(`${ACTIONS.find(([k]) => k === action)![1]} confirmed on chain for ${ids.length} ${ids.length === 1 ? "stream" : "streams"}.`))
+      .then(() => setDone(`${ACTIONS.find(([k]) => k === action)![1]} confirmed for ${ids.length} ${ids.length === 1 ? "stream" : "streams"}.`))
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
 
@@ -102,26 +102,26 @@ export function AdminView() {
     if (action === "pause")
       rows = [
         ["Streams", String(running.length)],
-        ["Accrued frozen at", u(sum((x) => streamed(x, now), running))],
-                ["Unstreamed · refundable on cancel", u(sum((x) => x.deposit - streamed(x, now), running))],
+        ["Earned so far (kept)", u(sum((x) => streamed(x, now), running))],
+                ["Not yet paid · refunded if you cancel", u(sum((x) => x.deposit - streamed(x, now), running))],
       ];
     else if (action === "resume")
       rows = [
         ["Streams", String(paused.length)],
-        ["Frozen since", frozenSince !== null ? dayMonthYear(frozenSince) : "·"],
-        ["Accrued, held", u(sum((x) => streamed(x, now), paused))],
-        ["End moves out", frozenSince !== null ? `${Math.max(0, Math.round((now - frozenSince) / DAY))} days` : "·"],
+        ["Paused since", frozenSince !== null ? dayMonthYear(frozenSince) : "·"],
+        ["Earned so far", u(sum((x) => streamed(x, now), paused))],
+        ["End date moves by", frozenSince !== null ? `${Math.max(0, Math.round((now - frozenSince) / DAY))} days` : "·"],
       ];
   }
 
-  const cta = busy === "admin" ? "Sign in wallet, then wait for a block…" : `Sign ${ACTIONS.find(([k]) => k === action)![1]}`;
+  const cta = busy === "admin" ? "Waiting for your wallet…" : `Sign ${ACTIONS.find(([k]) => k === action)![1]}`;
 
   return (
     <main className={r.page}>
       <PageHead
-        kicker={`Cardano ${NETWORKS[network].label} · batch pause / resume`}
-        title="Admin"
-        sub="Pause or resume one stream or a whole payroll batch in one transaction. One stream at a time is also on its own page."
+        kicker={`Cardano ${NETWORKS[network].label}`}
+        title="Pause or resume"
+        sub="Pause or resume one stream, or a whole payroll at once."
         actions={
           <>
             <Chip tone="pink">Sender only</Chip>
@@ -148,7 +148,7 @@ export function AdminView() {
                 Connect the sender&apos;s wallet.
               </Empty>
             ) : options.length === 0 ? (
-              <Empty action={<Link href="/create">Create Stream →</Link>}>No running streams to manage.</Empty>
+              <Empty action={<Link href="/create">New stream →</Link>}>No running streams to manage.</Empty>
             ) : (
               <div className={f.form}>
                 <div className={f.field}>

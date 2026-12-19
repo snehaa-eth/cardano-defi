@@ -72,7 +72,7 @@ export function ProtocolFlowCard({ perDay, active, loading }: { perDay: bigint; 
         <span className={`${n.big} ah-display`}>{loading ? "···" : usd(perDay)}</span>
         <span className={n.unit}>/day</span>
       </div>
-      <span className={n.across}>across {loading ? "··" : plural(active, "stream")} on chain</span>
+      <span className={n.across}>across {loading ? "··" : plural(active, "stream")}</span>
       <span className={n.sec}>{loading ? "···" : <PerSecond perDay={perDay} sign="" />} every second</span>
     </section>
   );

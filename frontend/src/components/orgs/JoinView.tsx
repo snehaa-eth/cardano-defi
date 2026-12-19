@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ahead/Button";
 import r from "@/components/region/Region.module.css";
-import { Notice } from "@/components/region/Region";
 import c from "@/components/streams/Create.module.css";
 import { shortAddress } from "@/lib/format";
 import { joinOrg } from "@/lib/orgClient";
@@ -40,13 +39,16 @@ export function JoinView({ token }: { token: string }) {
       <header className={`${r.head} ${c.head}`}>
         <div className={r.headText}>
           <h1 className={`${c.h1} ah-display`}>Join a team</h1>
-          <p className={c.sub}>You were invited as an admin: you'll see its treasury and sign its proposals.</p>
+          <p className={c.sub}>You were invited as an admin. You'll see the team's money and approve its payments.</p>
         </div>
       </header>
       {!token ? (
-        <Notice>
-          This link has no invite in it. Ask the admin who sent it for a new one, or go to <Link href="/teams">your teams</Link>.
-        </Notice>
+        <section className={o.caught}>
+          <span>This link has no invite in it. Ask the admin who sent it for a new one.</span>
+          <Link href="/teams" className={o.newTeam}>
+            Your teams →
+          </Link>
+        </section>
       ) : session.keys === undefined ? null : !session.mine ? (
         <SignInCard session={session} why="Connect the wallet this invite was made for, and sign in." />
       ) : (

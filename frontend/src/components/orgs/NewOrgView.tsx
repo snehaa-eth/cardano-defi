@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import h from "@/components/dashboard/Hero.module.css";
+import { Water } from "@/components/motion/Water";
 import { Button } from "@/components/ahead/Button";
 import f from "@/components/form/Form.module.css";
 import r from "@/components/region/Region.module.css";
@@ -21,8 +23,8 @@ const STEPS = ["Details", "Admins", "Signatures", "Review"] as const;
 
 /** What a warning means, in a sentence an admin can act on. */
 export const WARNING_TEXT = {
-  ALL_REQUIRED: "Every admin must sign every action: if one key is lost, the treasury is frozen for good.",
-  SINGLE_SIGNER: "Any one admin can move everything alone: this is not a multisig in practice.",
+  ALL_REQUIRED: "Every admin must approve every payment. If one admin loses their wallet, the team's money is stuck for good.",
+  SINGLE_SIGNER: "Any one admin can move all the money alone. There is no real group approval.",
 } as const;
 
 /**
@@ -66,7 +68,7 @@ export function NewOrgView() {
 
   const problem = [
     !name.trim() ? "Give the team a name." : new TextEncoder().encode(name).length > MAX_ORG_NAME ? `Keep the name under ${MAX_ORG_NAME} bytes.` : profileProblem(profile),
-    keyProblems.find((p) => p) ?? (duplicate ? "An admin appears twice." : !admins.some((a) => a.address === me) ? "Include your own wallet: you sign the first proposals." : null),
+    keyProblems.find((p) => p) ?? (duplicate ? "An admin appears twice." : !admins.some((a) => a.address === me) ? "Include your own wallet: you'll make the first proposals." : null),
     m < 1 || m > n ? `Pick between 1 and ${n} signatures.` : warn.length > 0 && !ack ? "Confirm the warning above to go on." : null,
     null,
   ];
@@ -95,7 +97,7 @@ export function NewOrgView() {
             New team · Cardano {NETWORKS[network].label}
           </span>
           <h1 className={`${c.h1} ah-display`}>Create a team</h1>
-          <p className={c.sub}>A treasury that pays only when enough of its admins sign. Creating it is free: nothing goes on chain until you fund it.</p>
+          <p className={c.sub}>A shared wallet that pays only when enough admins approve. Creating it is free: nothing happens on Cardano until you add funds.</p>
         </div>
       </header>
 
@@ -128,18 +130,20 @@ export function NewOrgView() {
               );
             })}
           </div>
-          <Link href={`/teams/${made.org.id}`}>Open the treasury →</Link>
+          <Link href={`/teams/${made.org.id}`}>Open the team →</Link>
         </section>
       ) : (
         <section className={c.card}>
-          <div className={o.steps} aria-label="Steps">
+          <ol className={o.stepper} aria-label="Steps">
             {STEPS.map((s, i) => (
-              <span key={s} className={`${o.step} ${i === step ? o.stepOn : ""}`}>
-                {i + 1}. {s}
-                {i < STEPS.length - 1 ? " ·" : ""}
-              </span>
+              <li key={s} className={o.stepItem} data-state={i < step ? "done" : i === step ? "on" : "todo"} aria-current={i === step ? "step" : undefined}>
+                <button type="button" className={o.stepDot} disabled={i >= step} onClick={() => setStep(i)} aria-label={`${s}${i < step ? ", done: go back" : ""}`}>
+                  {i < step ? "✓" : i + 1}
+                </button>
+                <span className={o.stepLabel}>{s}</span>
+              </li>
             ))}
-          </div>
+          </ol>
 
           {step === 0 && (
             <>
@@ -154,7 +158,7 @@ export function NewOrgView() {
           {step === 1 && (
             <div className={c.field}>
               <span className="ah-label">
-                Admins · {MIN_ADMINS} to {MAX_ADMINS} wallet addresses, each a key (not a script)
+                Admins · {MIN_ADMINS} to {MAX_ADMINS} wallets
               </span>
               {admins.map((a, i) => (
                 <div key={i} className={o.adminRow}>
@@ -186,7 +190,28 @@ export function NewOrgView() {
 
           {step === 2 && (
             <div className={c.field}>
-              <span className="ah-label">Signatures each action needs, of {n}</span>
+              <span className="ah-label">Approvals each payment needs</span>
+              <div className={o.pickFaces} role="group" aria-label={`${m} of ${n} approve each payment. Tap a face to change it.`}>
+                {admins.map((a, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`${o.pickFace} ${i < m ? o.pickFaceOn : ""}`}
+                    style={{ "--i": i } as CSSProperties}
+                    aria-pressed={i < m}
+                    aria-label={`${i + 1} of ${n}`}
+                    onClick={() => (setThreshold(i + 1), setAck(false))}
+                  >
+                    {i < m ? "✓" : (a.label || "·").slice(0, 1).toUpperCase()}
+                  </button>
+                ))}
+                <span className={o.pickText}>
+                  <b>
+                    {m} of {n}
+                  </b>{" "}
+                  approve each payment
+                </span>
+              </div>
               <div className={o.threshold} role="group" aria-label="Threshold">
                 {Array.from({ length: n }, (_, i) => i + 1).map((k) => (
                   <Button key={k} size="small" kind={m === k ? "ticket" : "outline"} aria-pressed={m === k} onClick={() => (setThreshold(k), setAck(false))}>
@@ -195,7 +220,7 @@ export function NewOrgView() {
                   </Button>
                 ))}
               </div>
-              <p className={o.muted}>A majority keeps the treasury safe if a key is stolen, and usable if one is lost.</p>
+              <p className={o.muted}>A majority keeps the money safe if one wallet is stolen, and usable if one is lost.</p>
               {warn.map((w) => (
                 <p key={w} className={o.warn}>
                   {WARNING_TEXT[w]}
@@ -209,6 +234,31 @@ export function NewOrgView() {
             </div>
           )}
 
+          {step === 3 && preview && (
+            <div className={`${h.tank} ${o.miniTank} ${o.previewTank}`} aria-hidden="true">
+              <span className={o.miniText}>
+                <span className={o.miniTop}>
+                  <TeamLogo name={name} logo={profile.logo} size={36} />
+                  <span className={o.miniName}>{name.trim()}</span>
+                  <span className={o.miniM}>
+                    {m}/{n}
+                  </span>
+                </span>
+                <span className={`${o.miniFigure} ah-display`}>$0.00</span>
+                <span className={o.miniFoot}>
+                  <span className={o.tankFaces}>
+                    {admins.map((a, i) => (
+                      <span key={i} className={`${o.tankFace} ${o.tankFaceOn}`} style={{ "--i": i } as CSSProperties}>
+                        {(a.label || "·").slice(0, 1).toUpperCase()}
+                      </span>
+                    ))}
+                  </span>
+                  <span className={o.miniCalm}>Add funds once it&apos;s made</span>
+                </span>
+              </span>
+              <Water level={9} bubbles={false} />
+            </div>
+          )}
           {step === 3 && preview && (
             <dl className={c.rows}>
               <div className={c.row}>
@@ -247,7 +297,7 @@ export function NewOrgView() {
                 </div>
               ))}
               <div className={`${c.row} ${c.rowTotal}`}>
-                <dt>Treasury address</dt>
+                <dt>Team wallet address</dt>
                 <dd className={o.mono}>{preview.address}</dd>
               </div>
             </dl>

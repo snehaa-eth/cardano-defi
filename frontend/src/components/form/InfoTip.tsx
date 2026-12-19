@@ -59,8 +59,8 @@ export function CliffInfo() {
   return (
     <>
       <strong className={t.title}>What&apos;s a cliff?</strong>
-      A waiting period at the start. The stream earns from its start date, but nothing can be withdrawn until the cliff
-      ends; then everything earned so far unlocks at once, and the rest keeps flowing every second.
+      A waiting period at the start. The stream earns from day one, but nothing can be withdrawn until the cliff ends.
+      Then everything earned so far unlocks at once.
       <span className={t.example}>
         3,000 over 30 days with a 7-day cliff: nothing for 6 days, 700 unlocks on day 7, then 100 a day.
       </span>

@@ -12,11 +12,12 @@ type Waiting = Awaited<ReturnType<typeof waitingForMe>>;
  * minute; empty when no wallet is signed in to Team Streams or the database is off, so it never gets in the way.
  */
 export function useNeedsYou(): Waiting {
-  const { network } = useStore();
+  const { network, me } = useStore();
   const pathname = usePathname();
   const [list, setList] = useState<Waiting>([]);
   useEffect(() => {
-    if (network === "mainnet") return setList([]);
+    setList([]);
+    if (network === "mainnet" || !me) return;
     let live = true;
     // Proposals to sign, and teams to join: both wait for this person.
     const read = () =>
@@ -31,6 +32,6 @@ export function useNeedsYou(): Waiting {
       clearInterval(t);
       window.removeEventListener("hf:teams", read);
     };
-  }, [network, pathname]);
+  }, [network, pathname, me]);
   return list;
 }

@@ -360,7 +360,9 @@
 }
 @media (max-width: 520px) {
   .crumbs { max-width: 100%; }
-  .topActions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+  /* One row on phones: the switch is an avatar, the faucet a short pill, the wallet chip shrinks. */
+  .topActions { position: relative; width: 100%; justify-content: flex-end; flex-wrap: nowrap; gap: 8px; min-width: 0; }
+  .topActions > :last-child { min-width: 0; flex: 0 1 auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

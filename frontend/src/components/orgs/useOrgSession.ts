@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { OrgApiError, provenKeys, setActingKey, signIn, signOut, type ProvenKey } from "@/lib/orgClient";
 import { useStore } from "@/lib/store";
 
+/** Fired on window when this browser signs in or out of Team Streams. */
+const SESSION_EVENT = "hf:org-session";
+
 export type OrgSession = {
   /** The keys this browser has proven (undefined while reading, null when org features are off: no database). */
   keys: ProvenKey[] | null | undefined;
@@ -29,6 +32,14 @@ export function useOrgSession(): OrgSession {
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Every copy of this hook (the page, the invite popup, the bell) follows a sign-in or sign-out made in any of them.
+  const [epoch, setEpoch] = useState(0);
+  useEffect(() => {
+    const bump = () => setEpoch((n) => n + 1);
+    window.addEventListener(SESSION_EVENT, bump);
+    return () => window.removeEventListener(SESSION_EVENT, bump);
+  }, []);
+
   useEffect(() => {
     let live = true;
     provenKeys()
@@ -43,7 +54,7 @@ export function useOrgSession(): OrgSession {
     return () => {
       live = false;
     };
-  }, []);
+  }, [epoch]);
 
   const tools = wallet ? walletTools() : null;
   // With no wallet connected (yet: wallets reconnect after a reload), the session's first key, to look; signing still
@@ -59,6 +70,8 @@ export function useOrgSession(): OrgSession {
     setSigningIn(true);
     try {
       setKeys(await signIn(t.address, t.signData));
+      window.dispatchEvent(new Event(SESSION_EVENT));
+      window.dispatchEvent(new Event("hf:teams"));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -69,6 +82,8 @@ export function useOrgSession(): OrgSession {
   const doSignOut = useCallback(async () => {
     await signOut().catch(() => undefined);
     setKeys([]);
+    window.dispatchEvent(new Event(SESSION_EVENT));
+    window.dispatchEvent(new Event("hf:teams"));
   }, []);
 
   return { keys, mine, off, signingIn, error, signIn: doSignIn, signOut: doSignOut };

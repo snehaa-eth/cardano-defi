@@ -9,7 +9,7 @@ import { ConnectControl } from "./ConnectControl";
 import { FaucetButton } from "./FaucetButton";
 import { WorkspaceSwitch } from "@/components/orgs/WorkspaceSwitch";
 
-const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "New stream", templates: "Templates", payroll: "Payroll", split: "Split Streams", admin: "Admin", claim: "Claim", calendar: "Calendar", nft: "NFT", teams: "Team Streams", new: "New", join: "Join" };
+const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "New stream", templates: "Templates", payroll: "Payroll", split: "Split payment", admin: "Pause or resume", claim: "Withdraw", calendar: "Calendar", nft: "NFT", teams: "Teams", new: "New", join: "Join" };
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 

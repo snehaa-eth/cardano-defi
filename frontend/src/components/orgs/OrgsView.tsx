@@ -7,7 +7,12 @@ import h from "@/components/dashboard/Hero.module.css";
 import { Water } from "@/components/motion/Water";
 import { Button } from "@/components/ahead/Button";
 import r from "@/components/region/Region.module.css";
-import { Empty, Notice } from "@/components/region/Region";
+import { Notice } from "@/components/region/Region";
+import { useCountUp } from "@/components/motion/hooks";
+import { tokens } from "@/components/motion/Ticker";
+import { TOKEN_INFO, type Token } from "@/lib/tokens";
+import { treasuryBalances } from "./NewStreamForm";
+import { useNeedsYou } from "./useNeedsYou";
 import c from "@/components/streams/Create.module.css";
 import { shortAddress } from "@/lib/format";
 import { NETWORKS } from "@/lib/networks";
@@ -89,65 +94,140 @@ export function OrgsView() {
     };
   }, [network, session.keys, session.mine?.keyHash]);
 
+  const needs = useNeedsYou();
+  const hasTeams = Boolean(orgs && orgs.length > 0);
+  const signedIn = network !== "mainnet" && session.keys !== undefined && Boolean(session.mine);
+
   return (
     <main className={`${r.page} ${c.page}`}>
-      <TeamsBanner />
+      {hasTeams && signedIn ? (
+        <header className={o.listHead}>
+          <div>
+            <h1 className={`${c.h1} ah-display`}>Teams</h1>
+            <p className={o.muted}>
+              {NETWORKS[network].label} · signed in as {shortAddress(session.mine!.address)} ·{" "}
+              <button type="button" className={o.textBtn} onClick={() => void session.signOut()}>
+                Sign out
+              </button>
+            </p>
+          </div>
+          <Link href="/teams/new" className={o.newTeam}>
+            <span aria-hidden="true">+</span> New team
+          </Link>
+        </header>
+      ) : (
+        <TeamsBanner />
+      )}
 
-      {network === "mainnet" ? null : session.keys === undefined ? null : !session.mine ? (
+      {network === "mainnet" ? null : session.keys === undefined ? (
+        <div className={o.list} aria-label="Reading your teams">
+          <span className={o.cardSkeleton} />
+          <span className={o.cardSkeleton} />
+        </div>
+      ) : !session.mine ? (
         <SignInCard session={session} why="Teams are tied to admin keys, so the app needs to know which key is yours." />
       ) : (
         <>
-          <p className={o.muted}>
-            Signed in as {shortAddress(session.mine.address)}
-            {session.keys && session.keys.length > 1 ? ` and ${session.keys.length - 1} other key${session.keys.length > 2 ? "s" : ""}` : ""} ·{" "}
-            <button type="button" className={o.tab} onClick={() => void session.signOut()}>
-              Sign out
-            </button>
-          </p>
           {error && <p className={o.error}>{error}</p>}
-          {invites.map((inv) => {
-            // Only the invited wallet can join: switch to it if another one is connected.
-            return (
-              <section key={inv.orgId} className={o.inviteCard} aria-label={`Invite to ${inv.name}`}>
-                <span>
-                  <b>You&apos;re invited to {inv.name}</b>
-                  <br />
-                  {inv.invitedBy ? `${inv.invitedBy} added you as an admin` : "You were added as an admin"} · {inv.threshold} of {inv.admins} sign each payment
-                </span>
-                <Button glyph="→" busy={joining === inv.orgId} disabled={joining !== null} onClick={() => void join(inv.orgId)}>
-                  Join
-                </Button>
-              </section>
-            );
-          })}
-          {orgs?.length === 0 && (
-            <Empty action={<Link href="/teams/new">Create one →</Link>}>
-              No teams on {NETWORKS[network].label} yet. Create one, or open an invite link an admin sent you.
-            </Empty>
+          {invites.map((inv) => (
+            <section key={inv.orgId} className={o.inviteCard} aria-label={`Invite to ${inv.name}`}>
+              <span>
+                <span className={o.kickerDark}>Invited</span>
+                <br />
+                <b>{inv.name}</b>
+                <br />
+                {inv.invitedBy ? `${inv.invitedBy} added you` : "You were added"} · {inv.threshold} of {inv.admins} approve each payment
+              </span>
+              <Button glyph="→" busy={joining === inv.orgId} disabled={joining !== null} onClick={() => void join(inv.orgId)}>
+                Join
+              </Button>
+            </section>
+          ))}
+          {orgs === null && (
+            <div className={o.list} aria-label="Reading your teams">
+              <span className={o.cardSkeleton} />
+              <span className={o.cardSkeleton} />
+            </div>
           )}
-          {orgs && orgs.length > 0 && (
+          {orgs?.length === 0 && invites.length === 0 && (
+            <section className={o.caught}>
+              <span>No teams on {NETWORKS[network].label} yet. Make one, or open the invite link an admin sent you.</span>
+              <Link href="/teams/new" className={o.newTeam}>
+                <span aria-hidden="true">+</span> Create a team
+              </Link>
+            </section>
+          )}
+          {hasTeams && (
             <div className={o.list}>
-              {orgs.map((org) => (
-                <Link key={org.id} href={`/teams/${org.id}`} className={o.orgCard}>
-                  <span className={o.logoRow}>
-                    <TeamLogo name={org.name} logo={org.logo} />
-                    <span className={o.orgName}>{org.name}</span>
-                  </span>
-                  {org.description && <span className={o.orgDesc}>{org.description}</span>}
-                  <span className={o.chip}>
-                    {org.movedTo ? "Moved to a new treasury" : `${org.threshold} of ${org.admins.length} admins sign`}
-                  </span>
-                  <span className={o.mono}>{shortAddress(org.address)}</span>
-                  <span className={o.muted}>
-                    {org.admins.filter((a) => a.joined).length} of {org.admins.length} admins joined
-                  </span>
-                </Link>
+              {orgs!.map((org, i) => (
+                <TeamCard key={org.id} org={org} index={i} waiting={needs.filter((n) => n.orgId === org.id && n.proposalId).length} />
               ))}
+              <Link href="/teams/new" className={o.addCard}>
+                <span className={o.addPlus} aria-hidden="true">
+                  +
+                </span>
+                New team
+              </Link>
             </div>
           )}
         </>
       )}
     </main>
+  );
+}
+
+/** What a team's treasury holds in stablecoins (null while it is read), through the chain proxy. */
+function useStableBalance(org: OrgView): bigint | null {
+  const [v, setV] = useState<bigint | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/chain/${org.network}/addresses/${org.address}`, { cache: "no-store" })
+      .then(async (res) => (res.status === 404 ? { amount: [] } : res.ok ? ((await res.json()) as { amount?: { unit: string; quantity: string }[] }) : null))
+      .then((body) => {
+        if (!live || !body) return;
+        const list = (body.amount ?? []).map((a) => [a.unit, BigInt(a.quantity)] as [string, bigint]);
+        const held = treasuryBalances(list, org.network);
+        setV(held ? (Object.entries(held) as [Token, bigint][]).filter(([t]) => TOKEN_INFO[t].stable).reduce((t, [, q]) => t + q, 0n) : 0n);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [org.address, org.network]);
+  return v;
+}
+
+/** A team as a small tank: its name, what it holds, its admins as faces, and how many proposals wait for you. */
+function TeamCard({ org, index, waiting }: { org: OrgView; index: number; waiting: number }) {
+  const stable = useStableBalance(org);
+  const shown = useCountUp(stable === null ? 0 : tokens(stable), 900);
+  const joined = org.admins.filter((a) => a.joined).length;
+  return (
+    <Link href={`/teams/${org.id}`} className={`${h.tank} ${o.miniTank}`} style={{ "--i": index } as CSSProperties} aria-label={`${org.name}: ${waiting ? `${waiting} waiting for you` : "nothing waiting"}`}>
+      <span className={o.miniText}>
+        <span className={o.miniTop}>
+          <TeamLogo name={org.name} logo={org.logo} size={36} />
+          <span className={o.miniName}>{org.name}</span>
+          <span className={o.miniM}>
+            {org.threshold}/{org.admins.length}
+          </span>
+        </span>
+        <span className={`${o.miniFigure} ah-display`}>{stable === null ? "···" : `$${shown.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</span>
+        <span className={o.miniFoot}>
+          <span className={o.tankFaces}>
+            {org.admins.map((a, i) => (
+              <span key={a.keyHash} className={`${o.tankFace} ${a.joined ? o.tankFaceOn : ""}`} style={{ "--i": i } as CSSProperties}>
+                {(a.label || "·").slice(0, 1).toUpperCase()}
+              </span>
+            ))}
+          </span>
+          <span className={waiting ? o.miniWait : o.miniCalm}>
+            {org.movedTo ? "Moved" : waiting ? `● ${waiting} need${waiting === 1 ? "s" : ""} you` : joined < org.admins.length ? `${org.admins.length - joined} invited` : "All caught up"}
+          </span>
+        </span>
+      </span>
+      <Water level={9} bubbles={false} />
+    </Link>
   );
 }
 
@@ -169,8 +249,8 @@ function TeamsBanner() {
         </span>
         {testnet ? (
           <>
-            <h1 className={o.figure}>Pay people via Multisig.</h1>
-            <p className={h.note}>A shared treasury that streams payments. Money moves only when enough of you approve.</p>
+            <h1 className={o.figure}>Pay people as a team.</h1>
+            <p className={h.note}>A shared wallet that streams payments. Money moves only when enough of you approve.</p>
           </>
         ) : (
           <h1 className={o.figure}>Team Streams are on the test networks for now.</h1>
@@ -180,7 +260,7 @@ function TeamsBanner() {
       {testnet && (
         <div className={h.surface}>
           {me ? (
-            <Link href="/teams/new" className={h.claim}>
+            <Link href="/teams/new" className={`${h.claim} ${o.floatBtn}`}>
               New team
               <span className={h.claimArrow} aria-hidden="true">
                 <span className="ah-glyph">→</span>

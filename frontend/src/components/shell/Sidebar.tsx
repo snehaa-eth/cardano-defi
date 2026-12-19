@@ -27,12 +27,12 @@ const I = (d: ReactNode) => (
 const NAV: { href: string; label: string; short?: string; /** Not in the phone's tab bar: reached from New stream there. */ wide?: boolean; also?: string[]; icon: ReactNode }[][] = [
   [
     { href: "/dashboard", label: "Dashboard", short: "Home", icon: I(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11h14V9" /></>) },
-    { href: "/claim", label: "Claim", icon: I(<><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>) },
+    { href: "/claim", label: "Withdraw", icon: I(<><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>) },
     { href: "/create", label: "New stream", short: "Create", also: ["/templates"], icon: I(<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>) },
-    { href: "/split", label: "Split Streams", short: "Split", wide: true, icon: I(<><path d="M4 12h6" /><path d="M10 12c3 0 4-6 8-6h2" /><path d="M10 12c3 0 4 6 8 6h2" /><path d="M10 12h10" /></>) },
+    { href: "/split", label: "Split payment", short: "Split", wide: true, icon: I(<><path d="M4 12h6" /><path d="M10 12c3 0 4-6 8-6h2" /><path d="M10 12c3 0 4 6 8 6h2" /><path d="M10 12h10" /></>) },
     { href: "/payroll", label: "Payroll", wide: true, icon: I(<><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14c2 .8 3 3 3 6" /></>) },
     { href: "/streams", label: "Streams", also: ["/calendar", "/admin"], icon: I(<><path d="M3 8c3-3 6 3 9 0s6 3 9 0" /><path d="M3 14c3-3 6 3 9 0s6 3 9 0" /></>) },
-    { href: "/teams", label: "Team Streams", short: "Teams", icon: I(<><rect x="4" y="9" width="16" height="11" rx="2" /><path d="M9 9V6a3 3 0 0 1 6 0v3" /><path d="m9.5 14.5 2 2 3.5-3.5" /></>) },
+    { href: "/teams", label: "Teams", short: "Teams", icon: I(<><rect x="4" y="9" width="16" height="11" rx="2" /><path d="M9 9V6a3 3 0 0 1 6 0v3" /><path d="m9.5 14.5 2 2 3.5-3.5" /></>) },
   ],
 ];
 

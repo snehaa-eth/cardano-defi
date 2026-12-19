@@ -16,9 +16,9 @@ const MAX = 4;
 type Toast = LastTx & { leaving?: boolean };
 
 const TEXT: Record<LastTx["state"], { title: string; note: string }> = {
-  pending: { title: "Submitted", note: "Waiting for a block…" },
-  confirmed: { title: "Confirmed on chain", note: "Settled in a block." },
-  timeout: { title: "Not seen on chain yet", note: "It may still land. Check the explorer." },
+  pending: { title: "Sent", note: "Confirming. This usually takes under a minute." },
+  confirmed: { title: "Confirmed", note: "All done." },
+  timeout: { title: "Not confirmed yet", note: "It may still go through. Check the explorer link." },
 };
 
 /**

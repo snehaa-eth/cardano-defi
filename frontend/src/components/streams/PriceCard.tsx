@@ -195,10 +195,10 @@ export function PriceCard({ stream: m, view = "viewer" }: { stream: Stream; view
       {view === "holder" && (
         <div className={p.actions}>
           <button type="button" className={p.pill} disabled>
-            List for sale <span className={p.tag}>v2</span>
+            List for sale <span className={p.tag}>Later</span>
           </button>
           <Tip id={`${ids}-v2`} label="About selling your stream" mark="i" up>
-            Your Stream NFT is the right to the rest of this stream — v2 lets you sell it or borrow against it.
+            Your Stream NFT is the right to the rest of this stream. Selling it or borrowing against it is planned for a later version.
           </Tip>
         </div>
       )}

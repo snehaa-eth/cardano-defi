@@ -1,7 +1,8 @@
 "use client";
 
+import { ErrorToast } from "@/components/shell/ErrorToast";
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, useCallback } from "react";
 import { Button } from "@/components/ahead/Button";
 import { Chip, TokenChip } from "@/components/ahead/Chip";
 import { TokenIcon } from "@/components/ahead/TokenIcon";
@@ -78,6 +79,7 @@ export function ClaimView() {
   const { ready, streams, me, busy, withdrawAll, openWallet, lastTx, network, wallet, walletNetwork, balances } = useStore();
   const now = useNow(1000);
   const [error, setError] = useState<string | null>(null);
+  const clearError = useCallback(() => setError(null), []);
   const [submitted, setSubmitted] = useState(false);
 
   // The pour: once this page's withdrawal is confirmed, the tank drains and droplets run to the wallet figure.
@@ -96,10 +98,13 @@ export function ClaimView() {
     const wallet = walletRef.current?.getBoundingClientRect();
     setDraining(true);
     if (!reduced && hero && wallet) setPour({ from: hero, to: wallet });
-    const t = window.setTimeout(() => {
-      setPour(null);
-      setDraining(false);
-    }, reduced ? 0 : POUR_MS + 400);
+    const t = window.setTimeout(
+      () => {
+        setPour(null);
+        setDraining(false);
+      },
+      reduced ? 0 : POUR_MS + 400,
+    );
     return () => clearTimeout(t);
   }, [confirmedHash]);
 
@@ -190,9 +195,7 @@ export function ClaimView() {
       <div className={c.heroRow}>
         <section ref={heroRef} className={`${c.hero} ${draining ? c.draining : ""}`} aria-label="Ready to withdraw" aria-live="off">
           <Water level={level} fillMs={draining ? POUR_MS : 1200} fast={draining} />
-          <span className={c.kicker}>
-            Ready to withdraw · {sum.claimable.length === 0 ? "nothing yet" : `from ${plural(sum.claimable.length, "stream")}`}
-          </span>
+          <span className={c.kicker}>Ready to withdraw · {sum.claimable.length === 0 ? "nothing yet" : `from ${plural(sum.claimable.length, "stream")}`}</span>
           {sum.totals.length === 0 ? (
             <div className={c.line}>
               <span className={`${c.big} ah-display`}>0.00</span>
@@ -247,8 +250,8 @@ export function ClaimView() {
                   ) : (
                     <>Next to start streaming: </>
                   )}
-                  <Link href={`/streams/${unlock.stream.id}`}>{unlock.stream.name}</Link> on <b>{weekdayDayMonth(unlock.at)}</b> at {clock(unlock.at)} UTC,
-                  in {countdown(unlock.at - now)}.
+                  <Link href={`/streams/${unlock.stream.id}`}>{unlock.stream.name}</Link> on <b>{weekdayDayMonth(unlock.at)}</b> at {clock(unlock.at)} UTC, in{" "}
+                  {countdown(unlock.at - now)}.
                 </>
               ) : sum.paused.length > 0 ? (
                 <>The sender paused your streams, and nothing is waiting. Payments restart when they resume.</>
@@ -266,12 +269,12 @@ export function ClaimView() {
             <p className={c.fine}>
               {sum.more > 0 && (
                 <>
-                  One withdrawal covers up to {WITHDRAW_MAX} streams. This one takes the {sum.batch.length} largest ({totalsText(sum.batchTotals)} before the fee). Withdraw again for the
-                  other {sum.more}.{" "}
+                  One withdrawal covers up to {WITHDRAW_MAX} streams. This one takes the {sum.batch.length} largest ({totalsText(sum.batchTotals)} before the
+                  fee). Withdraw again for the other {sum.more}.{" "}
                 </>
               )}
-              You get what was earned up to about a minute ago, so it&apos;s a little less than the live number. Your wallet also pays a small
-              network fee in test ada.
+              You get what was earned up to about a minute ago, so it&apos;s a little less than the live number. Your wallet also pays a small network fee in
+              test ada.
             </p>
           )}
           {wrongNet && walletNetwork && (
@@ -282,11 +285,7 @@ export function ClaimView() {
         </section>
       </div>
 
-      {error && (
-        <div className={c.card}>
-          <Notice>{error}</Notice>
-        </div>
-      )}
+      <ErrorToast error={error} clear={clearError} />
 
       {myTx && (
         <div className={c.card} data-tone={myTx.state === "confirmed" ? "ok" : "info"} role="status">
@@ -305,8 +304,8 @@ export function ClaimView() {
         <div className={c.card} aria-label="Paused streams">
           <span className={c.pausedSwatch} aria-hidden="true" />
           <p>
-            {plural(sum.paused.length, "stream")} {sum.paused.length === 1 ? "is" : "are"} paused by the sender. Nothing more is earned until they resume. What you earned
-            before the pause is still yours, and is counted above.
+            {plural(sum.paused.length, "stream")} {sum.paused.length === 1 ? "is" : "are"} paused by the sender. Nothing more is earned until they resume. What
+            you earned before the pause is still yours, and is counted above.
           </p>
         </div>
       )}

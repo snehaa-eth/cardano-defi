@@ -1,7 +1,8 @@
 "use client";
 
+import { ErrorToast } from "@/components/shell/ErrorToast";
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useState, useCallback } from "react";
 import { Button } from "@/components/ahead/Button";
 import btn from "@/components/ahead/Button.module.css";
 import { Chip, TokenChip } from "@/components/ahead/Chip";
@@ -43,8 +44,8 @@ export function StreamDetail({ id }: { id: string }) {
         </Suspense>
         <Panel title="Stream not found">
           <Empty action={<Link href="/streams">My streams →</Link>}>
-            This wallet can&apos;t see stream {nftLabel(id)} on this network. Only its sender, its recipient and the admins of
-            the team that sent it can see it. Check the connected wallet and the network.
+            This wallet can&apos;t see stream {nftLabel(id)} on this network. Only its sender, its recipient and the admins of the team that sent it can see it.
+            Check the connected wallet and the network.
           </Empty>
         </Panel>
       </main>
@@ -156,6 +157,7 @@ function Actions({ m }: { m: Stream }) {
   const now = useNow(250);
   const [modal, setModal] = useState<"withdraw" | "cancel" | "pause" | "resume" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const clearError = useCallback(() => setError(null), []);
   if (now === null) return null;
   // Permissions by `roles`: a stream to your own wallet makes you both sender and recipient.
   const can = roles(m, me);
@@ -178,16 +180,21 @@ function Actions({ m }: { m: Stream }) {
     );
   }
 
-  const withdrawLabel =
-    !can.recipient ? "Withdraw (recipient only)" :
-    isBusy ? "Confirming…" :
-    free > 0n ? `Withdraw ${withUnit(amt(free, "headline"), m.token)}` :
-    st === "cliff" ? "Waiting for cliff" :
-    st === "paused" ? "Paused" : "Nothing to withdraw";
+  const withdrawLabel = !can.recipient
+    ? "Withdraw (recipient only)"
+    : isBusy
+      ? "Confirming…"
+      : free > 0n
+        ? `Withdraw ${withUnit(amt(free, "headline"), m.token)}`
+        : st === "cliff"
+          ? "Waiting for cliff"
+          : st === "paused"
+            ? "Paused"
+            : "Nothing to withdraw";
 
   return (
     <>
-      {error && <Notice>{error}</Notice>}
+      <ErrorToast error={error} clear={clearError} />
       {m.team ? (
         // The team's treasury is the sender: pause, resume and cancel are proposals its admins sign.
         <Link href={`/teams/${m.team.id}?tab=Streams`} className={`${btn.button} ${btn.outline} ${s.linkButton}`}>
@@ -195,17 +202,25 @@ function Actions({ m }: { m: Stream }) {
         </Link>
       ) : (
         <>
-      <Button
-        kind="outline"
-        busy={busy === "admin" && can.sender}
-        disabled={!can.sender || ended || busy !== null}
-        onClick={() => setModal(m.pausedAt !== null ? "resume" : "pause")}
-      >
-        {!can.sender ? (m.senderScript ? "Pause · team only" : "Pause · sender only") : busy === "admin" ? "Confirming…" : m.pausedAt !== null ? "Resume" : "Pause"}
-      </Button>
-      <Button kind="outline" disabled={!can.sender || ended || busy !== null} onClick={() => setModal("cancel")}>
-        {!can.sender ? (m.senderScript ? "Cancel · team only" : "Cancel · sender only") : "Cancel"}
-      </Button>
+          <Button
+            kind="outline"
+            busy={busy === "admin" && can.sender}
+            disabled={!can.sender || ended || busy !== null}
+            onClick={() => setModal(m.pausedAt !== null ? "resume" : "pause")}
+          >
+            {!can.sender
+              ? m.senderScript
+                ? "Pause · team only"
+                : "Pause · sender only"
+              : busy === "admin"
+                ? "Confirming…"
+                : m.pausedAt !== null
+                  ? "Resume"
+                  : "Pause"}
+          </Button>
+          <Button kind="outline" disabled={!can.sender || ended || busy !== null} onClick={() => setModal("cancel")}>
+            {!can.sender ? (m.senderScript ? "Cancel · team only" : "Cancel · sender only") : "Cancel"}
+          </Button>
         </>
       )}
       <Button glyph="→" busy={isBusy && can.recipient} disabled={!can.recipient || free <= 0n || busy !== null} onClick={() => setModal("withdraw")}>
@@ -222,8 +237,8 @@ function Actions({ m }: { m: Stream }) {
             ]}
           />
           <p className={ms.note}>
-            {locked(m) - free > 0n ? `${u(locked(m) - free)} keeps streaming.` : "This is the last withdrawal, so the stream closes and its NFT is removed."} You
-            get what was earned up to about a minute ago.
+            {locked(m) - free > 0n ? `${u(locked(m) - free)} keeps streaming.` : "This is the last withdrawal, so the stream closes and its NFT is removed."}{" "}
+            You get what was earned up to about a minute ago.
           </p>
           <div className={ms.actions}>
             <Button kind="outline" size="small" onClick={() => setModal(null)}>
@@ -245,8 +260,7 @@ function Actions({ m }: { m: Stream }) {
             ]}
           />
           <p className={ms.note}>
-            Payments stop now. The recipient keeps what they&apos;ve earned. When you resume, the end date moves back by the time
-            paused.
+            Payments stop now. The recipient keeps what they&apos;ve earned. When you resume, the end date moves back by the time paused.
           </p>
           <div className={ms.actions}>
             <Button kind="outline" size="small" onClick={() => setModal(null)}>
@@ -268,9 +282,7 @@ function Actions({ m }: { m: Stream }) {
               ["End date moves by", m.pausedAt !== null ? `${Math.max(0, Math.round((now - m.pausedAt) / DAY))} days` : "·"],
             ]}
           />
-          <p className={ms.note}>
-            Payments restart at the same rate. The end date moves back by the time paused.
-          </p>
+          <p className={ms.note}>Payments restart at the same rate. The end date moves back by the time paused.</p>
           <div className={ms.actions}>
             <Button kind="outline" size="small" onClick={() => setModal(null)}>
               Not now
@@ -291,8 +303,8 @@ function Actions({ m }: { m: Stream }) {
             ]}
           />
           <p className={ms.note}>
-            The stream stops. The recipient can still withdraw what they earned (1% fee then), and the rest comes back to
-            you. Figures can shift by up to two minutes of payments, depending on when it confirms.
+            The stream stops. The recipient can still withdraw what they earned (1% fee then), and the rest comes back to you. Figures can shift by up to two
+            minutes of payments, depending on when it confirms.
           </p>
           <div className={ms.actions}>
             <Button kind="outline" size="small" onClick={() => setModal(null)}>

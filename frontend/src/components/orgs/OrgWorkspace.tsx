@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorToast } from "@/components/shell/ErrorToast";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -283,6 +284,7 @@ export function OrgWorkspace({ id }: { id: string }) {
   const [composing, setComposing] = useState(askedTab === "New stream");
   const [modal, setModal] = useState<"send" | "fund" | "admins" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const clearError = useCallback(() => setError(null), []);
   const [now, setNow] = useState(() => Date.now());
   const clock = useNow(1000);
   const [review, setReview] = useState<{ built: Built; rebuild?: string } | null>(null);
@@ -495,7 +497,7 @@ export function OrgWorkspace({ id }: { id: string }) {
           This team took over from <Link href={`/teams/${org.movedFrom}`}>its earlier team wallet</Link> when its admins changed.
         </p>
       )}
-      {error && <Notice>{error}</Notice>}
+      <ErrorToast error={error} clear={clearError} />
       {org && wrongNetwork && <Notice>This team is on {NETWORKS[org.network].label}: switch the app (and your wallet) to it to build or sign.</Notice>}
       {org && tools && !admin && <Notice>The connected wallet isn&apos;t one of this team&apos;s admins: you can look, but not propose or sign.</Notice>}
       {org && admin && !admin.joined && (
@@ -549,7 +551,6 @@ export function OrgWorkspace({ id }: { id: string }) {
 
       {org && selected && (
         <Modal label={KIND_TITLE[kindOf(selected)]} title={headlineOf(actionOf(selected.params), org)} wide onClose={() => setOpenId(null)}>
-          {error && <Notice>{error}</Notice>}
           <ProposalCard
             p={selected}
             org={org}
@@ -622,7 +623,6 @@ export function OrgWorkspace({ id }: { id: string }) {
 
       {org && review && (
         <Modal label={review.rebuild ? "Approve again" : "Review"} title={headlineOf(actionOf(review.built.params), org)} onClose={() => setReview(null)}>
-          {error && <Notice>{error}</Notice>}
           <Plain action={actionOf(review.built.params)} org={org} />
           <details className={o.techDetails}>
             <summary>Details</summary>

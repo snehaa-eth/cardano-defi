@@ -1,7 +1,8 @@
 "use client";
 
+import { ErrorToast } from "@/components/shell/ErrorToast";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { Button } from "@/components/ahead/Button";
 import { Breakdown, Modal, modalStyles as ms } from "@/components/modal/Modal";
 import r from "@/components/region/Region.module.css";
@@ -21,6 +22,7 @@ export function SplitGroup({ m, title }: { m: Stream; title?: string }) {
   const now = useNow(1000);
   const [modal, setModal] = useState<"pause" | "resume" | "cancel" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const clearError = useCallback(() => setError(null), []);
   if (now === null) return null;
   const members = streams.filter((x) => x.group === m.group).sort((a, b) => b.shareBps - a.shareBps);
   const sender = roles(m, me).sender;
@@ -39,8 +41,7 @@ export function SplitGroup({ m, title }: { m: Stream; title?: string }) {
     return (
       <Panel title="Split stream" right={`${bpsToPercent(m.shareBps)}% share`}>
         <p className={ms.note}>
-          This is your {bpsToPercent(m.shareBps)}% share of a split payment. It&apos;s yours alone: no one else in the split can
-          touch it.
+          This is your {bpsToPercent(m.shareBps)}% share of a split payment. It&apos;s yours alone: no one else in the split can touch it.
         </p>
       </Panel>
     );
@@ -48,7 +49,7 @@ export function SplitGroup({ m, title }: { m: Stream; title?: string }) {
 
   return (
     <Panel title={title ?? `Split · ${members.length} recipients`} right={u(total)}>
-      {error && <Notice>{error}</Notice>}
+      <ErrorToast error={error} clear={clearError} />
       <div className={r.rows}>
         {members.map((x) => {
           const done = streamed(x, now);
@@ -86,8 +87,12 @@ export function SplitGroup({ m, title }: { m: Stream; title?: string }) {
           <Breakdown rows={streaming.map((x): [string, string] => [`${bpsToPercent(x.shareBps)}% · earned so far`, u(streamed(x, now))])} />
           <p className={ms.note}>This pauses every share at once. Each recipient keeps what they&apos;ve earned.</p>
           <div className={ms.actions}>
-            <Button kind="outline" size="small" onClick={() => setModal(null)}>Keep streaming</Button>
-            <Button size="small" glyph="→" onClick={() => go(() => pause(streaming.map((x) => x.id)))}>Pause all</Button>
+            <Button kind="outline" size="small" onClick={() => setModal(null)}>
+              Keep streaming
+            </Button>
+            <Button size="small" glyph="→" onClick={() => go(() => pause(streaming.map((x) => x.id)))}>
+              Pause all
+            </Button>
           </div>
         </Modal>
       )}
@@ -95,8 +100,12 @@ export function SplitGroup({ m, title }: { m: Stream; title?: string }) {
         <Modal label="Split stream" title={`Resume ${paused.length} streams`} onClose={() => setModal(null)}>
           <p className={ms.note}>This restarts every paused share at the same rate. End dates move back by the time paused.</p>
           <div className={ms.actions}>
-            <Button kind="outline" size="small" onClick={() => setModal(null)}>Not now</Button>
-            <Button size="small" glyph="→" onClick={() => go(() => resume(paused.map((x) => x.id)))}>Resume all</Button>
+            <Button kind="outline" size="small" onClick={() => setModal(null)}>
+              Not now
+            </Button>
+            <Button size="small" glyph="→" onClick={() => go(() => resume(paused.map((x) => x.id)))}>
+              Resume all
+            </Button>
           </div>
         </Modal>
       )}
@@ -108,17 +117,17 @@ export function SplitGroup({ m, title }: { m: Stream; title?: string }) {
               ["Back to you (not yet paid)", u(live.reduce((t, x) => t + unstreamed(x, now), 0n))],
             ]}
           />
-          <p className={ms.note}>
-            This stops every share at once. Each recipient can still withdraw what they earned. The rest comes back to
-            you.
-          </p>
+          <p className={ms.note}>This stops every share at once. Each recipient can still withdraw what they earned. The rest comes back to you.</p>
           <div className={ms.actions}>
-            <Button kind="outline" size="small" onClick={() => setModal(null)}>Keep streaming</Button>
-            <Button size="small" glyph="→" onClick={() => go(() => cancel(live.map((x) => x.id)))}>Cancel all</Button>
+            <Button kind="outline" size="small" onClick={() => setModal(null)}>
+              Keep streaming
+            </Button>
+            <Button size="small" glyph="→" onClick={() => go(() => cancel(live.map((x) => x.id)))}>
+              Cancel all
+            </Button>
           </div>
         </Modal>
       )}
     </Panel>
   );
 }
-

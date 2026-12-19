@@ -1,8 +1,9 @@
 "use client";
 
+import { ErrorToast } from "@/components/shell/ErrorToast";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Button } from "@/components/ahead/Button";
 import { Chip, TokenChip } from "@/components/ahead/Chip";
 import { Breakdown } from "@/components/modal/Modal";
@@ -61,6 +62,7 @@ export function AdminView() {
   const [action, setAction] = useState<Action>("pause");
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const clearError = useCallback(() => setError(null), []);
 
   // Preselect from the stream detail's Pause / Resume button (?stream=…&action=…).
   useEffect(() => {
@@ -81,12 +83,17 @@ export function AdminView() {
   const sum = (fn: (x: Stream) => bigint, list = picked) => list.reduce((a, x) => a + fn(x), 0n);
   const u = (x: bigint) => withUnit(amt(x, "headline"), token);
 
-  const blocked =
-    !me ? "Connect the sender's wallet." :
-    picked.length === 0 ? "Pick a stream." :
-    action === "pause" && running.length === 0 ? "Everything picked is already paused." :
-    action === "resume" && paused.length === 0 ? "Nothing picked is paused." :
-    busy !== null && busy !== "admin" ? "Another transaction is still confirming." : null;
+  const blocked = !me
+    ? "Connect the sender's wallet."
+    : picked.length === 0
+      ? "Pick a stream."
+      : action === "pause" && running.length === 0
+        ? "Everything picked is already paused."
+        : action === "resume" && paused.length === 0
+          ? "Nothing picked is paused."
+          : busy !== null && busy !== "admin"
+            ? "Another transaction is still confirming."
+            : null;
 
   const sign = () => {
     setError(null);
@@ -103,7 +110,7 @@ export function AdminView() {
       rows = [
         ["Streams", String(running.length)],
         ["Earned so far (kept)", u(sum((x) => streamed(x, now), running))],
-                ["Not yet paid · refunded if you cancel", u(sum((x) => x.deposit - streamed(x, now), running))],
+        ["Not yet paid · refunded if you cancel", u(sum((x) => x.deposit - streamed(x, now), running))],
       ];
     else if (action === "resume")
       rows = [
@@ -175,7 +182,7 @@ export function AdminView() {
                     {blocked}
                   </span>
                 )}
-                {error && <Notice>{error}</Notice>}
+                <ErrorToast error={error} clear={clearError} />
                 {done && <p className={f.note}>{done}</p>}
                 <Button glyph="→" className={f.wide} busy={busy === "admin"} disabled={Boolean(blocked)} onClick={sign}>
                   {cta}

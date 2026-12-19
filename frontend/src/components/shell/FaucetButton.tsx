@@ -20,10 +20,13 @@ export function FaucetButton() {
   // A result shows for a few seconds, then the button is ready again.
   useEffect(() => {
     if (phase !== "sent" && phase !== "error") return;
-    const t = setTimeout(() => {
-      setPhase("idle");
-      setMessage(null);
-    }, phase === "sent" ? 6_000 : 8_000);
+    const t = setTimeout(
+      () => {
+        setPhase("idle");
+        setMessage(null);
+      },
+      phase === "sent" ? 6_000 : 8_000,
+    );
     return () => clearTimeout(t);
   }, [phase]);
 
@@ -61,7 +64,11 @@ export function FaucetButton() {
         disabled={sending}
         aria-busy={sending}
         aria-label={label}
-        title={me ? `Free test money: ${faucetAmount} of each test stablecoin (${FAUCET_TOKENS.join(", ")}), to try a stream` : "Connect a wallet to get test dollars"}
+        title={
+          me
+            ? `Free test money: ${faucetAmount} of each test stablecoin (${FAUCET_TOKENS.join(", ")}), to try a stream`
+            : "Connect a wallet to get test dollars"
+        }
       >
         <span className={s.faucetDrop} aria-hidden="true" />
         <span className={s.faucetLabel}>{label}</span>

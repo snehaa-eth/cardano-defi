@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { CopyButton } from "@/components/ahead/CopyButton";
 import { shortHash } from "@/lib/format";
 import { NETWORKS, txUrl } from "@/lib/networks";
+import { type Message, onMessage } from "@/lib/notify";
 import { type LastTx, useStore } from "@/lib/store";
 import s from "./TxToasts.module.css";
 
@@ -33,6 +34,21 @@ export function TxToasts() {
 /** The stack itself, fed one transaction update at a time. */
 export function TxToastStack({ lastTx }: { lastTx: LastTx | null }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [messages, setMessages] = useState<(Message & { leaving?: boolean })[]>([]);
+
+  // Errors and notes from anywhere in the app (notify()), in the same corner. Errors wait to be closed; notes leave.
+  useEffect(
+    () =>
+      onMessage((m) => {
+        setMessages((ms) => [...ms, m].slice(-MAX));
+        if (m.kind !== "error") setTimeout(() => dismiss(m.id), CONFIRMED_MS);
+      }),
+    [],
+  );
+  const dismiss = (id: number) => {
+    setMessages((ms) => ms.map((m) => (m.id === id ? { ...m, leaving: true } : m)));
+    setTimeout(() => setMessages((ms) => ms.filter((m) => m.id !== id)), 260);
+  };
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const close = (hash: string) => {
@@ -48,7 +64,11 @@ export function TxToastStack({ lastTx }: { lastTx: LastTx | null }) {
     });
     const old = timers.current.get(lastTx.hash);
     if (old) clearTimeout(old);
-    if (lastTx.state === "confirmed") timers.current.set(lastTx.hash, setTimeout(() => close(lastTx.hash), CONFIRMED_MS));
+    if (lastTx.state === "confirmed")
+      timers.current.set(
+        lastTx.hash,
+        setTimeout(() => close(lastTx.hash), CONFIRMED_MS),
+      );
   }, [lastTx]);
 
   useEffect(() => {
@@ -57,9 +77,30 @@ export function TxToastStack({ lastTx }: { lastTx: LastTx | null }) {
   }, []);
 
   // Into <body>, so no transformed or clipped ancestor can move the fixed corner.
-  if (toasts.length === 0 || typeof document === "undefined") return null;
+  if ((toasts.length === 0 && messages.length === 0) || typeof document === "undefined") return null;
   return createPortal(
-    <div className={s.stack} role="region" aria-label="Transactions">
+    <div className={s.stack} role="region" aria-label="Notifications">
+      {messages.map((m) => (
+        <div
+          key={`m${m.id}`}
+          className={s.toast}
+          data-state={m.kind === "error" ? "error" : m.kind === "success" ? "confirmed" : "info"}
+          data-leaving={m.leaving || undefined}
+          role={m.kind === "error" ? "alert" : "status"}
+          aria-live={m.kind === "error" ? "assertive" : "polite"}
+        >
+          <span className={s.badge} aria-hidden="true">
+            {m.kind === "error" ? "!" : m.kind === "success" ? "✓" : "i"}
+          </span>
+          <div className={s.body}>
+            <div className={s.title}>{m.title ?? (m.kind === "error" ? "Something went wrong" : m.kind === "success" ? "Done" : "Note")}</div>
+            <div className={s.note}>{m.text}</div>
+          </div>
+          <button type="button" className={s.close} onClick={() => dismiss(m.id)} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
+      ))}
       {toasts.map((t) => {
         const text = TEXT[t.state];
         return (

@@ -9,7 +9,21 @@ import { ConnectControl } from "./ConnectControl";
 import { FaucetButton } from "./FaucetButton";
 import { WorkspaceSwitch } from "@/components/orgs/WorkspaceSwitch";
 
-const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "New stream", templates: "Templates", payroll: "Payroll", split: "Split payment", admin: "Pause or resume", claim: "Withdraw", calendar: "Calendar", nft: "NFT", teams: "Teams", new: "New", join: "Join" };
+const LABEL: Record<string, string> = {
+  dashboard: "Dashboard",
+  streams: "Streams",
+  create: "New stream",
+  templates: "Templates",
+  payroll: "Payroll",
+  split: "Split payment",
+  admin: "Pause or resume",
+  claim: "Withdraw",
+  calendar: "Calendar",
+  nft: "NFT",
+  teams: "Teams",
+  new: "New",
+  join: "Join",
+};
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 
@@ -18,7 +32,10 @@ function crumbs(path: string): { href: string; label: string }[] {
   const parts = path.split("/").filter(Boolean);
   return parts.map((p, i) => ({
     href: "/" + parts.slice(0, i + 1).join("/"),
-    label: LABEL[p] ?? (parts[0] === "teams" ? "Team" : null) ?? `Stream ${decodeURIComponent(p).length > 12 ? decodeURIComponent(p).slice(0, 8) + "…" : decodeURIComponent(p)}`,
+    label:
+      LABEL[p] ??
+      (parts[0] === "teams" ? "Team" : null) ??
+      `Stream ${decodeURIComponent(p).length > 12 ? decodeURIComponent(p).slice(0, 8) + "…" : decodeURIComponent(p)}`,
   }));
 }
 
@@ -38,11 +55,7 @@ export function Topbar() {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="m9 6 6 6-6 6" />
             </svg>
-            {i === trail.length - 1 ? (
-              <span aria-current="page">{c.label}</span>
-            ) : (
-              <Link href={c.href}>{c.label}</Link>
-            )}
+            {i === trail.length - 1 ? <span aria-current="page">{c.label}</span> : <Link href={c.href}>{c.label}</Link>}
           </Fragment>
         ))}
       </nav>

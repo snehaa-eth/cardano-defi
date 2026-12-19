@@ -18,9 +18,11 @@ export function LandingHeader({
         </Link>
 
         <div className="accord-header__right">
+          {/* SDK docs hidden for now: put this link back (and SHOW_DOCS in app/(docs)/docs/page.tsx) to show them.
           <Link href="/docs" className="accord-header__cta accord-header__cta--ghost">
             <span>SDK docs</span>
           </Link>
+          */}
           <button
             type="button"
             onClick={onGetStarted}

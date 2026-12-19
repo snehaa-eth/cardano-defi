@@ -1,8 +1,9 @@
 "use client";
 
+import { ErrorToast } from "@/components/shell/ErrorToast";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, useCallback } from "react";
 import { SentenceFill } from "@/components/ai/SentenceFill";
 import { Button } from "@/components/ahead/Button";
 import btn from "@/components/ahead/Button.module.css";
@@ -91,13 +92,17 @@ function PayrollForm() {
   const [token, setToken] = useState<StreamToken>("USDCx");
   const [made, setMade] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const clearError = useCallback(() => setError(null), []);
   // What a pre-fill just set: the token and/or the lines pulse mint once.
   const [pulse, setPulse] = useState<{ token: boolean; lines: boolean }>({ token: false, lines: false });
   const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => {
-    if (pulseTimer.current) clearTimeout(pulseTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (pulseTimer.current) clearTimeout(pulseTimer.current);
+    },
+    [],
+  );
 
   // Re-applied whenever the query string changes (the AI bar pushes a new /payroll?… while the page is open). Only what
   // the pre-fill carries changes; a line without a valid amount keeps the form's default. Nothing is submitted.
@@ -144,13 +149,21 @@ function PayrollForm() {
   const streamFee = feeOn(total);
 
   const problem =
-    script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
-    lines.length === 0 ? "Add at least one recipient." :
-    !tokenOn(token, network) ? `${TOKEN_INFO[token].name} is only on Preprod: pick another token.` :
-        lines.some((l) => !looksLikeAddress(l.recipient, mainnet)) ? `Every row needs a ${NETWORKS[network].label} wallet address (it starts with ${mainnet ? "addr1" : "addr_test1"}).` :
-    lines.some((l) => !tryRaw(l.amount)) ? "Every row needs an amount above zero." :
-    new Set(lines.map((l) => l.recipient)).size !== lines.length ? "Each recipient can only be listed once." :
-    total > balances[token] ? `You don't have enough ${testTicker(token, network)}.` : null;
+    script === null
+      ? "The stream contract isn't built (blueprint/plutus.json is missing)."
+      : lines.length === 0
+        ? "Add at least one recipient."
+        : !tokenOn(token, network)
+          ? `${TOKEN_INFO[token].name} is only on Preprod: pick another token.`
+          : lines.some((l) => !looksLikeAddress(l.recipient, mainnet))
+            ? `Every row needs a ${NETWORKS[network].label} wallet address (it starts with ${mainnet ? "addr1" : "addr_test1"}).`
+            : lines.some((l) => !tryRaw(l.amount))
+              ? "Every row needs an amount above zero."
+              : new Set(lines.map((l) => l.recipient)).size !== lines.length
+                ? "Each recipient can only be listed once."
+                : total > balances[token]
+                  ? `You don't have enough ${testTicker(token, network)}.`
+                  : null;
 
   const submit = async () => {
     if (problem) return;
@@ -230,7 +243,13 @@ function PayrollForm() {
                       {l.recipient && l.recipient === me && <span className={c.you}>You</span>}
                     </span>
                     <span className={c.amountCell}>
-                      <input className={c.input} inputMode="decimal" value={l.amount} onChange={(e) => set(i, { amount: e.target.value })} aria-label={`Amount ${i + 1}, ${token}`} />
+                      <input
+                        className={c.input}
+                        inputMode="decimal"
+                        value={l.amount}
+                        onChange={(e) => set(i, { amount: e.target.value })}
+                        aria-label={`Amount ${i + 1}, ${token}`}
+                      />
                       <span aria-hidden="true">{token}</span>
                     </span>
                     <button
@@ -283,7 +302,9 @@ function PayrollForm() {
                     spellCheck={false}
                   />
                   <div className={c.pasteFoot}>
-                    <span className={c.small}>One per line: address and amount, split by a comma, tab or space. Copy two columns from a sheet, or drop a CSV here.</span>
+                    <span className={c.small}>
+                      One per line: address and amount, split by a comma, tab or space. Copy two columns from a sheet, or drop a CSV here.
+                    </span>
                     <Button size="small" disabled={!pasteText.trim()} onClick={() => addFromText(pasteText, "the list")}>
                       Add to list
                     </Button>
@@ -350,12 +371,7 @@ function PayrollForm() {
                 <dd>{withUnit(amt(total, "headline"), token)}</dd>
               </div>
             </dl>
-            {error && (
-              <span className={`${f.help} ${f.helpError}`} role="alert">
-                <span className={f.swatch} aria-hidden="true" />
-                {error}
-              </span>
-            )}
+            <ErrorToast error={error} clear={clearError} />
             {problem && (
               <span className={`${f.help} ${f.helpError}`} role="alert">
                 <span className={f.swatch} aria-hidden="true" />

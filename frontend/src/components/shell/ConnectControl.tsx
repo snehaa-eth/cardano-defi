@@ -24,11 +24,7 @@ export function ConnectControl() {
         {`${ADA_SIGN} ${amt(balances.ADA, "headline")}`}
       </span>
       <span className={s.walletAddr}>
-        {wallet?.icon ? (
-          <img className={s.walletIcon} src={wallet.icon} alt="" />
-        ) : (
-          <span className={s.walletDot} aria-hidden="true" />
-        )}
+        {wallet?.icon ? <img className={s.walletIcon} src={wallet.icon} alt="" /> : <span className={s.walletDot} aria-hidden="true" />}
         {me.slice(0, 10)}…{me.slice(-4)}
       </span>
     </button>

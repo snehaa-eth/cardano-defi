@@ -113,3 +113,5 @@
   .toast, .toast[data-leaving], .badge, .timer { animation: none !important; }
   .spinner { animation-duration: 2.4s; }
 }
+.toast[data-state="error"] .badge { background: #ff6b5e; }
+.toast[data-state="info"] .badge { background: #9dc4f5; }

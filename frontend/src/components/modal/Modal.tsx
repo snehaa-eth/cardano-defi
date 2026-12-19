@@ -25,18 +25,24 @@ export function Modal({
   const panel = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  // The parent passes a fresh onClose each render: keep it in a ref, so the effect below runs once when the modal opens.
+  // Re-running it moved focus back to the first control (the close button) on every keystroke.
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     if (!mounted) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("keydown", key);
-    panel.current?.querySelector<HTMLElement>("button, input, select, textarea")?.focus();
+    (panel.current?.querySelector<HTMLElement>("input, select, textarea") ?? panel.current?.querySelector<HTMLElement>("button"))?.focus();
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", key);
       document.body.style.overflow = overflow;
     };
-  }, [onClose, mounted]);
+  }, [mounted]);
   if (!mounted) return null;
   return createPortal(
     <div className={s.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

@@ -198,8 +198,11 @@ export async function buildMove(
     if (all.length === 0) throw new Error("The treasury is empty: there is nothing to move.");
     if (all.length > MAX_MOVE_INPUTS) throw new Error(`The treasury holds ${all.length} separate amounts, more than one transaction can move (${MAX_MOVE_INPUTS}).`);
     // Every stream the old treasury still sends goes to the new one too: the new admins pause and cancel it from now on.
-    const streams = (await c.streams()).filter((su) => su.stream.senderIsScript && su.stream.senderKeyHash === org.scriptHash);
-    if (streams.length > MAX_HANDOVER) throw new Error(`The team sends ${streams.length} streams; one change can hand over ${MAX_HANDOVER}. Cancel the ones that are done, then try again.`);
+    // Anyone can mint a stream naming the team as sender, so a flood of tiny ones must not block the move: the largest
+    // MAX_HANDOVER go (the team's real ones), the rest stay with the old treasury.
+    const all_ = (await c.streams()).filter((su) => su.stream.senderIsScript && su.stream.senderKeyHash === org.scriptHash);
+    const streams = [...all_].sort((a, b) => (lockedIn(b.stream, b.utxo) > lockedIn(a.stream, a.utxo) ? 1 : -1)).slice(0, MAX_HANDOVER);
+    const left = all_.length - streams.length;
     action = { ...action, keep: 0n, ids: streams.map((su) => su.stream.nft) };
     if (streams.length === 0) {
       built = await c.builder.build([...spendAll(all), validity({ until })], { ...pay, payer: { changeAddress: next.address, utxos: [] } });
@@ -223,6 +226,7 @@ export async function buildMove(
       ...(action.ids?.length
         ? [`The ${action.ids.length} stream${action.ids.length > 1 ? "s" : ""} this team sends move${action.ids.length > 1 ? "" : "s"} to the new admins too: same amounts, recipients and dates; only who can pause and cancel changes.`]
         : []),
+      ...(left > 0 ? [`${left} smaller stream${left > 1 ? "s stay" : " stays"} with the old treasury (one change can move ${MAX_HANDOVER}).`] : []),
       "After it lands, admins who are new to the team join from the invite in their Teams page.",
     ];
   }

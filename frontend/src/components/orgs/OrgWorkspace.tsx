@@ -225,7 +225,7 @@ export function OrgWorkspace({ id }: { id: string }) {
 
   /** Read a proposal's transaction and check it is the action it says it is; throws why not. */
   const verify = useCallback(
-    async (unsignedTx: string, params: Record<string, unknown>, proposer: string) => {
+    async (unsignedTx: string, params: Record<string, unknown>, proposer: string, proposedAt = Date.now()) => {
       if (!org || !tools) throw new Error("Connect a wallet first.");
       const contract = await tools.contract();
       // The inputs and collateral, read from the chain: only the treasury, the named streams, and the proposer's own collateral.
@@ -233,7 +233,7 @@ export function OrgWorkspace({ id }: { id: string }) {
         const byTx = await Promise.all([...new Set(refs.map((r) => r.txHash))].map((h) => contract.input.provider.fetchUTxOs(h).catch(() => [])));
         return byTx.flat();
       };
-      await checkOrgTx(contract, org, org.network, unsignedTx, actionFromParams(params), Date.now(), { proposer, resolve });
+      await checkOrgTx(contract, org, org.network, unsignedTx, actionFromParams(params), Date.now(), { proposer, resolve, proposedAt });
     },
     [org, tools?.keyHash],
   );
@@ -241,7 +241,7 @@ export function OrgWorkspace({ id }: { id: string }) {
     if (!org || !tools || wrongNetwork) return;
     for (const p of list) {
       if (!OPEN.includes(p.status) || !p.unsignedTx || checks[p.id]) continue;
-      verify(p.unsignedTx, p.params, p.createdBy).then(
+      verify(p.unsignedTx, p.params, p.createdBy, Date.parse(p.createdAt)).then(
         () => setChecks((x) => ({ ...x, [p.id]: "ok" })),
         (e) => setChecks((x) => ({ ...x, [p.id]: msg(e) })),
       );
@@ -388,7 +388,7 @@ export function OrgWorkspace({ id }: { id: string }) {
               act(`sign:${selected.id}`, async () => {
                 if (!tools || !selected.unsignedTx) return;
                 // Never sign on the summary's word: the transaction itself must be the action.
-                await verify(selected.unsignedTx, selected.params, selected.createdBy);
+                await verify(selected.unsignedTx, selected.params, selected.createdBy, Date.parse(selected.createdAt));
                 const signed = await tools.signTx(selected.unsignedTx);
                 await requireSignedBy(org, selected.unsignedTx, signed, tools.keyHash);
                 await signProposal(org.id, selected.id, signed);

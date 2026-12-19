@@ -1,3 +1,4 @@
+import { limited } from "@/lib/rateLimit.server";
 import { generateText } from "ai";
 import { z } from "zod";
 import { checkAnswer, type ExplainFacts, fallbackExplain } from "@/components/ai/explainFacts";
@@ -44,6 +45,8 @@ Strict rules:
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(request: Request) {
+  const slow = limited(request, "ai-explain", 20, 60000);
+  if (slow) return slow;
   let facts: ExplainFacts;
   try {
     const parsed = schema.safeParse((await request.json())?.facts);

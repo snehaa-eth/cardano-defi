@@ -1,3 +1,4 @@
+import { limited } from "@/lib/rateLimit.server";
 import type { NextRequest } from "next/server";
 import { TEST_TOKEN_POLICY } from "@/lib/chain";
 import { FAUCET_TOKENS, TOKEN_INFO } from "@/lib/tokens";
@@ -54,6 +55,8 @@ export function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const slow = limited(req, "faucet", 5, 60000);
+  if (slow) return slow;
   const mnemonic = words();
   if (mnemonic.length < 12) return Response.json({ error: "The faucet is off: no FAUCET_MNEMONIC on the server." }, { status: 503 });
 

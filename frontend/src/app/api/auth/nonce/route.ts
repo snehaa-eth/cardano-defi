@@ -1,8 +1,11 @@
+import { limited } from "@/lib/rateLimit.server";
 import { body, handle, HttpError, str } from "@/lib/server/http";
 import { issueNonce } from "@/lib/server/session";
 
 /** POST { address } → { message }: the one-time text this wallet signs with CIP-30 signData to prove its key. */
 export function POST(req: Request) {
+  const slow = limited(req, "nonce", 20, 60_000);
+  if (slow) return slow;
   return handle(async () => {
     const { address } = await body<{ address: string }>(req);
     try {

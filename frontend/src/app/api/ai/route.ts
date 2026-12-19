@@ -1,3 +1,4 @@
+import { limited } from "@/lib/rateLimit.server";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { STREAM_TOKENS } from "@/lib/tokens";
@@ -42,6 +43,8 @@ Rules:
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(request: Request) {
+  const slow = limited(request, "ai", 20, 60000);
+  if (slow) return slow;
   let body: { text?: unknown; kind?: unknown; today?: unknown };
   try {
     body = await request.json();

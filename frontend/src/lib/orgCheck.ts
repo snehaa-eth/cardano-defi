@@ -39,11 +39,18 @@ export type OrgTxFacts = {
 const ADA = 1_000_000n;
 /** The most a proposal's network fee may be; real ones are well under 2 ada. */
 export const MAX_ORG_FEE = 5n * ADA;
+/**
+ * The most ada a stream UTxO may hold: its minimum (datum, metadata, reference NFT, tokens) is about 2 to 5.5 ada, and
+ * the app reserves STREAM_LOVELACE (8 ada) per stream with its NFT output. More would be treasury ada handed to the holder.
+ */
+const MAX_STREAM_LOVELACE = 8n * ADA;
 /** Slack on the deadline, for the proposer's clock and the slot it was rounded to. */
 const DEADLINE_SLACK_MS = 15 * 60_000;
 
 /** The stream redeemers' CBOR, as the transaction carries them: Withdraw, Cancel, Pause, Resume are constructors 0 to 3. */
 const REDEEMER_CBOR = { withdraw: "d87980", cancel: "d87a80", pause: "d87b80", resume: "d87c80" } as const;
+/** How far before its proposal a resume may date its restart (the builder uses a minute; clocks drift). */
+const RESUME_SLACK_MS = 10 * 60_000;
 /** Slot bounds are whole seconds: a time "at the deadline" may sit up to a second past the bound read back. */
 const SLOT_MS = 1000n;
 
@@ -81,11 +88,19 @@ async function checkBody(c: StreamContract, org: { address: string }, cbor: stri
     const ins = refs(body.inputs());
     const spent = await context.resolve([...ins, ...collateral]);
     const at = (r: { txHash: string; outputIndex: number }) => spent.find((u) => u.input.txHash === r.txHash && u.input.outputIndex === r.outputIndex);
+    const spentIds: string[] = [];
     for (const r of ins) {
       const u = at(r);
       if (!u) throw bad("an input it spends can't be found on chain");
-      if (u.output.address !== org.address && u.output.address !== c.script.address) throw bad("it spends money from a wallet other than the treasury");
+      if (u.output.address === c.script.address) {
+        // A stream input must be one of the streams the proposal names: a stray UTxO there could stand in for it.
+        const id = ids.find((x) => u.output.amount.some((a) => a.unit === policy + refName(x) && a.quantity === "1"));
+        if (!id) throw bad("it spends something at the stream script that isn't a stream the proposal names");
+        spentIds.push(id);
+      } else if (u.output.address !== org.address) throw bad("it spends money from a wallet other than the treasury");
     }
+    const spendsStreams = !(action.kind === "create" || action.kind === "split" || action.kind === "transfer");
+    if (spendsStreams && (spentIds.length !== ids.length || new Set(spentIds).size !== ids.length)) throw bad("it doesn't act on exactly the streams the proposal names");
     for (const r of collateral) {
       const u = at(r);
       if (!u) throw bad("its collateral can't be found on chain");
@@ -127,6 +142,8 @@ export class OrgTxRefused extends Error {
 /** What the app's own reads add to the check: who proposed it (their wallet puts up the collateral), and the UTxOs its inputs spend. */
 export type OrgCheckContext = {
   proposer?: string;
+  /** When the proposal was made (POSIX ms): a resume can't be dated before it. */
+  proposedAt?: number;
   resolve?: (refs: { txHash: string; outputIndex: number }[]) => Promise<UTxO[]>;
 };
 
@@ -205,8 +222,12 @@ export async function checkOrgTx(
         if (!named.has(s.nft) || !(s.senderIsScript === true && s.senderKeyHash === nextScript!.scriptHash)) throw bad("it gives a stream to someone other than the new admins");
       } else if (kind === "withdraw" ? !named.has(s.nft) : !orgs) throw bad("it touches a stream that isn't the team's");
       if (named.size > 0 && !named.has(s.nft)) throw bad("it changes a stream the proposal doesn't name");
+      // The ada a stream UTxO carries goes to its holder in the end: no more than its minimum may ride along.
+      if ((value.lovelace ?? 0n) > MAX_STREAM_LOVELACE) throw bad("it puts extra ada from the treasury into a stream");
       facts.streams.push({ id: s.nft, name: metadataName(su.metadata) ?? "Stream", after: s, locked: lockedIn(s, u), recipient: null });
     } else if (kind === "withdraw" && address === c.script.treasury) {
+      const tokenUnits = Object.keys(value).filter((k) => k !== "lovelace");
+      if (tokenUnits.length > 1 || (value.lovelace ?? 0n) > 2n * ADA) throw bad("it pays the protocol more than its fee");
       add(facts.protocolFee, value);
     } else {
       const nfts = Object.keys(value).filter((k) => k.startsWith(nftPrefix));
@@ -246,6 +267,12 @@ export async function checkOrgTx(
     for (const { after: s } of facts.streams) {
       if (kind === "pause" && (s.pausedAt === null || s.pausedAt > BigInt(facts.until) + SLOT_MS)) throw bad("it doesn't pause the stream");
       if (kind === "resume" && s.pausedAt !== null) throw bad("the stream would stay paused");
+    }
+    if (kind === "resume") {
+      // Resume restarts pay from its lower bound: dated back to the pause, the recipient would be paid for the pause.
+      const from = blind.validity?.from;
+      const since = context.proposedAt ?? now;
+      if (from == null || Number(from) < since - RESUME_SLACK_MS) throw bad("it restarts pay from before it was proposed");
     }
   } else if (action.kind === "transfer") {
     const unit = unitString(action.token, network);

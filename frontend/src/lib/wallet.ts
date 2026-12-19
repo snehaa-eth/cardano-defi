@@ -1,6 +1,6 @@
 "use client";
 
-import type { TxWallet } from "@meshsdk/core";
+import type { TxWallet, UTxO } from "@meshsdk/core";
 import { tokenOf, zeroBalances } from "./tokens";
 import type { Token } from "./stream";
 
@@ -46,6 +46,10 @@ export interface WalletRead {
    * when the user switches network or account in the extension; it throws when the extension revoked this session.
    */
   fingerprint: () => Promise<string>;
+  /** CIP-30 signData with the change address: how an org admin proves their key to the app (lib/server/session.ts). */
+  signData: (message: string) => Promise<{ signature: string; key: string }>;
+  /** The wallet's UTxOs, read now (an org proposer's collateral comes from them). */
+  utxos: () => Promise<UTxO[]>;
 }
 
 /** The wallets the product names, in this order, whether installed or not; `ids` are their `window.cardano` keys. */
@@ -116,8 +120,8 @@ export function enableError(e: unknown, wallet: string): string {
     }
   }
   if (/no (cardano )?wallet|create or restore|no account|not (yet )?(created|set ?up)|onboard/i.test(info))
-    return `${wallet} is installed but has no wallet yet. Open ${wallet}, create or restore a testnet wallet, then connect again.`;
-  if (code === -3 || /declin|reject|refus|cancel|denied/i.test(info)) return `${wallet} declined the connection.`;
+    return `${wallet} is installed but has no wallet yet. Open ${wallet}, create or restore a wallet, then connect again.`;
+  if (code === -3 || /declin|reject|refus|cancel|denied/i.test(info)) return `The connection was declined in ${wallet}. Try again and approve it there.`;
   if (/lock/i.test(info)) return `${wallet} is locked. Unlock it, then connect again.`;
   if (code === -4 || /account/i.test(info)) return `${wallet} switched accounts. Connect again.`;
   return `Couldn't connect to ${wallet}: ${info}`;
@@ -154,6 +158,8 @@ export async function connectWallet(id: string): Promise<WalletRead> {
     utxoTxs: [...new Set(utxos.map((u) => u.input.txHash))].slice(0, 3),
     signer: wallet.walletInstance as unknown as TxWallet,
     fingerprint: () => fingerprintOf(wallet.walletInstance),
+    signData: (message: string) => wallet.signData(message, address),
+    utxos: () => wallet.getUtxos(),
   };
 }
 

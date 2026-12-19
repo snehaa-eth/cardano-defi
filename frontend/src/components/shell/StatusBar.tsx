@@ -41,8 +41,8 @@ export function StatusBar() {
     lines.push(
       <div key="net" className={s.status} data-tone="warn" role="alert">
         <span>
-          {wallet.name} is on <b>{on}</b>; the app is on <b>{NETWORKS[network].label}</b>. A site can&apos;t switch your
-          wallet&apos;s network: {switchSteps(wallet.name, NETWORKS[network].label)}
+          {wallet.name} is on <b>{on}</b> but the app is on <b>{NETWORKS[network].label}</b>. The app can&apos;t change your
+          wallet&apos;s network for you. {switchSteps(wallet.name, NETWORKS[network].label)}
           {offered ? " Or switch the app instead." : ""}
         </span>
         {offered && walletNetwork && (

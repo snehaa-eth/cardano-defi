@@ -50,7 +50,7 @@ export function WithdrawReminder() {
   return (
     <div className={c.reminder} role="status">
       <p className={c.reminderText}>
-        You have {n} {n === 1 ? "stream" : "streams"} with <b>{totalsText(sum.totals)}</b> waiting.
+        You have <b>{totalsText(sum.totals)}</b> ready to withdraw from {n} {n === 1 ? "stream" : "streams"}.
       </p>
       <span className={c.reminderActions}>
         <Link href="/claim" className={`${btn.button} ${btn.small} ${c.linkButton}`}>

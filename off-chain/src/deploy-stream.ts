@@ -20,7 +20,11 @@ import { NewStream, StreamContract, StreamUtxo, testTokenPolicy } from "./stream
 //    holder makes the final withdrawal, which burns the NFT.
 // 4. Batch: three streams created in one transaction, then cancelled before
 //    they start (each closes and burns its NFT).
-// 5. Writes deployments/<network>.json.
+// 5. Split: one payment split 50/30/20 between three recipients (the signer,
+//    the treasury wallet and the signer's account 1) in one transaction; each
+//    recipient withdraws their own share, the sender cancels the whole group
+//    in one transaction, and each holder's final withdrawal burns their NFT.
+// 6. Writes deployments/<network>.json.
 
 const DECIMALS = 1_000_000n;
 const TEST_SUPPLY = 1_000_000n * DECIMALS;
@@ -73,8 +77,14 @@ async function main() {
   const compiledCode = process.env.STREAM_CODE_FROM
     ? (JSON.parse(readFileSync(process.env.STREAM_CODE_FROM, "utf8")).validators as { title: string; compiledCode: string }[]).find((v) => v.title === "stream.stream.spend")!.compiledCode
     : undefined;
-  const walletOf = async (words: string[]) => {
-    const w = new MeshWallet({ networkId: env.networkId, fetcher: provider, submitter: provider, key: { type: "mnemonic", words } });
+  const walletOf = async (words: string[], accountIndex = 0) => {
+    const w = new MeshWallet({
+      networkId: env.networkId,
+      fetcher: provider,
+      submitter: provider,
+      key: { type: "mnemonic", words },
+      accountIndex,
+    });
     await w.init();
     return w;
   };
@@ -109,6 +119,10 @@ async function main() {
   // The treasury wallet plays the buyer of a stream NFT.
   const treasuryWords = (process.env.TREASURY_MNEMONIC ?? "").trim().split(/\s+/);
   const buyer = new StreamContract({ provider, network, wallet: await walletOf(treasuryWords), treasury, compiledCode });
+  // The signer's account 1 plays the third recipient of a split.
+  const thirdWallet = await walletOf(env.mnemonic, 1);
+  const third = new StreamContract({ provider, network, wallet: thirdWallet, treasury, compiledCode });
+  const thirdAddress = await thirdWallet.getChangeAddress();
 
   // Close a stream: cancel it if it is still running, then the NFT holder
   // (signer or treasury wallet) makes the final withdrawal, burning the NFT.
@@ -120,7 +134,13 @@ async function main() {
       cur = (await contract.streamsIn(tx).catch(() => []))[0];
       if (!cur) return;
     }
-    const holder = (await contract.nftHolding(cur.stream)) ? contract : (await buyer.nftHolding(cur.stream)) ? buyer : null;
+    const holder = (await contract.nftHolding(cur.stream))
+      ? contract
+      : (await buyer.nftHolding(cur.stream))
+        ? buyer
+        : (await third.nftHolding(cur.stream))
+          ? third
+          : null;
     if (!holder) return;
     const end = Number(cur.stream.endTime);
     await sleepUntil(end + 60_000);
@@ -198,6 +218,49 @@ async function main() {
   for (const [i, su] of batchStreams.entries()) {
     const w = window();
     txs[`batchCancel${i}`] = await run("cancel", contract.cancel(su, w.from, w.until));
+  }
+
+  // Split: 90 tUSDM over 10 minutes, 50/30/20 between three recipients, in one transaction. The third recipient
+  // also gets 10 ada, for its withdrawal's fee and collateral.
+  const splitStart = BigInt(now() - 60_000);
+  const { recipient: _r, amount: _a, ...shared } = stream(1n, splitStart);
+  const split = await contract.createSplit(
+    {
+      ...shared,
+      total: 90n * DECIMALS,
+      recipients: [
+        { recipient: me, shareBps: 5000, label: "Hyperfluid split 50%" },
+        { recipient: treasury, shareBps: 3000, label: "Hyperfluid split 30%" },
+        { recipient: thirdAddress, shareBps: 2000, label: "Hyperfluid split 20%" },
+      ],
+    },
+    [output({ address: thirdAddress, value: { lovelace: 10_000_000n } })],
+  );
+  console.log(`  group     ${split.group}  amounts ${split.amounts.join(" / ")}`);
+  txs.splitCreate = await run("split", Promise.resolve(split.built));
+  // Each recipient withdraws their own share, from their own UTxO.
+  for (const [i, who] of [contract, buyer, third].entries()) {
+    const id = split.ids[i]!;
+    for (let tries = 0; ; tries++) {
+      try {
+        const su = await who.stream(id);
+        if (!su) throw new Error(`split member ${i} not found`);
+        const w = window();
+        txs[`splitWithdraw${i}`] = await run("withdraw", who.withdraw(su, w.from, w.until));
+        break;
+      } catch (e) {
+        if (tries >= 8 || !/does not hold|not found/.test(String(e))) throw e;
+        await new Promise((r) => setTimeout(r, 5_000));
+      }
+    }
+  }
+  // The sender cancels the whole group in one transaction; each holder keeps what they earned.
+  const members = await contract.group(split.group);
+  if (members.length !== 3) throw new Error(`expected 3 live split members, found ${members.length}`);
+  txs.splitCancel = await run("cancel", contract.cancel(members, now() - 60_000, now() + 90_000));
+  for (const [i, su] of (await streamsIn(txs.splitCancel)).entries()) {
+    const tx = await close(su);
+    if (tx) txs[`splitClose${i}`] = tx;
   }
 
   const record = {

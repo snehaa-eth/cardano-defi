@@ -15,6 +15,7 @@ const GETS = [
   /^epochs\/latest(\/parameters)?$/,
   /^epochs\/\d+\/parameters$/,
   /^addresses\/[a-z0-9_]+(\/utxos(\/[0-9a-f]+)?|\/transactions)?$/,
+  /^accounts\/stake(_test)?1[a-z0-9]+$/,
   /^txs\/[0-9a-f]{64}(\/utxos|\/cbor)?$/,
   /^assets\/[0-9a-f]{56,120}(\/addresses|\/transactions)?$/,
   /^scripts\/[0-9a-f]{56}(\/cbor|\/json)?$/,

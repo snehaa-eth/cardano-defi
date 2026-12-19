@@ -13,8 +13,9 @@ use cardano/transaction.{OutputReference}
 /// (222) named `nft`, minted by this same script. Transferring that token
 /// transfers the stream.
 pub type StreamDatum {
-  /// Authorizes Cancel, Pause, Resume. A script credential (withdraw-0) lets a
-  /// DAO or multisig act as the sender.
+  /// Authorizes Cancel, Pause, Resume. A key signs. A script acts through a
+  /// spent input of its own (an organisation's native multisig treasury, which
+  /// then gets Cancel's remainder back) or through withdraw-0 (a DAO script).
   sender: Credential,
   /// The stream's 28-byte id: blake2b_224 of its seed output reference. The
   /// NFT's names are the CIP-68 labels (100) and (222) followed by this id.
@@ -27,6 +28,13 @@ pub type StreamDatum {
   end_time: Int,
   /// `Some(t)` while paused: accrual is frozen at `t`.
   paused_at: Option<Int>,
+  /// `Some(group_id(seed))` when this stream is one share of a split stream:
+  /// up to 3 streams minted together with the same token, sender and
+  /// schedule. `None` for a single stream or a batch.
+  group: Option<ByteArray>,
+  /// This stream's share of its group, in basis points (10000 = 100%). 10000
+  /// when `group` is `None`.
+  share_bps: Int,
 }
 
 /// The datum a stream UTxO holds. It has the CIP-68 shape (metadata, version,
@@ -44,6 +52,10 @@ pub type StreamRedeemer {
   Cancel
   Pause
   Resume
+  /// The sender gives the stream to a new sender (`to`), and changes nothing
+  /// else: the team that replaces a treasury whose admins changed, say.
+  /// Last, so the others keep their constructor numbers.
+  Handover { to: Credential }
 }
 
 pub type NftRedeemer {

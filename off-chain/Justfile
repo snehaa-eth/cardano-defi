@@ -37,6 +37,15 @@ deploy-stream: _install
     npm run --silent bundle-blueprint
     npx tsx src/deploy-stream.ts
 
+# The organisation smoke test: a 3-of-5 multisig treasury (admins = MNEMONIC
+# accounts 0-4) creates, splits, pauses and cancels streams and withdraws one
+# paid to it, every action signed by 3 admins. With APP_URL (the frontend with a
+# MONGODB_URI) it goes through the app's proposals, including an expired and a
+# stale proposal rebuilt. Writes deployments/<network>-org.json.
+deploy-org: _install
+    npm run --silent bundle-blueprint
+    npx tsx src/deploy-org.ts
+
 # Cancel every stream the signer sent (leftovers of an interrupted smoke test).
 sweep-streams: _install
     npx tsx src/deploy-stream.ts sweep

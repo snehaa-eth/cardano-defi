@@ -19,8 +19,8 @@ import {
 const DEPLOYED = {
   treasury:
     "addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl",
-  hash: "5e899c411212ceb3b7249b07d31c960e56b0ccc547e595285fc204f3",
-  address: "addr_test1wp0gn8zpzgfvavahyjds05cujc89dvxvc4r7t9fgtlpqfuc4rkaul",
+  hash: "9d17646e079995c5eb6ef516f25c406044d986386a80ba26f672d320",
+  address: "addr_test1wzw3werwq7vet30tdm63dujugpsyfkvx8p4gpw3x7eedxgqstm559",
 };
 
 const day = 86_400_000n;
@@ -35,6 +35,8 @@ const base: Stream = {
   cliffTime: t0,
   endTime: t0 + 30n * day,
   pausedAt: null,
+  group: null,
+  shareBps: 10_000,
 };
 
 describe("stream script", () => {

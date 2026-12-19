@@ -1,0 +1,26 @@
+{
+  "network": "preprod",
+  "streamScriptHash": "40190a3e2e4c84fd1b6b25a1c15eba64da351302ce80c9edfd39bb58",
+  "org": {
+    "scriptHash": "ba4da6a0916ab7a551fdc13b719d451046ae6d026d65012d3d2edd93",
+    "address": "addr_test1wzaymf4qj94t0f23lhqnkuvag5gydtndqfkk2qfd85hdmychgzm79",
+    "threshold": 3,
+    "admins": 5
+  },
+  "via": "app",
+  "txs": {
+    "fund": "9e3ea11c4e5b7f481db397ba7c8f68bd82d5565734ff86ed1b37196600dd0e71",
+    "collateral": "1e9c16b7ca0c3e40423595028d7a3643e57bec97224078456c3fa4d2b029544a",
+    "org create": "302068b5377e684c6e7f1f7b441ad537ea2028febd99dba12e5f474c6876fe5e",
+    "org split": "3d5477075610982eb16ccfa3cb09f1ef0f2c162755bc7c8ed8300fc2b8519736",
+    "org pause ×3": "7f09d03a39b311bbe4ccf262eb3c005aefaf8e1af9bb0fa80b5ee5debbc69c42",
+    "org cancel 1": "692cde199999e4a3eb1b3b3fa962fc762df91414bf34509ce3acb3754caa6ceb",
+    "stream to org": "2a02531d333251b58c029490de3c4b6524a4ebc667cd6f7ed269c1c80ccb83a6",
+    "org withdraw": "d1a7bd7cbd258146ef94a2dc83218b00cfbae18bee621aa099ee1dc01601ae55",
+    "org cancel 3": "bb714e3518be3e3b39587a322f453c3e5b1daec57309d9183e50ea229240dd1d",
+    "rebuilt exp.": "fc0bc7224d065db9cfed448d58d081486b8c5531dcc62bcb0afc2748c14a4207",
+    "stale A": "660159f3faab4b5d78fcab52cce7465b50b4d4bf23c86ebf2c054076602cb073",
+    "rebuilt stale": "18da7912ebf7490ffd2b16bc423186716fcf92ded793f2f48af1b3d6a816bdf4",
+    "org cancel tests": "6a2e572f2d626bdc1261513fa0c5ee4aafdd06e23c25079caf505223c1e5bb22"
+  }
+}

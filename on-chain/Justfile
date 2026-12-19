@@ -8,6 +8,10 @@ build:
 test:
     @aiken check
 
+# Run the tests and write TEST_REPORT.md (results, what each test checks, execution cost).
+report:
+    @node scripts/test-report.mjs
+
 clean:
     @rm -rf build/
     @rm -f plutus.json

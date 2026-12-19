@@ -18,8 +18,12 @@ export interface Stream {
   /** The stream's id: the 28-byte hex that names its NFT pair. */
   id: string;
   name: string;
-  /** The sender's address: the connected wallet's when it is the sender, else the enterprise address of its key. */
+  /** The sender's address: the connected wallet's when it is the sender, else the enterprise address of its key or script. */
   sender: string;
+  /** Set when the sender is a script (a team's multisig treasury): its hash. */
+  senderScript?: string | null;
+  /** The team that sent it, when the sender is the treasury of a team the connected wallet is an admin of. */
+  team?: { id: string; name: string } | null;
   /** Who holds the stream NFT, and so may withdraw. Empty while unknown. */
   recipient: string;
   token: Token;
@@ -39,6 +43,10 @@ export interface Stream {
   nft: { policyId: string; assetName: string; burned: boolean };
   /** Created with other streams in one transaction: that transaction. */
   batch: string | null;
+  /** One share of a split stream: the group's id (its members share token, sender and schedule). Null otherwise. */
+  group: string | null;
+  /** Its share of the group in basis points (10000 = 100%); 10000 for a stream that isn't split. */
+  shareBps: number;
   events: StreamEvent[];
 }
 

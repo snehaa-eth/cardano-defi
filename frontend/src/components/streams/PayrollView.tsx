@@ -61,8 +61,8 @@ function PayrollHead({ morph }: { morph?: string | null }) {
             <span className={c.liveDot} aria-hidden="true" />
             Batch payroll · Cardano {NETWORKS[network].label}
           </span>
-          <h1 className={`${c.h1} ah-display`}>Batch payroll</h1>
-          <p className={c.sub}>Up to {BATCH_MAX} streams in one signature; each recipient gets their own Stream NFT.</p>
+          <h1 className={`${c.h1} ah-display`}>Payroll</h1>
+          <p className={c.sub}>Pay up to {BATCH_MAX} people with one signature. Each gets their own stream.</p>
         </div>
         <div className={r.headEnd}>
           <Link href="/create" className={`${btn.button} ${btn.outline} ${c.headLink}`}>
@@ -147,10 +147,10 @@ function PayrollForm() {
     script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
     lines.length === 0 ? "Add at least one recipient." :
     !tokenOn(token, network) ? `${TOKEN_INFO[token].name} is only on Preprod: pick another token.` :
-        lines.some((l) => !looksLikeAddress(l.recipient, mainnet)) ? `Every row needs a ${NETWORKS[network].label} address (${mainnet ? "addr1…" : "addr_test1…"}).` :
+        lines.some((l) => !looksLikeAddress(l.recipient, mainnet)) ? `Every row needs a ${NETWORKS[network].label} wallet address (it starts with ${mainnet ? "addr1" : "addr_test1"}).` :
     lines.some((l) => !tryRaw(l.amount)) ? "Every row needs an amount above zero." :
-    new Set(lines.map((l) => l.recipient)).size !== lines.length ? "One row per recipient." :
-    total > balances[token] ? `Not enough ${testTicker(token, network)} in the wallet.` : null;
+    new Set(lines.map((l) => l.recipient)).size !== lines.length ? "Each recipient can only be listed once." :
+    total > balances[token] ? `You don't have enough ${testTicker(token, network)}.` : null;
 
   const submit = async () => {
     if (problem) return;
@@ -205,7 +205,7 @@ function PayrollForm() {
             </div>
             <div className={c.form}>
               <div className={`${c.field}${pulse.token ? ` ${c.pulse}` : ""}`}>
-                <span className="ah-label">Token · every stream in the batch</span>
+                <span className="ah-label">Token · for everyone</span>
                 <TokenPicker network={network} value={token} onChange={setToken} balances={me ? balances : undefined} />
               </div>
               <div className={c.payHead} aria-hidden="true">
@@ -310,7 +310,7 @@ function PayrollForm() {
                     {nftLabel(id)} →
                   </Link>
                 ))}
-                <Link href="/admin">Admin →</Link>
+                <Link href="/admin">Pause or resume →</Link>
               </div>
             </section>
           )}
@@ -323,7 +323,7 @@ function PayrollForm() {
               <span className={c.cardMeta}>{NETWORKS[network].label}</span>
             </div>
             <div className={c.figure}>
-              <span className={c.figureLabel}>Total locked</span>
+              <span className={c.figureLabel}>Total deposit</span>
               <span className={`${c.figureValue} ah-display`}>
                 {amt(total, "headline")}
                 <span className={c.figureUnit}>{token}</span>
@@ -342,11 +342,11 @@ function PayrollForm() {
                 <dd>30 days</dd>
               </div>
               <div className={c.row}>
-                <dt>Fee · 1%, at withdraw</dt>
+                <dt>Fee · 1%, when withdrawn</dt>
                 <dd>{withUnit(amt(streamFee, "headline"), token)}</dd>
               </div>
               <div className={`${c.row} ${c.rowTotal}`}>
-                <dt>Total locked</dt>
+                <dt>Total deposit</dt>
                 <dd>{withUnit(amt(total, "headline"), token)}</dd>
               </div>
             </dl>
@@ -368,7 +368,7 @@ function PayrollForm() {
               </Button>
             ) : (
               <Button glyph="→" className={f.wide} busy={busy === "batch"} disabled={Boolean(problem) || busy !== null} onClick={() => void submit()}>
-                {busy === "batch" ? "Sign in wallet, then wait for a block…" : `Create ${lines.length} Streams in 1 Tx`}
+                {busy === "batch" ? "Waiting for your wallet…" : `Start ${lines.length} ${lines.length === 1 ? "stream" : "streams"}`}
               </Button>
             )}
           </section>

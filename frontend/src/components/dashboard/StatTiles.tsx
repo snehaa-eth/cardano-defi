@@ -41,13 +41,13 @@ export function StatTiles({ protocol, now, loading, networkLabel }: { protocol: 
   return (
     <section className={st.wrap} aria-label={`Across Cardano ${networkLabel}`}>
       <h2 className={st.title}>
-        Across the protocol <span>· Cardano {networkLabel}</span>
+        Everyone on Hyperfluid <span>· Cardano {networkLabel}</span>
       </h2>
       <dl className={st.tiles}>
-        <Tile color="#9DC4F5" icon={ICON.active} label="Active streams" value={dash(String(active))} note="scheduled, in a cliff, streaming or paused" />
-        <Tile color="#C8EBCF" icon={ICON.accrued} label="Accrued, unclaimed" value={tick(accrued)} note="earned by recipients, not yet withdrawn" />
-        <Tile color="#FFCADC" icon={ICON.free} label="Withdrawable now" value={tick(free)} note="past the cliff, ready to take" />
-        <Tile color="#FFD0C9" icon={ICON.fees} label="Fees collected" value={dash(protocol ? usd(protocol.fees) : "")} note="1% of each withdrawal, in the treasury" />
+        <Tile color="#9DC4F5" icon={ICON.active} label="Active streams" value={dash(String(active))} note="running, paused or about to start" />
+        <Tile color="#C8EBCF" icon={ICON.accrued} label="Earned, not withdrawn" value={tick(accrued)} note="earned by recipients, still in the streams" />
+        <Tile color="#FFCADC" icon={ICON.free} label="Ready to withdraw" value={tick(free)} note="can be taken out right now" />
+        <Tile color="#FFD0C9" icon={ICON.fees} label="Fees collected" value={dash(protocol ? usd(protocol.fees) : "")} note="the 1% fee on withdrawals" />
       </dl>
     </section>
   );

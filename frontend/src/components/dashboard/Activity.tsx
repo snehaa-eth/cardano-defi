@@ -19,7 +19,7 @@ const KIND: Partial<Record<EventKind, { label: string; color: string; glyph: str
  * newest first, each with how long ago and a link to the explorer.
  */
 export function History({ items, now }: { items: Item[]; now: number }) {
-  if (items.length === 0) return <p className={a.empty}>No withdrawals, pauses or cancels on your streams yet.</p>;
+  if (items.length === 0) return <p className={a.empty}>No withdrawals, pauses or cancels yet.</p>;
   return (
     <ol className={a.list}>
       {items.map((e) => {

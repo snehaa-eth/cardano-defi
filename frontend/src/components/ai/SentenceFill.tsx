@@ -341,7 +341,7 @@ export function SentenceFill({ kind, onFill }: { kind: Kind; onFill?: (fill: AiF
         <span className={s.star} aria-hidden="true">
           ✦
         </span>
-        Describe it · fills the form, you sign
+        Describe it · we fill the form, you review
       </span>
 
       {showReceipt ? (

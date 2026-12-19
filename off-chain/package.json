@@ -1,9 +1,26 @@
 {
-  "name": "my-app-off-chain",
-  "version": "0.0.0",
+  "name": "@hyperfluid-cardano/sdk",
+  "version": "0.1.0",
   "license": "MIT",
-  "description": "Off-chain stream bindings for Hyperfluid \u2014 importable as a library",
+  "description": "Hyperfluid SDK: per-second token streams on Cardano (create, withdraw, cancel, pause, resume, batch payroll), with stream NFTs (CIP-68).",
+  "keywords": [
+    "cardano",
+    "streaming",
+    "payroll",
+    "vesting",
+    "cip-68",
+    "meshjs",
+    "aiken",
+    "hyperfluid"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/snehaa-eth/cardano-defi.git",
+    "directory": "off-chain"
+  },
+  "homepage": "https://github.com/snehaa-eth/cardano-defi/tree/main/off-chain#readme",
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -15,11 +32,18 @@
     "./node": {
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/cli.*",
+    "!dist/deploy-stream.*",
+    "README.md"
   ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "bundle-blueprint": "node scripts/bundle-blueprint.mjs",
     "prebuild": "npm run bundle-blueprint",
@@ -29,14 +53,19 @@
     "prestart": "npm run bundle-blueprint",
     "start": "tsx src/cli.ts",
     "pretest": "npm run bundle-blueprint",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "prepack": "npm run build",
+    "prepublishOnly": "HYPERFLUID_RELEASE=1 npm test"
+  },
+  "peerDependencies": {
+    "@meshsdk/core": "2.0.1"
   },
   "dependencies": {
-    "@meshsdk/core": "2.0.1",
     "@noble/hashes": "1.8.2",
     "dotenv": "^16.4.0"
   },
   "devDependencies": {
+    "@meshsdk/core": "2.0.1",
     "@types/node": "^22.0.0",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0",

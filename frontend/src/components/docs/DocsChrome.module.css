@@ -1,0 +1,53 @@
+/* The docs' own frame (app/(docs)/layout.tsx): a slim sticky header and a footer line. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgb(255 255 255 / 0.9);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--hf-line);
+}
+.barInner { max-width: var(--ah-max); margin-inline: auto; padding: 14px var(--ah-s8); display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s4); }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--hf-ink); text-decoration: none; }
+.brandName { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; }
+.brandTag { padding: 3px 10px; border-radius: var(--hf-r-pill); background: var(--hf-yellow); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
+.barEnd { display: flex; align-items: center; gap: var(--ah-s3); }
+.barLink, .barCta {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--hf-r-pill);
+  font-size: var(--hf-size-body-s);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.barLink { color: var(--hf-ink); }
+.barLink:hover { background: var(--hf-pill); }
+.barCta { background: var(--hf-ink); color: #ffffff; }
+.barCta:hover { background: #2a2c2a; }
+.barLink:focus-visible, .barCta:focus-visible, .brand:focus-visible { outline: 3px solid var(--hf-green); outline-offset: 3px; }
+
+.foot {
+  max-width: var(--ah-max);
+  margin: var(--ah-s12) auto 0;
+  padding: var(--ah-s6) var(--ah-s8) var(--ah-s8);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ah-s4);
+  flex-wrap: wrap;
+  border-top: 1px solid var(--hf-line);
+  font-size: 13px;
+  color: var(--hf-muted);
+}
+.footLinks { display: inline-flex; gap: var(--ah-s4); }
+.footLinks a { color: var(--hf-ink-2); text-decoration: none; }
+.footLinks a:hover { color: var(--hf-ink); text-decoration: underline; text-underline-offset: 4px; }
+
+@media (max-width: 720px) {
+  .barInner { padding: 10px var(--ah-s4); }
+  .barNet, .barLink { display: none; }
+  .brandName { font-size: 18px; }
+  .foot { padding-inline: var(--ah-s4); }
+}

@@ -8,6 +8,7 @@ import { LiquidWaves } from "@/components/landing/LiquidWaves";
 import { BRAND } from "@/lib/brand";
 import { NETWORKS } from "@/lib/networks";
 import { useStore } from "@/lib/store";
+import { useNeedsYou } from "@/components/orgs/useNeedsYou";
 import a from "./AppShell.module.css";
 import { ChainStatus } from "./ChainStatus";
 
@@ -20,15 +21,18 @@ const I = (d: ReactNode) => (
 /**
  * The destinations, in the order people use them: watch, take what is yours, start a stream, pay a team, manage. Pages
  * without their own entry light up the entry they belong to (`also`): templates start a stream, the calendar is a view
- * of the streams, and admin's batch pause / resume is reached from the Sent streams.
+ * of the streams, and admin's batch pause / resume is reached from the Sent streams. Team Streams are shared multisig
+ * treasuries: their pages act for the org, every action a proposal its admins sign.
  */
-const NAV: { href: string; label: string; also?: string[]; icon: ReactNode }[][] = [
+const NAV: { href: string; label: string; short?: string; /** Not in the phone's tab bar: reached from New stream there. */ wide?: boolean; also?: string[]; icon: ReactNode }[][] = [
   [
-    { href: "/dashboard", label: "Dashboard", icon: I(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11h14V9" /></>) },
-    { href: "/claim", label: "Claim", icon: I(<><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>) },
-    { href: "/create", label: "New stream", also: ["/templates"], icon: I(<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>) },
-    { href: "/payroll", label: "Payroll", icon: I(<><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14c2 .8 3 3 3 6" /></>) },
+    { href: "/dashboard", label: "Dashboard", short: "Home", icon: I(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11h14V9" /></>) },
+    { href: "/claim", label: "Withdraw", icon: I(<><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>) },
+    { href: "/create", label: "New stream", short: "Create", also: ["/templates"], icon: I(<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>) },
+    { href: "/split", label: "Split payment", short: "Split", wide: true, icon: I(<><path d="M4 12h6" /><path d="M10 12c3 0 4-6 8-6h2" /><path d="M10 12c3 0 4 6 8 6h2" /><path d="M10 12h10" /></>) },
+    { href: "/payroll", label: "Payroll", wide: true, icon: I(<><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14c2 .8 3 3 3 6" /></>) },
     { href: "/streams", label: "Streams", also: ["/calendar", "/admin"], icon: I(<><path d="M3 8c3-3 6 3 9 0s6 3 9 0" /><path d="M3 14c3-3 6 3 9 0s6 3 9 0" /></>) },
+    { href: "/teams", label: "Teams", short: "Teams", icon: I(<><rect x="4" y="9" width="16" height="11" rx="2" /><path d="M9 9V6a3 3 0 0 1 6 0v3" /><path d="m9.5 14.5 2 2 3.5-3.5" /></>) },
   ],
 ];
 
@@ -52,6 +56,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { network, wallet, disconnect } = useStore();
+  const waiting = useNeedsYou();
   const [collapsed, setCollapsed] = useState(false);
   const navRef = useRef<HTMLElement | null>(null);
   const [pill, setPill] = useState<Pill>({ x: 0, y: 0, w: 0, h: 0, on: false });
@@ -90,7 +95,8 @@ export function Sidebar() {
   }, [toActive]);
 
   const logOut = () => {
-    if (wallet) disconnect();
+    // Always, even with no wallet connected now: a Teams sign-in can outlive the wallet connection.
+    disconnect();
     router.push("/");
   };
 
@@ -121,18 +127,33 @@ export function Sidebar() {
         />
         {NAV.map((group, g) => (
           <div key={g} className={a.navGroup}>
-            {group.map((n) => (
+            {group.filter((n) => n.href !== "/teams" || network !== "mainnet").map((n) => (
               <Link
                 key={n.href}
                 href={n.href}
-                className={a.navLink}
+                className={`${a.navLink} ${n.wide ? a.navWide : ""}`}
                 aria-current={[n.href, ...(n.also ?? [])].some((h) => under(pathname, h)) ? "page" : undefined}
                 aria-label={collapsed ? n.label : undefined}
                 title={collapsed ? n.label : undefined}
                 onMouseEnter={(e) => moveTo(e.currentTarget)}
               >
                 {n.icon}
-                <span className={`${a.navText} ${a.label}`}>{n.label}</span>
+                <span className={`${a.navText} ${a.label}`}>
+                  {n.short ? (
+                    <>
+                      <span className={a.navLong}>{n.label}</span>
+                      <span className={a.navShort}>{n.short}</span>
+                    </>
+                  ) : (
+                    n.label
+                  )}
+                </span>
+                {n.href === "/teams" && waiting.length > 0 && (
+                  <span className={a.badge}>
+                    {waiting.length}
+                    <span className="ah-sr"> waiting for you</span>
+                  </span>
+                )}
               </Link>
             ))}
           </div>

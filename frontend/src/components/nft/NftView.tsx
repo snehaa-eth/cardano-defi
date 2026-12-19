@@ -49,7 +49,7 @@ function View({ m, now }: { m: Stream; now: number | null }) {
     ["end", dayMonthYear(m.end)],
     ["cliff", m.cliff > m.start ? dayMonthYear(m.cliff) : "None"],
     ["sender", contactName(m.sender) ?? shortAddress(m.sender)],
-    ["owner", m.nft.burned ? "None, burned" : m.recipient ? `${contactName(m.recipient) ?? ""} ${shortAddress(m.recipient)}`.trim() : "·"],
+    ["owner", m.nft.burned ? "None (stream closed)" : m.recipient ? `${contactName(m.recipient) ?? ""} ${shortAddress(m.recipient)}`.trim() : "·"],
     ["status", m.nft.burned ? "Burned" : label],
     ["policy", `${m.nft.policyId.slice(0, 10)}…${m.nft.policyId.slice(-6)}`],
     ["(222) user", m.nft.assetName],
@@ -60,7 +60,7 @@ function View({ m, now }: { m: Stream; now: number | null }) {
       <PageHead
         back={[`/streams/${m.id}`, m.name]}
         title={`Stream NFT ${nftLabel(m.id)}`}
-        sub="A CIP-68 pair: whoever holds the (222) user token is the recipient."
+        sub="Whoever holds this NFT is the recipient and gets paid."
         actions={
           <>
             <Chip variant={variant}>{label}</Chip>
@@ -85,12 +85,12 @@ function View({ m, now }: { m: Stream; now: number | null }) {
             </dl>
           </Panel>
           <div className={n.actions}>
-            <Button kind="outline" disabled title="Send the (222) token from your wallet: whoever holds it becomes the recipient">
-              Transfer · send the NFT from your wallet
+            <Button kind="outline" disabled title="Send this NFT from your wallet to someone else. They become the recipient.">
+              Transfer from your wallet
             </Button>
             <Link href={`/streams/${m.id}`}>View stream →</Link>
           </div>
-          <p className={s.ruleNote}>{m.nft.burned ? "Burned when the stream ended." : "Burned on finish or cancel."}</p>
+          <p className={s.ruleNote}>{m.nft.burned ? "Removed when the stream closed." : "Removed when the stream closes."}</p>
         </div>
       </div>
     </main>

@@ -60,7 +60,7 @@ export function NewStreamBanner({ txHash }: { txHash?: string }) {
     <div className={s.banner} role="status">
       <span className={s.text}>
         <span className={s.dot} aria-hidden="true" />
-        Stream live
+        Stream started
         <span className={s.sep} aria-hidden="true">·</span>
         NFT minted
         {txHash && (
@@ -86,8 +86,8 @@ export function NewStreamBanner({ txHash }: { txHash?: string }) {
             </span>
           </button>
         )}
-        <button type="button" className={`${s.copy} ${copied === "claim" ? s.copied : ""}`} onClick={() => copy("claim")} aria-label={copied === "claim" ? "Claim link copied" : "Copy claim link for the recipient"}>
-          <span className={s.idle}>Copy claim link</span>
+        <button type="button" className={`${s.copy} ${copied === "claim" ? s.copied : ""}`} onClick={() => copy("claim")} aria-label={copied === "claim" ? "Link copied" : "Copy a link for the recipient to withdraw"}>
+          <span className={s.idle}>Copy link for recipient</span>
           <span className={s.done} aria-hidden="true">
             Copied ✓
           </span>

@@ -47,7 +47,7 @@ export function FaucetButton() {
     }
   };
 
-  const label = sending ? "Sending…" : phase === "sent" ? "Received ✓" : `Get ${faucetAmount} stables`;
+  const label = sending ? "Sending…" : phase === "sent" ? "Received ✓" : `Get ${faucetAmount} test dollars`;
   // Phones: the same button, with a short label so it never collapses to an unlabeled dot.
   const short = sending ? "…" : phase === "sent" ? "✓" : `${faucetAmount}`;
 
@@ -61,7 +61,7 @@ export function FaucetButton() {
         disabled={sending}
         aria-busy={sending}
         aria-label={label}
-        title={me ? `Claim ${faucetAmount} of each test stablecoin (${FAUCET_TOKENS.join(", ")}) to try streaming` : "Connect a wallet to claim test stablecoins"}
+        title={me ? `Free test money: ${faucetAmount} of each test stablecoin (${FAUCET_TOKENS.join(", ")}), to try a stream` : "Connect a wallet to get test dollars"}
       >
         <span className={s.faucetDrop} aria-hidden="true" />
         <span className={s.faucetLabel}>{label}</span>

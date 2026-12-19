@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CliffInfo, LabelWithInfo } from "@/components/form/InfoTip";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -61,12 +62,15 @@ function CreateHead({ morph }: { morph?: string | null }) {
             <span className={c.liveDot} aria-hidden="true" />
             New stream · Cardano {NETWORKS[network].label}
           </span>
-          <h1 className={`${c.h1} ah-display`}>Create stream</h1>
-          <p className={c.sub}>Lock a deposit once; it streams to the recipient every second.</p>
+          <h1 className={`${c.h1} ah-display`}>New stream</h1>
+          <p className={c.sub}>Deposit once. The recipient gets paid every second.</p>
         </div>
         <div className={r.headEnd}>
+          <Link href="/split" className={`${btn.button} ${btn.outline} ${c.headLink} ${c.phoneOnly}`}>
+            <span className={btn.label}>Split →</span>
+          </Link>
           <Link href="/payroll" className={`${btn.button} ${btn.outline} ${c.headLink}`}>
-            <span className={btn.label}>Batch payroll →</span>
+            <span className={btn.label}>Payroll →</span>
           </Link>
         </div>
       </header>
@@ -173,13 +177,13 @@ function CreateForm() {
   const name = title.trim() || `${token} stream · ${shortAddress(recipient || "addr_test1…")}`;
 
   const problem =
-    !me ? "Connect a wallet to sign." :
+    !me ? "Connect a wallet to continue." :
     script === null ? "The stream contract isn't built (blueprint/plutus.json is missing)." :
-    !tokenOn(token, network) ? `${TOKEN_INFO[token].name} is only on Preprod: pick another token.` :
+    !tokenOn(token, network) ? `${TOKEN_INFO[token].name} is only on Preprod. Pick another token.` :
     raw === null || raw === 0n ? "Enter an amount above zero." :
-    raw > balances[token] ? `More than your ${withUnit(amt(balances[token], "headline"), testTicker(token, network))}.` :
-    !looksLikeAddress(recipient, network === "mainnet") ? `The recipient must be a ${NETWORKS[network].label} address (${network === "mainnet" ? "addr1" : "addr_test1"}…).` :
-    new TextEncoder().encode(name).length > 60 ? "Keep the name under 60 bytes." :
+    raw > balances[token] ? `That's more than your ${withUnit(amt(balances[token], "headline"), testTicker(token, network))}.` :
+    !looksLikeAddress(recipient, network === "mainnet") ? `Paste a ${NETWORKS[network].label} wallet address (it starts with ${network === "mainnet" ? "addr1" : "addr_test1"}).` :
+    new TextEncoder().encode(name).length > 60 ? "Keep the name shorter." :
     !startDate || !endDate || span <= 0 ? "The end date must be after the start date." :
     end <= today ? "The end date must be in the future." :
     cliffDays * DAY >= span ? "The cliff must end before the stream does." : null;
@@ -199,6 +203,8 @@ function CreateForm() {
     cancelledAt: null,
     nft: { policyId: script?.hash ?? "", assetName: "", burned: false },
     batch: null,
+    group: null,
+    shareBps: 10_000,
     events: [],
   };
 
@@ -264,7 +270,7 @@ function CreateForm() {
               <h2 id="create-terms" className={c.cardTitle}>
                 Terms
               </h2>
-              <span className={c.cardMeta}>Nothing is signed until you review</span>
+              <span className={c.cardMeta}>You review before anything is sent</span>
             </div>
             <form
               id="create-form"
@@ -287,7 +293,7 @@ function CreateForm() {
                 />
                 <span className={f.fieldFoot}>
                   <span className={f.help}>
-                    {wantRecipient && !recipient ? "The sentence had no address: paste the recipient's." : "Gets the Stream NFT; whoever holds it withdraws."}
+                    {wantRecipient && !recipient ? "Your sentence had no address. Paste the recipient's here." : "The wallet that gets paid. It receives the stream as an NFT."}
                   </span>
                   {me && (
                     <button type="button" className={f.textAction} onClick={() => setRecipient(me)}>
@@ -312,7 +318,7 @@ function CreateForm() {
                   </span>
                 </span>
                 <span className={f.fieldFoot}>
-                  <span className={f.help}>Balance {withUnit(amt(balances[token], "headline"), testTicker(token, network))}</span>
+                  <span className={f.help}>You have {withUnit(amt(balances[token], "headline"), testTicker(token, network))}</span>
                   <button type="button" className={f.textAction} onClick={() => setAmount(amt(balances[token], "headline").replace(/,/g, ""))}>
                     Max
                   </button>
@@ -331,7 +337,7 @@ function CreateForm() {
               </div>
 
               <div className={`${c.field}${pf("cliff")}`}>
-                <span className="ah-label">Cliff</span>
+                <LabelWithInfo text="Cliff" infoLabel="What is a cliff?" info={<CliffInfo />} />
                 <div className={f.segment} role="group" aria-label="Cliff">
                   {CLIFFS.map((d) => (
                     <Button key={d} size="small" kind={cliffDays === d ? "ticket" : "outline"} aria-pressed={cliffDays === d} onClick={() => setCliffDays(d)}>
@@ -350,7 +356,7 @@ function CreateForm() {
                   <span className={c.moreValue}>Name: {name}</span>
                 </summary>
                 <label className={c.moreBody}>
-                  <span className="ah-label">Name · on the NFT</span>
+                  <span className="ah-label">Stream name</span>
                   <input className={c.input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={name} maxLength={60} />
                 </label>
               </details>
@@ -367,7 +373,7 @@ function CreateForm() {
                 </Button>
               ) : (
                 <Button type="submit" glyph="→" className={f.wide} disabled={Boolean(problem)}>
-                  Review and Sign
+                  Review
                 </Button>
               )}
             </form>
@@ -380,7 +386,7 @@ function CreateForm() {
               <h2 className={c.cardTitle}>Preview</h2>
               {days > 0 && <span className={c.cardMeta}>{days} days</span>}
             </div>
-            {start > 0 && end > 0 ? <StreamNft stream={preview} now={null} small preview /> : <div className={c.nftEmpty}>Pick dates to see the NFT</div>}
+            {start > 0 && end > 0 ? <StreamNft stream={preview} now={null} small preview /> : <div className={c.nftEmpty}>Pick dates to see a preview</div>}
             <dl className={c.rows}>
               <div className={c.row}>
                 <dt>Per day</dt>
@@ -395,11 +401,11 @@ function CreateForm() {
                 <dd>{cliffDays === 0 ? "None" : start ? dayMonthYear(start + cliffDays * DAY) : "·"}</dd>
               </div>
               <div className={c.row}>
-                <dt>Fee · 1%, at withdraw</dt>
+                <dt>Fee · 1%, when withdrawn</dt>
                 <dd>{raw ? withUnit(amt(fee, "headline"), token) : "·"}</dd>
               </div>
               <div className={`${c.row} ${c.rowTotal}`}>
-                <dt>You lock</dt>
+                <dt>You deposit</dt>
                 <dd>{raw ? withUnit(amt(raw, "headline"), token) : "·"}</dd>
               </div>
             </dl>
@@ -432,16 +438,16 @@ function CreateForm() {
         )}
 
       {review && raw !== null && (
-        <Modal label="Review" title="Lock and stream" onClose={() => setReview(false)}>
+        <Modal label="Review" title="Start this stream" onClose={() => setReview(false)}>
           <Breakdown
             rows={[
               ["Network", NETWORKS[network].label],
               ["Recipient", recipient === me ? "You" : shortAddress(recipient)],
-              ["Window", `${dayMonthYear(start)} → ${dayMonthYear(end)}`],
+              ["Dates", `${dayMonthYear(start)} → ${dayMonthYear(end)}`],
               ["Cliff", cliffDays === 0 ? "None" : `${cliffDays} days`],
               ["Rate", `${withUnit(amt(perDay, "headline"), token)} / day`],
-              ["Fee · 1% on withdraw", withUnit(amt(fee, "headline"), token)],
-              ["You lock now", withUnit(amt(raw, "headline"), token)],
+              ["Fee · 1%, when withdrawn", withUnit(amt(fee, "headline"), token)],
+              ["You deposit now", withUnit(amt(raw, "headline"), token)],
             ]}
           />
           <ExplainStream stream={preview} />
@@ -451,7 +457,7 @@ function CreateForm() {
               Edit
             </Button>
             <Button size="small" glyph="→" busy={busy === "create"} disabled={busy !== null} onClick={() => void sign()}>
-              {busy === "create" ? "Sign in wallet, then wait for a block…" : "Sign and lock"}
+              {busy === "create" ? "Waiting for your wallet…" : "Sign and start"}
             </Button>
           </div>
         </Modal>

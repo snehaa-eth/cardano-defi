@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CreateView } from "@/components/streams/CreateView";
 
-export const metadata: Metadata = { title: "Create stream" };
+export const metadata: Metadata = { title: "New stream" };
 
 /** Suspense, because the form reads ?template=… from the URL. */
 export default function Page() {

@@ -106,8 +106,8 @@ export function ClaimView() {
   const head = (extra?: ReactNode) => (
     <PageHead
       kicker={`Live · Cardano ${NETWORKS[network].label}`}
-      title="Claim"
-      sub="Everything your streams have earned so far, withdrawn in one transaction."
+      title="Withdraw"
+      sub="Take out what your streams have earned, in one step."
       actions={
         <>
           <Link href="/streams" className={c.headLink}>
@@ -126,12 +126,12 @@ export function ClaimView() {
         <section className={c.connect} aria-label="Connect a wallet">
           <Water level={10} />
           <div className={c.connectBody}>
-            <span className={c.kicker}>Withdrawable now</span>
+            <span className={c.kicker}>Ready to withdraw</span>
             <span className={`${c.ghost} ah-display`} aria-hidden="true">
               <Live value={0} decimals={6} roll={4} />
               <span className={c.ghostUnit}>/ s</span>
             </span>
-            <p className={c.connectText}>Connect the wallet that holds your Stream NFTs to see what you can claim.</p>
+            <p className={c.connectText}>Connect the wallet you get paid to, to see what you've earned.</p>
             <Button glyph="→" onClick={openWallet} className={c.connectButton}>
               Connect wallet
             </Button>
@@ -188,10 +188,10 @@ export function ClaimView() {
       {pour && <Pour from={pour.from} to={pour.to} />}
 
       <div className={c.heroRow}>
-        <section ref={heroRef} className={`${c.hero} ${draining ? c.draining : ""}`} aria-label="Withdrawable now" aria-live="off">
+        <section ref={heroRef} className={`${c.hero} ${draining ? c.draining : ""}`} aria-label="Ready to withdraw" aria-live="off">
           <Water level={level} fillMs={draining ? POUR_MS : 1200} fast={draining} />
           <span className={c.kicker}>
-            Withdrawable now · {sum.claimable.length === 0 ? "nothing yet" : `from ${plural(sum.claimable.length, "stream")}`}
+            Ready to withdraw · {sum.claimable.length === 0 ? "nothing yet" : `from ${plural(sum.claimable.length, "stream")}`}
           </span>
           {sum.totals.length === 0 ? (
             <div className={c.line}>
@@ -210,7 +210,7 @@ export function ClaimView() {
           )}
           <span className={c.heroNote}>
             <span className={c.liveDot} aria-hidden="true" />
-            Accrued by {clock(now)} UTC, from the streams&apos; schedules · refreshed every second
+            Earned as of {clock(now)} UTC · updates every second
           </span>
         </section>
 
@@ -220,11 +220,11 @@ export function ClaimView() {
               {sum.totals.map((t) => (
                 <div key={t.token} className={c.sumBlock}>
                   <div className={c.sumRow}>
-                    <dt>Accrued · {testTicker(t.token)}</dt>
+                    <dt>Earned · {testTicker(t.token)}</dt>
                     <dd>{amt(t.gross, "ledger")}</dd>
                   </div>
                   <div className={c.sumRow}>
-                    <dt>Fee · 1% to treasury</dt>
+                    <dt>Fee · 1%</dt>
                     <dd>− {amt(t.fee, "ledger")}</dd>
                   </div>
                   <div className={`${c.sumRow} ${c.sumTotal}`}>
@@ -237,7 +237,7 @@ export function ClaimView() {
           ) : (
             <p className={c.sideText}>
               {sum.received.length === 0 ? (
-                <>No streams are paying this wallet yet. When someone streams to you, what accrues shows up here.</>
+                <>No one is paying this wallet yet. When someone streams to you, your earnings show up here.</>
               ) : unlock ? (
                 <>
                   {unlock.kind === "cliff" ? (
@@ -251,9 +251,9 @@ export function ClaimView() {
                   in {countdown(unlock.at - now)}.
                 </>
               ) : sum.paused.length > 0 ? (
-                <>Your streams are paused by their sender and nothing is waiting. Accrual restarts when the sender resumes.</>
+                <>The sender paused your streams, and nothing is waiting. Payments restart when they resume.</>
               ) : (
-                <>Nothing has accrued since your last withdrawal. Check back in a moment.</>
+                <>Nothing new since your last withdrawal. Check back in a moment.</>
               )}
             </p>
           )}
@@ -266,17 +266,17 @@ export function ClaimView() {
             <p className={c.fine}>
               {sum.more > 0 && (
                 <>
-                  One transaction takes up to {WITHDRAW_MAX} streams. This one takes the {sum.batch.length} largest ({totalsText(sum.batchTotals)} before the fee); withdraw again for the
+                  One withdrawal covers up to {WITHDRAW_MAX} streams. This one takes the {sum.batch.length} largest ({totalsText(sum.batchTotals)} before the fee). Withdraw again for the
                   other {sum.more}.{" "}
                 </>
               )}
-              The validator pays what had accrued a minute before signing (the transaction&apos;s earliest valid moment), so the payout is about a minute&apos;s accrual below
-              the ticker. Your wallet also pays the Cardano network fee in tADA.
+              You get what was earned up to about a minute ago, so it&apos;s a little less than the live number. Your wallet also pays a small
+              network fee in test ada.
             </p>
           )}
           {wrongNet && walletNetwork && (
             <p className={c.fine}>
-              Your wallet is on {NETWORKS[walletNetwork].label}, the app on {NETWORKS[network].label}: switch one (see the banner above) to withdraw.
+              Your wallet is on {NETWORKS[walletNetwork].label} but the app is on {NETWORKS[network].label}. Switch one (see the banner above) to withdraw.
             </p>
           )}
         </section>
@@ -292,10 +292,10 @@ export function ClaimView() {
         <div className={c.card} data-tone={myTx.state === "confirmed" ? "ok" : "info"} role="status">
           <span className={c.doneTitle}>
             {myTx.state === "pending"
-              ? "Submitted · waiting for a block…"
+              ? "Sent · confirming…"
               : myTx.state === "confirmed"
-                ? "Withdrawn · confirmed on chain"
-                : "Submitted · not seen on chain yet, it may still land"}
+                ? "Withdrawn · confirmed"
+                : "Sent · not confirmed yet, it may still go through"}
           </span>
           <TxRef hash={myTx.hash}>{myTx.label}</TxRef>
         </div>
@@ -305,8 +305,8 @@ export function ClaimView() {
         <div className={c.card} aria-label="Paused streams">
           <span className={c.pausedSwatch} aria-hidden="true" />
           <p>
-            {plural(sum.paused.length, "stream")} {sum.paused.length === 1 ? "is" : "are"} paused by the sender: accrual is frozen until they resume. Whatever accrued before
-            the pause is still yours and is included above.
+            {plural(sum.paused.length, "stream")} {sum.paused.length === 1 ? "is" : "are"} paused by the sender. Nothing more is earned until they resume. What you earned
+            before the pause is still yours, and is counted above.
           </p>
         </div>
       )}
@@ -339,11 +339,11 @@ function SourceRow({ stream: m, now, inBatch }: { stream: Stream; now: number; i
         <span className={c.rowChips}>
           <TokenChip token={m.token} />
           {st === "cliff" ? <Chip variant="pending">Cliff in {countdown(m.cliff - now)}</Chip> : st !== "streaming" && <Chip variant={variant}>{text}</Chip>}
-          {inBatch && <Chip variant="repaid">This tx</Chip>}
+          {inBatch && <Chip variant="repaid">In this withdrawal</Chip>}
         </span>
         <span className={c.rowAmount}>
           {amt(free, "ledger")}
-          <span className={c.rowOf}>withdrawable</span>
+          <span className={c.rowOf}>to withdraw</span>
         </span>
       </Link>
     </li>

@@ -125,10 +125,10 @@ export function PersonalTank({
           <Ticker value={tokens(total)} decimals={6} roll={4} prefix="$" rollClassName={h.micro} />
         </span>
         {empty ? (
-          <span className={h.note}>Nothing is streaming to this wallet yet. Send yourself a stream to watch it flow.</span>
+          <span className={h.note}>Nothing is coming to you yet. Try sending yourself a stream.</span>
         ) : total > 0n && largest ? (
           <span className={h.note}>
-            ready to claim
+            ready to withdraw
             <span className={h.token}>
               <TokenIcon token={largest.token} size={18} />
               <b>{amt(largest.gross, "ledger")}</b> {largest.token}
@@ -139,10 +139,10 @@ export function PersonalTank({
           <span className={h.note}>
             {next ? (
               <>
-                {next.kind === "cliff" ? "Cliff unlocks" : "Next stream starts"} in <b>{countdown(next.at - now)}</b>
+                {next.kind === "cliff" ? "Cliff ends" : "Next stream starts"} in <b>{countdown(next.at - now)}</b>
               </>
             ) : (
-              "Nothing to claim yet"
+              "Nothing to withdraw yet"
             )}
           </span>
         )}
@@ -151,11 +151,11 @@ export function PersonalTank({
             faucet && <span className={h.ctas}>{faucet}</span>
           ) : (
             <>
-              over {plural(sum.received.length, "stream")}
+              from {plural(sum.received.length, "stream")}
               {paying > 0 && (
                 <>
                   {" "}
-                  · <Link href="/streams">and {plural(paying, "stream")} you pay out</Link>
+                  · <Link href="/streams">and {plural(paying, "stream")} you send</Link>
                 </>
               )}
             </>
@@ -172,7 +172,7 @@ export function PersonalTank({
       {total > 0n && (
         <div className={h.surface}>
           <Link href="/claim" className={h.claim}>
-            Claim
+            Withdraw
             <span className={h.claimArrow} aria-hidden="true">
               <span className="ah-glyph">→</span>
             </span>
@@ -227,7 +227,7 @@ export function TankSkeleton({ networkLabel }: { networkLabel: string }) {
       <div className={h.text}>
         <span className={h.kicker}>Streaming to you · {networkLabel}</span>
         <span className={`${h.total} ah-display`}>···</span>
-        <span className={h.note}>Reading the chain</span>
+        <span className={h.note}>Loading…</span>
       </div>
       <Water level={14} />
     </section>

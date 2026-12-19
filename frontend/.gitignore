@@ -1,2 +1,4 @@
 .next
 .playwright-mcp
+# Teams and approval requests in local development (src/lib/teams.server.ts)
+.data/

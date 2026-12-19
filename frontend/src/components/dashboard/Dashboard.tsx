@@ -66,7 +66,7 @@ export function Dashboard() {
   const faucetButton: ReactNode = faucet ? (
     <button type="button" className={me ? d.faucetQuiet : d.faucet} onClick={fct.click} disabled={fct.phase === "sending"} aria-busy={fct.phase === "sending" || undefined}>
       <span className={d.faucetDrop} aria-hidden="true" />
-      {fct.phase === "sending" || fct.phase === "want" ? (me ? "Sending…" : "Connect to claim…") : fct.phase === "sent" ? "Received ✓" : `Get ${faucetAmount} test stables`}
+      {fct.phase === "sending" || fct.phase === "want" ? (me ? "Sending…" : "Connect a wallet…") : fct.phase === "sent" ? "Received ✓" : `Get ${faucetAmount} test dollars`}
     </button>
   ) : null;
   return (
@@ -100,6 +100,7 @@ export function DashboardView({
   faucet,
   faucetError,
   openWallet,
+  top,
 }: {
   ready: boolean;
   streams: Stream[];
@@ -110,6 +111,8 @@ export function DashboardView({
   faucet: ReactNode;
   faucetError: string | null;
   openWallet: () => void;
+  /** Something that can't wait, above the tank. */
+  top?: ReactNode;
 }) {
   // Money figures move once a second (their last digits roll); the lanes glide between those seconds.
   const sec = useNow(1000);
@@ -187,10 +190,11 @@ export function DashboardView({
   return (
     <main className={`${r.page} ${d.root}`}>
       <h1 className={d.srOnly}>Dashboard</h1>
+      {top}
       <div className={d.hero}>{hero}</div>
       {faucetError && (
         <p className={d.faucetError} role="alert">
-          Faucet: {faucetError}
+          Couldn't send test dollars: {faucetError}
         </p>
       )}
       <StatTiles protocol={protocol} now={t} loading={loading} networkLabel={net} />

@@ -26,7 +26,7 @@ export function Loading({ heights }: { heights: number[] }) {
       {heights.map((h, i) => (
         <div key={i} className={s.block} style={{ height: h }} />
       ))}
-      <span className={s.reading}>Reading the chain</span>
+      <span className={s.reading}>Loading…</span>
     </div>
   );
 }

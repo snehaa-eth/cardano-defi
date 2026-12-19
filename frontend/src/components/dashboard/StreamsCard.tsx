@@ -77,7 +77,7 @@ export function StreamsCard({ lanes, total, history, now }: { lanes: Lane[]; tot
           lanes.length > 0 ? (
             <LaneList lanes={lanes} now={now} />
           ) : (
-            <Empty>Nothing is streaming to or from this wallet right now.</Empty>
+            <Empty>No streams running right now.</Empty>
           )
         ) : (
           <History items={history} now={now} />

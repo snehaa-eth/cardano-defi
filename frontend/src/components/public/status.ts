@@ -57,7 +57,7 @@ export function publicStatus(p: PublicStream, now: number): PublicStatus {
     return {
       kind: "completed",
       label: "Completed",
-      line: `Completed · ${u(p.paidOut > 0n ? p.paidOut : s.deposit)} paid out · NFT burned on ${dayMonthYear(p.closed.time)}`,
+      line: `Completed · ${u(p.paidOut > 0n ? p.paidOut : s.deposit)} paid out · closed on ${dayMonthYear(p.closed.time)}`,
       shown: s.deposit,
       countdownTo: null,
       live: false,
@@ -69,7 +69,7 @@ export function publicStatus(p: PublicStream, now: number): PublicStatus {
     case "scheduled":
       return { kind: "scheduled", label: "Scheduled", line: `Starts on ${dayMonthYear(s.start)}`, shown: 0n, countdownTo: s.start, live: false };
     case "cliff":
-      return { kind: "cliff", label: "In cliff", line: `Unlocks on ${dayMonthYear(s.cliff)} · nothing is withdrawable before then`, shown: 0n, countdownTo: s.cliff, live: false };
+      return { kind: "cliff", label: "Before cliff", line: `Unlocks on ${dayMonthYear(s.cliff)} · nothing can be withdrawn before then`, shown: 0n, countdownTo: s.cliff, live: false };
     case "paused":
       return { kind: "paused", label: "Paused", line: `Paused by the sender on ${dayMonthYear(s.pausedAt!)} · ${u(shown)} earned`, shown, countdownTo: null, live: false };
     case "done": {

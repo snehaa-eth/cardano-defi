@@ -4,10 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
 import a from "./AppShell.module.css";
+import { NotificationBell } from "@/components/orgs/NotificationBell";
 import { ConnectControl } from "./ConnectControl";
 import { FaucetButton } from "./FaucetButton";
+import { WorkspaceSwitch } from "@/components/orgs/WorkspaceSwitch";
 
-const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "New stream", templates: "Templates", payroll: "Payroll", admin: "Admin", claim: "Claim", calendar: "Calendar", nft: "NFT" };
+const LABEL: Record<string, string> = { dashboard: "Dashboard", streams: "Streams", create: "New stream", templates: "Templates", payroll: "Payroll", split: "Split payment", admin: "Pause or resume", claim: "Withdraw", calendar: "Calendar", nft: "NFT", teams: "Teams", new: "New", join: "Join" };
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 
@@ -16,7 +18,7 @@ function crumbs(path: string): { href: string; label: string }[] {
   const parts = path.split("/").filter(Boolean);
   return parts.map((p, i) => ({
     href: "/" + parts.slice(0, i + 1).join("/"),
-    label: LABEL[p] ?? `Stream ${decodeURIComponent(p).length > 12 ? decodeURIComponent(p).slice(0, 8) + "…" : decodeURIComponent(p)}`,
+    label: LABEL[p] ?? (parts[0] === "teams" ? "Team" : null) ?? `Stream ${decodeURIComponent(p).length > 12 ? decodeURIComponent(p).slice(0, 8) + "…" : decodeURIComponent(p)}`,
   }));
 }
 
@@ -45,7 +47,9 @@ export function Topbar() {
         ))}
       </nav>
       <div className={a.topActions}>
+        <WorkspaceSwitch />
         {!under(pathname, "/dashboard") && <FaucetButton />}
+        <NotificationBell />
         <ConnectControl />
       </div>
     </header>

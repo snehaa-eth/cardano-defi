@@ -63,7 +63,7 @@ export function CalendarView({ embedded = false }: { embedded?: boolean }) {
         <PageHead
           kicker={`Cardano ${NETWORKS[network].label} · dates in UTC`}
           title="Calendar"
-          sub="When your streams start, unlock and end, coming in and going out."
+          sub="When your streams start, unlock and end."
         />
         {children}
       </main>

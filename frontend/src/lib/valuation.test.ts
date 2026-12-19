@@ -23,6 +23,8 @@ function stream(over: Partial<Stream> = {}): Stream {
     cancelledAt: null,
     nft: { policyId: "p", assetName: "a", burned: false },
     batch: null,
+    group: null,
+    shareBps: 10_000,
     events: [],
     ...over,
   };

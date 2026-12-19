@@ -57,12 +57,12 @@ export function Modal({
   );
 }
 
-/** A breakdown as ledger rows; the last row is drawn as the total. */
-export function Breakdown({ rows }: { rows: [string, string][] }) {
+/** A breakdown as ledger rows; the last row is drawn as the total, unless `total` is false. */
+export function Breakdown({ rows, total = true }: { rows: [string, string][]; total?: boolean }) {
   return (
     <dl className={s.sum}>
       {rows.map(([k, v], i) => (
-        <div key={k} className={`${s.sumRow} ${i === rows.length - 1 ? s.sumTotal : ""}`}>
+        <div key={k} className={`${s.sumRow} ${total && i === rows.length - 1 ? s.sumTotal : ""}`}>
           <dt>{k}</dt>
           <dd>{v}</dd>
         </div>

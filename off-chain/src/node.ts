@@ -9,15 +9,16 @@ import {
   YaciProvider,
 } from "@meshsdk/core";
 
+import { DEPLOYMENTS, isNetwork, type Network } from "./deployments.js";
 import { StreamContract } from "./stream.js";
+
+export type { Network };
 
 // Node-only helpers: reading configuration from the environment and wiring up a
 // provider + wallet. Importing this in a browser bundle would pull in `node:fs`
 // (via dotenv); frontends import the package root ("." → ./contract), which
 // already carries the bundled blueprint, and build their own BrowserWallet.
 
-const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
-export type Network = keyof typeof NETWORK_IDS;
 
 // Demeter's Blockfrost-compatible API, authenticated by the key in the hostname.
 const demeterUrl = (network: Network, apiKey: string) =>
@@ -72,7 +73,7 @@ export function loadEnv(
   const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
 
   const missing: string[] = [];
-  if (!(network in NETWORK_IDS))
+  if (!isNetwork(network))
     missing.push("CARDANO_NETWORK (one of preview|preprod|mainnet)");
 
   // The connection seam: a local devnet (INDEXER_URL) wins over Demeter.
@@ -90,7 +91,7 @@ export function loadEnv(
     if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
     provider = {
       kind: "blockfrost",
-      url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
+      url: demeterUrl(isNetwork(network) ? network : "preview", apiKey),
     };
   }
 
@@ -102,7 +103,7 @@ export function loadEnv(
     ok: true,
     env: {
       network,
-      networkId: NETWORK_IDS[network],
+      networkId: DEPLOYMENTS[network].networkId,
       provider,
       mnemonic: mnemonicRaw.trim().split(/\s+/),
     },
@@ -163,8 +164,9 @@ export async function resolveNetwork(
 /**
  * Wire up a provider (Yaci devnet or Demeter, per the environment), a
  * mnemonic-backed MeshWallet, and a StreamContract for the treasury in
- * TREASURY_ADDRESS. Backend convenience; a frontend passes its CIP-30 wallet
- * and constructs StreamContract directly.
+ * TREASURY_ADDRESS, or the canonical deployment's treasury when it is unset.
+ * Backend convenience; a frontend passes its CIP-30 wallet to
+ * StreamContract.forNetwork directly.
  */
 export async function createStreamContractFromEnv(options: {
   env: ChainEnv;
@@ -175,8 +177,7 @@ export async function createStreamContractFromEnv(options: {
   provider: ChainProvider;
 }> {
   const { env } = options;
-  const treasury = (options.treasury ?? process.env.TREASURY_ADDRESS ?? "").trim();
-  if (!treasury) throw new Error("Missing TREASURY_ADDRESS (the fee recipient)");
+  const treasury = (options.treasury ?? process.env.TREASURY_ADDRESS ?? "").trim() || DEPLOYMENTS[env.network].treasury;
   // The wallet and the contract share this one provider object on purpose:
   // MeshWallet reads its UTxOs through the provider's shared cache (kept for
   // 10 s), and each transaction's submit() clears that cache, so the next

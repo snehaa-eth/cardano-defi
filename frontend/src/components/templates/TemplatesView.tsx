@@ -207,8 +207,8 @@ export function TemplatesView() {
         title="Templates"
         sub={
           <>
-            <span className={t.onHover}>Each card plays its stream forward in time; move across one to scrub it yourself. Click to use it: add the recipient, review, sign.</span>
-            <span className={t.onTouch}>Tap a card to use it: add the recipient, review, sign.</span>
+            <span className={t.onHover}>Hover a card to watch it play out. Click to use it, then add the recipient.</span>
+            <span className={t.onTouch}>Tap a card to use it, then add the recipient.</span>
           </>
         }
         actions={
@@ -276,7 +276,7 @@ function HeroCard({ tpl, now }: { tpl: Template; now: number | null }) {
       </span>
       <span className={d.tankLive}>
         <span className={d.liveDot} aria-hidden="true" />
-        {at ? `unlocked by ${now ? dayAt(now + at.elapsedDays * DAY_MS) : "then"} · withdraw any second` : `${rateText(tpl)} · ${templateLength(tpl.days)} · ${cliffText(tpl).toLowerCase()}`}
+        {at ? `earned by ${now ? dayAt(now + at.elapsedDays * DAY_MS) : "then"} · withdraw anytime` : `${rateText(tpl)} · ${templateLength(tpl.days)} · ${cliffText(tpl).toLowerCase()}`}
       </span>
     </>
   );
@@ -343,7 +343,7 @@ function PayrollCard({ tpl, now }: { tpl: Template; now: number | null }) {
         {...handlers}
       >
         <div className={t.flowTop}>
-          <span className={d.kickerDark}>{at ? `Day ${Math.ceil(at.elapsedDays)} of ${tpl.days}` : "Batch payroll · one signature"}</span>
+          <span className={d.kickerDark}>{at ? `Day ${Math.ceil(at.elapsedDays)} of ${tpl.days}` : "Payroll · one signature"}</span>
           <span className={t.iconBox}>
             <TokenIcon token={tpl.token} size={22} />
           </span>
@@ -415,7 +415,7 @@ function TileCard({ tpl, now, index }: { tpl: Template; now: number | null; inde
             <span className={t.tileUnit}>{at ? `of ${number(Number(tpl.amount))}` : tpl.token}</span>
           </span>
           <span className={t.tileNote}>
-            {at ? (at.inCliff ? `In the cliff: nothing unlocked yet` : `unlocked by ${now ? dayAt(now + at.elapsedDays * DAY_MS) : "then"}`) : rateText(tpl)}
+            {at ? (at.inCliff ? `Before the cliff: nothing to withdraw yet` : `unlocked by ${now ? dayAt(now + at.elapsedDays * DAY_MS) : "then"}`) : rateText(tpl)}
           </span>
           <LiveRate tpl={tpl} />
         </div>

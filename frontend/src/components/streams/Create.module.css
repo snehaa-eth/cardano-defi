@@ -255,3 +255,87 @@
 .paste { background: #ffffff; border: 1px solid var(--hf-line, #e3e6e0); }
 .pasteArea { background: var(--hf-panel, #f3f4f0); }
 .pasteFoot > :last-child { flex: none; }
+
+/* Split between recipients: address, share, remove; the share's amount and rate underneath. */
+.splitRows {
+  display: grid;
+  gap: 10px;
+}
+
+.splitRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 32px;
+  gap: 8px;
+  align-items: center;
+}
+
+.pctBox {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #e3e6e0;
+  border-radius: 14px;
+  padding: 0 12px;
+  height: 48px;
+  background: #ffffff;
+  color: var(--hf-ink, #0f0f0f);
+}
+
+.pctBox:focus-within { border-color: var(--hf-ink, #0f0f0f); box-shadow: 0 0 0 1px var(--hf-ink, #0f0f0f); }
+
+.pctInput {
+  width: 100%;
+  font-size: 15px;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  background: transparent;
+}
+
+.splitRemove {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid #e3e6e0;
+  background: #ffffff;
+  color: var(--hf-ink, #0f0f0f);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.splitRemove:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.splitFigure {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: #6b6f68;
+  font-variant-numeric: tabular-nums;
+  margin-top: -4px;
+}
+
+.splitActions {
+  display: inline-flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Split Streams page: the wallet's splits under the form. */
+.splitList {
+  display: grid;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.splitListTitle {
+  margin: 0;
+}
+
+/* Split isn't in the phone's tab bar; New stream links to it there. */
+.phoneOnly { display: none; }
+@media (max-width: 640px) { .phoneOnly { display: inline-flex; } }

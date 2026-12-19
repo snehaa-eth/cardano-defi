@@ -1,6 +1,6 @@
 "use client";
 
-import { BlockfrostProvider, deserializeAddress, pubKeyAddress, serializeAddressObj, type TxWallet } from "@meshsdk/core";
+import { BlockfrostProvider, deserializeAddress, pubKeyAddress, scriptAddress, serializeAddressObj, type TxWallet } from "@meshsdk/core";
 import { chainBase, chainGet, STREAM_PARAMS, treasuryOf } from "./chain";
 import { metadataName, refName, StreamContract, userName, type StreamUtxo } from "./contract";
 import { NETWORKS, type Network } from "./networks";
@@ -25,6 +25,8 @@ export const keyHashOf = (address: string) => deserializeAddress(address).pubKey
 
 /** The enterprise address of a key on `network`: how a sender is shown when it isn't the connected wallet. */
 export const keyAddress = (keyHash: string, network: Network) => serializeAddressObj(pubKeyAddress(keyHash), NETWORKS[network].networkId);
+/** The enterprise address of a script: a team's treasury, for a multisig sender. */
+export const scriptAddr = (hash: string, network: Network) => serializeAddressObj(scriptAddress(hash), NETWORKS[network].networkId);
 
 export const isAddress = (a: string, network: Network) => {
   try {
@@ -69,7 +71,17 @@ const ms = (t: bigint) => Number(t / 1000n);
 /** A stream UTxO as the UI's Stream. */
 export function toStream(
   su: StreamUtxo,
-  ctx: { network: Network; policyId: string; me: { address: string; keyHash: string } | null; held?: boolean; extra?: Extra; log: ActionLog; batch: string | null },
+  ctx: {
+    network: Network;
+    policyId: string;
+    me: { address: string; keyHash: string } | null;
+    held?: boolean;
+    extra?: Extra;
+    log: ActionLog;
+    batch: string | null;
+    /** The connected wallet's teams, by treasury script hash. */
+    teams?: Map<string, { id: string; name: string }>;
+  },
 ): Stream | null {
   const s = su.stream;
   const token = tokenOf(s.tokenPolicy, s.tokenName);
@@ -80,14 +92,20 @@ export function toStream(
     const known = ctx.log[h.txHash];
     if (known) return { ...known, txHash: h.txHash, time: h.time };
     return i === 0
-      ? { kind: "created", time: h.time, amount: s.amount, txHash: h.txHash, note: "Deposit locked · Stream NFT minted" }
-      : { kind: "update", time: h.time, amount: null, txHash: h.txHash, note: "Stream updated on chain" };
+      ? { kind: "created", time: h.time, amount: s.amount, txHash: h.txHash, note: "Deposit locked · Stream NFT created" }
+      : { kind: "update", time: h.time, amount: null, txHash: h.txHash, note: "Stream updated" };
   });
   const cancel = Object.entries(ctx.log).find(([hash, e]) => e.kind === "cancel" && history.some((h) => h.txHash === hash));
   return {
     id: s.nft,
     name: metadataName(su.metadata) ?? `Stream #${s.nft.slice(0, 6)}`,
-    sender: ctx.me && ctx.me.keyHash === s.senderKeyHash ? ctx.me.address : keyAddress(s.senderKeyHash, ctx.network),
+    sender: s.senderIsScript
+      ? scriptAddr(s.senderKeyHash, ctx.network)
+      : ctx.me && ctx.me.keyHash === s.senderKeyHash
+        ? ctx.me.address
+        : keyAddress(s.senderKeyHash, ctx.network),
+    senderScript: s.senderIsScript ? s.senderKeyHash : null,
+    team: s.senderIsScript ? (ctx.teams?.get(s.senderKeyHash) ?? null) : null,
     recipient: ctx.held && ctx.me ? ctx.me.address : (ctx.extra?.recipient ?? ""),
     token,
     deposit: s.amount,
@@ -99,6 +117,8 @@ export function toStream(
     cancelledAt: cancel ? cancel[1].time : null,
     nft: { policyId: ctx.policyId, assetName: userName(s.nft), burned: false },
     batch: ctx.batch,
+    group: s.group,
+    shareBps: s.shareBps,
     events,
   };
 }
@@ -121,10 +141,10 @@ export function txError(e: unknown): string {
   const raw = e instanceof Error ? e.message : typeof e === "object" && e !== null ? JSON.stringify(e) : String(e);
   const info = (e as { info?: string })?.info;
   const msg = info ?? raw;
-  if (/declin|reject|refus|cancel|denied|user/i.test(msg) && /sign|declin|reject|user/i.test(msg)) return "You declined to sign in the wallet.";
-  if (/insufficient|not enough|UTxO Balance|balance/i.test(msg)) return "Not enough funds in the wallet for this transaction (tokens plus ada for fees and deposits).";
-  if (/collateral/i.test(msg)) return "The wallet has no collateral. Set collateral in the wallet (about 5 tADA), then try again.";
-  if (/BadInputs|already been spent|ValueNotConserved/i.test(msg)) return "The chain moved on since this was built. Wait for the last transaction to settle, then try again.";
-  if (/OutsideValidityInterval/i.test(msg)) return "The transaction's time window passed before it landed. Try again.";
+  if (/declin|reject|refus|cancel|denied|user/i.test(msg) && /sign|declin|reject|user/i.test(msg)) return "You cancelled in your wallet. Nothing was sent.";
+  if (/insufficient|not enough|UTxO Balance|balance/i.test(msg)) return "Your wallet doesn't have enough for this. You need the tokens plus a little ada for fees. Nothing was sent.";
+  if (/collateral/i.test(msg)) return "Your wallet needs collateral turned on (about 5 test ada). Turn it on in your wallet's settings, then try again. Nothing was sent.";
+  if (/BadInputs|already been spent|ValueNotConserved/i.test(msg)) return "Your last transaction is still confirming. Wait a minute, then try again. Nothing was sent.";
+  if (/OutsideValidityInterval/i.test(msg)) return "This took too long to confirm and expired. Nothing was sent. Try again.";
   return msg.length > 400 ? `${msg.slice(0, 400)}…` : msg;
 }

@@ -38,6 +38,9 @@ export type OrgDoc = {
   description?: string | null;
   logo?: string | null;
   email?: string | null;
+  /** The team this one became when its admins changed (a new treasury). Set once, when the move lands. */
+  movedTo?: string;
+  movedFrom?: string;
 };
 
 /** One per invited admin. Only the token's SHA-256 is stored: the link carries the token. */
@@ -45,6 +48,23 @@ export type InviteDoc = { _id: string; orgId: string; keyHash: string; tokenHash
 
 /** A one-time challenge a wallet signs with signData to prove its key. Taken (deleted) when used; expires by itself. */
 export type NonceDoc = { _id: string; value: string; expiresAt: Date };
+
+/** Something an admin should know about, kept until read: per wallet key, never shown to anyone else. */
+export type NotificationDoc = {
+  _id: string;
+  keyHash: string;
+  network: string;
+  kind: "invite" | "sign" | "sent" | "moved";
+  orgId: string;
+  orgName: string;
+  proposalId: string | null;
+  text: string;
+  createdAt: Date;
+  readAt: Date | null;
+};
+
+/** A signed-in session that logged out: refused until it would have expired anyway. */
+export type EndedSessionDoc = { _id: string; expiresAt: Date };
 
 export type SignatureDoc = {
   keyHash: string;
@@ -89,6 +109,8 @@ export type Collections = {
   orgs: Collection<OrgDoc>;
   invites: Collection<InviteDoc>;
   nonces: Collection<NonceDoc>;
+  endedSessions: Collection<EndedSessionDoc>;
+  notifications: Collection<NotificationDoc>;
   proposals: Collection<ProposalDoc>;
 };
 
@@ -131,6 +153,8 @@ async function connect(): Promise<Collections> {
     orgs: d.collection<OrgDoc>("orgs"),
     invites: d.collection<InviteDoc>("invites"),
     nonces: d.collection<NonceDoc>("nonces"),
+    endedSessions: d.collection<EndedSessionDoc>("endedSessions"),
+    notifications: d.collection<NotificationDoc>("notifications"),
     proposals: d.collection<ProposalDoc>("proposals"),
   };
   // Idempotent: creating an index that exists is a no-op.
@@ -141,6 +165,10 @@ async function connect(): Promise<Collections> {
     c.invites.createIndex({ tokenHash: 1 }, { unique: true }),
     c.invites.createIndex({ orgId: 1 }),
     c.nonces.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    c.endedSessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    c.notifications.createIndex({ keyHash: 1, createdAt: -1 }),
+    // Old notifications go by themselves after 90 days.
+    c.notifications.createIndex({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 3600 }),
     c.proposals.createIndex({ orgId: 1, createdAt: -1 }),
     // One proposal per exact transaction in an org.
     c.proposals.createIndex({ orgId: 1, txBodyHash: 1 }, { unique: true }),

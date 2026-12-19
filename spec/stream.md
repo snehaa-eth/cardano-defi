@@ -71,6 +71,7 @@ of the asset in the UTxO. So Withdraw leaves the datum unchanged.
 | `Cancel` | sender | validity upper bound, capped at `end_time` and at `paused_at` if paused | `owed = accrued(now) − withdrawn`. If `owed ≤ 0` the stream closes and its reference token is burned. Otherwise the continuation has `amount = accrued(now)`, `end_time = now`, `paused_at = None` and holds at least `owed`: fully vested, so the holder can withdraw it at any time. The sender takes the rest; a treasury sender takes it at its own credential, tagged (see *Script senders*). |
 | `Pause` | sender | validity upper bound, capped at `end_time` | requires `paused_at = None`. The continuation has `paused_at = Some(now)` and keeps the whole locked quantity. |
 | `Resume` | sender | validity lower bound | requires `paused_at = Some(p)`. `shift = max(0, now − p)`. The continuation moves `start`, `cliff` and `end` out by `shift`, sets `paused_at = None`, and keeps the whole locked quantity. Accrued is unchanged. |
+| `Handover { to }` | sender | (no time read) | `to ≠ Script(own hash)`. The continuation is the same datum with `sender = to`, and keeps the whole locked quantity: deposit, schedule, pause, group and holder are unchanged. An organisation whose admins changed (a new native script, so a new treasury address) uses it to give its streams to its new treasury, in the same transaction as the move. |
 
 Each bound is the one that favours the holder. The holder's withdraw uses the earliest possible time, and the sender's
 cancel and pause use the latest.
@@ -140,6 +141,9 @@ refused off-chain: the validator never knows the recipient, which is whoever hol
   validity range, and authorize as the sender: its signature, a withdraw-0, or (an organisation) a spent treasury input
   with the native script and M admin signatures. An organisation's Cancel pays each stream's unearned part back to the
   treasury in an output tagged with that stream's `OutputReference`.
+- **Handover**: spend the stream (or several) with `Handover { to }`, authorize as the current sender, and pay each
+  continuation with only `sender` changed. A team changing admins spends its old treasury's inputs, hands every running
+  stream to the new treasury, and moves the rest of its funds there, in one transaction the old admins sign.
 - **Transfer**: an ordinary payment of the user token. No script runs.
 
 ## Invariants
@@ -162,6 +166,7 @@ refused off-chain: the validator never knows the recipient, which is whoever hol
 10. An organisation acts only with M of its N admin signatures (a spent treasury input), never through the stream
     script's own inputs, and on Cancel its unearned remainder returns to the treasury's credential, one tagged output per
     stream.
+11. Handover changes the sender and nothing else: no funds move and no holder's accrual changes.
 
 ## Not in v1
 

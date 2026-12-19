@@ -4,7 +4,22 @@ import type { Network } from "@/lib/networks";
 import { providerBase } from "@/lib/provider.server";
 import { db, isDuplicate, newId, type ProposalDoc } from "./db";
 import { HttpError } from "./http";
-import type { OrgView } from "./orgs";
+import { createOrg } from "@/lib/org";
+import { moveTeam, type OrgView } from "./orgs";
+import { notify } from "./notifications";
+
+/** What a proposal is, in words the server can vouch for: its kind, never its proposer's text. */
+const KIND_WORDS: Record<Kind, string> = {
+  create: "a new stream",
+  batch: "a batch of streams",
+  split: "a split stream",
+  pause: "pausing streams",
+  resume: "resuming streams",
+  cancel: "cancelling streams",
+  withdraw: "a withdrawal to the treasury",
+  transfer: "sending money from the treasury",
+  migrate: "changing the admins",
+};
 import type { ProvenKey } from "./session";
 import { acceptWitnesses, assemble, readTx, SignatureError } from "./txs";
 
@@ -20,7 +35,9 @@ import { acceptWitnesses, assemble, readTx, SignatureError } from "./txs";
  *            └→ closed (its proposer withdrew it)
  */
 
-export const KINDS = ["create", "batch", "split", "pause", "resume", "cancel", "withdraw"] as const;
+export const KINDS = ["create", "batch", "split", "pause", "resume", "cancel", "withdraw", "transfer", "migrate"] as const;
+/** What a team that moved to a new treasury can still do here: look after the streams the old treasury sends. */
+const AFTER_MOVE: readonly string[] = ["pause", "resume", "cancel", "withdraw", "transfer"];
 export type Kind = (typeof KINDS)[number];
 /** Slack on a proposal's deadline, for the proposer's clock. */
 const DEADLINE_SLACK_MS = 15 * 60_000;
@@ -102,6 +119,15 @@ export async function propose(
 ): Promise<ProposalView> {
   const kind = rebuiltFrom ? (rebuiltFrom.kind as Kind) : (input.kind as Kind);
   if (!KINDS.includes(kind)) throw new HttpError(400, "Unknown kind of proposal.");
+  const paramsKind = (rebuiltFrom ? (rebuiltFrom.params as { kind?: unknown }) : (input.params as { kind?: unknown } | undefined))?.kind;
+  if (paramsKind !== (kind === "batch" ? "create" : kind)) throw new HttpError(400, "The proposal's kind and its action don't match.");
+  if (org.movedTo && !AFTER_MOVE.includes(kind)) throw new HttpError(409, "This team moved to a new treasury: propose from the new team.");
+  if (kind === "migrate" && !rebuiltFrom) {
+    // The new admins and threshold must make a valid team (the same rules as creating one).
+    const p = (input.params ?? {}) as { admins?: { address?: unknown }[]; threshold?: unknown };
+    const next = createOrg({ name: org.name, admins: (p.admins ?? []).map((a) => String(a?.address ?? "")), threshold: Number(p.threshold), network: org.network });
+    if (next.scriptHash === org.scriptHash) throw new HttpError(400, "Nothing changes: these are the team's admins and threshold already.");
+  }
   if (typeof input.unsignedTx !== "string" || typeof input.signed !== "string") throw new HttpError(400, "Missing the transaction or your signature.");
   const summary = typeof input.summary === "string" ? input.summary.trim().slice(0, 4000) : "";
   if (!summary) throw new HttpError(400, "Missing the summary.");
@@ -149,6 +175,11 @@ export async function propose(
     throw e;
   }
   if (rebuiltFrom) await c.proposals.updateOne({ _id: rebuiltFrom._id }, { $set: { status: "rebuilt" } });
+  const by = org.admins.find((a) => a.keyHash === me.keyHash)?.label || "An admin";
+  await notify(
+    org.admins.filter((a) => a.joined && a.keyHash !== me.keyHash).map((a) => a.keyHash),
+    { network: org.network, kind: "sign", orgId: org.id, orgName: org.name, proposalId: row._id, text: `${by} asks ${org.name} to approve ${KIND_WORDS[kind]}. It needs your signature.` },
+  );
   return get(org, row._id);
 }
 
@@ -190,6 +221,14 @@ export async function submit(org: OrgView, id: string): Promise<ProposalView> {
     const tx = await assemble(p.unsignedTxCbor, p.signatures.map((s) => s.witnessCbor));
     const hash = await submitTx(org.network, tx);
     await c.proposals.updateOne({ _id: id }, { $set: { status: "submitted", submittedTxHash: hash, submittedAt: new Date() } });
+    await notify(org.admins.filter((a) => a.joined).map((a) => a.keyHash), {
+      network: org.network,
+      kind: "sent",
+      orgId: org.id,
+      orgName: org.name,
+      proposalId: id,
+      text: `${org.name}: ${KIND_WORDS[p.kind as Kind]} was approved and sent.`,
+    });
   } catch (e) {
     await c.proposals.updateOne({ _id: id }, { $set: { status: "awaiting_signatures" } });
     throw e instanceof HttpError ? e : new HttpError(502, `The chain refused the transaction: ${e instanceof Error ? e.message.slice(0, 300) : "unknown error"}`);
@@ -210,7 +249,7 @@ export async function decline(org: OrgView, me: ProvenKey, id: string): Promise<
   if (done.modifiedCount === 0) throw new HttpError(409, "You already answered this proposal, or it changed: refresh.");
   const after = await row(org, id);
   if (org.admins.length - (after.declines ?? []).length < org.threshold) {
-    await c.proposals.updateOne({ _id: id, status: { $in: OPEN } }, { $set: { status: "declined" } });
+    await c.proposals.updateOne({ _id: id, status: { $in: OPEN } }, { $set: { status: "declined", signatures: [] } });
   }
   return get(org, id);
 }
@@ -219,7 +258,7 @@ export async function decline(org: OrgView, me: ProvenKey, id: string): Promise<
 export async function close(org: OrgView, me: ProvenKey, id: string): Promise<ProposalView> {
   const p = await row(org, id);
   if (p.createdBy !== me.keyHash) throw new HttpError(403, "Only the admin who proposed it can close it.");
-  const done = await (await db()).proposals.updateOne({ _id: id, status: { $in: [...OPEN, "expired", "stale"] } }, { $set: { status: "closed" } });
+  const done = await (await db()).proposals.updateOne({ _id: id, status: { $in: [...OPEN, "expired", "stale"] } }, { $set: { status: "closed", signatures: [] } });
   if (done.modifiedCount === 0) throw new HttpError(409, "This proposal can't be closed now.");
   return get(org, id);
 }
@@ -253,12 +292,43 @@ export async function rebuild(org: OrgView, me: ProvenKey, id: string, input: Pa
   return propose(org, me, input, p);
 }
 
+/**
+ * A change of admins only moves the team once the chain shows it: its transaction spent an input of the old treasury
+ * (so the ledger ran the native script: M of the old admins signed) and paid the treasury the proposed admins make. The
+ * proposal's own word, or a transaction that merely landed, is not enough: one admin could otherwise land a
+ * transaction of their own and "move" the team alone.
+ */
+async function finishMove(network: Network, p: Row, txHash: string): Promise<void> {
+  const db_ = await db();
+  const old = await db_.orgs.findOne({ _id: p.orgId });
+  if (!old || old.movedTo) return;
+  const params = (p.params ?? {}) as { admins?: { address: string }[]; threshold?: number };
+  let next;
+  try {
+    next = createOrg({ name: old.name, admins: (params.admins ?? []).map((a) => a.address), threshold: Number(params.threshold), network });
+  } catch {
+    return;
+  }
+  if (next.scriptHash === old.scriptHash) return;
+  const r = await chain(network, `txs/${txHash}/utxos`).catch(() => null);
+  if (!r?.ok) return;
+  const tx = (await r.json()) as { inputs?: { address: string }[]; outputs?: { address: string }[] };
+  const spentTreasury = (tx.inputs ?? []).some((i) => i.address === old.address);
+  const paidNext = (tx.outputs ?? []).some((o) => o.address === next.address);
+  if (!spentTreasury || !paidNext) {
+    console.warn(`[orgs] move ${p._id} landed without spending the treasury or paying the new one: ignored`);
+    await db_.proposals.updateOne({ _id: p._id }, { $set: { status: "closed" } });
+    return;
+  }
+  await moveTeam(p.orgId, params as Parameters<typeof moveTeam>[1], p.createdBy);
+}
+
 // ------------------------------------------------------------ chain
 
 async function chain(network: Network, path: string, init?: RequestInit): Promise<Response> {
   const base = providerBase(network);
   if (!base) throw new HttpError(503, "No chain provider is configured on the server.");
-  return fetch(`${base}/${path}`, init);
+  return fetch(`${base}/${path}`, { ...init, signal: AbortSignal.timeout(15_000) });
 }
 
 async function submitTx(network: Network, cbor: string): Promise<string> {
@@ -289,6 +359,7 @@ async function refresh(network: Network, p: Row): Promise<Row> {
   else if (OPEN.includes(status) && pastHorizon(p.validUntil.getTime(), network)) status = "stale";
   else if ((OPEN.includes(status) || status === "submitted") && Date.now() - (checked.get(p._id) ?? 0) > RECHECK_MS) {
     checked.set(p._id, Date.now());
+    if (checked.size > 5_000) for (const [k, t] of checked) if (Date.now() - t > RECHECK_MS) checked.delete(k);
     if (status === "submitted" && p.submittedTxHash) {
       const r = await chain(network, `txs/${p.submittedTxHash}`).catch(() => null);
       if (r?.ok) status = "confirmed";
@@ -308,6 +379,8 @@ async function refresh(network: Network, p: Row): Promise<Row> {
     }
   }
   if (status === p.status) return p;
+  // A change of admins that landed: the team continues at its new treasury.
+  if (status === "confirmed" && p.kind === "migrate") await finishMove(network, p, landed ?? p.submittedTxHash ?? p.txBodyHash);
   // Only from the status read, so a concurrent submit isn't overwritten.
   await (await db()).proposals.updateOne({ _id: p._id, status: p.status }, { $set: { status, ...(landed ? { submittedTxHash: landed } : {}) } });
   return { ...p, status, ...(landed ? { submittedTxHash: landed } : {}) };

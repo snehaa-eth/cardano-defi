@@ -7,6 +7,7 @@ import {
   conStr0,
   conStr1,
   conStr2,
+  conStr,
   conStr3,
   deserializeAddress,
   deserializeDatum,
@@ -48,6 +49,8 @@ export type Treasury = {
   collateral: UTxO;
   /** A proposal's deadline (POSIX ms): the validity upper bound, unless the parts already set one. */
   validUntil?: number;
+  /** Where the change goes: the treasury itself, unless the team is moving to a new one. */
+  changeAddress?: string;
 };
 
 export { MAX_SPLIT, splitAmounts } from "./split";
@@ -269,6 +272,8 @@ const json = (content: object) => ({ type: "JSON" as const, content });
 export const tag = (u: UTxO) => ({ type: "inline" as const, data: json(outputReference(u.input.txHash, u.input.outputIndex)) });
 
 export const REDEEMER = { Withdraw: conStr0([]), Cancel: conStr1([]), Pause: conStr2([]), Resume: conStr3([]) };
+/** Handover { to }: constructor 4, `to` a script credential (an organisation's new treasury). */
+export const handoverRedeemer = (scriptHash: string) => conStr(4, [conStr1([byteString(scriptHash)])]);
 
 const mintStreams = (seed: UTxO, count: number) => conStr0([outputReference(seed.input.txHash, seed.input.outputIndex), integer(count)]);
 const burnNfts = conStr1([]);
@@ -419,7 +424,7 @@ export class StreamContract {
         collateral({ utxo: treasury.collateral }),
         collateralReturn({ address: treasury.collateral.output.address }),
       ],
-      { payer: { changeAddress: treasury.address, utxos: [] }, extraKeyWitnesses: treasury.threshold, topUpCollateral: false },
+      { payer: { changeAddress: treasury.changeAddress ?? treasury.address, utxos: [] }, extraKeyWitnesses: treasury.threshold, topUpCollateral: false },
     );
   }
 
@@ -526,6 +531,15 @@ export class StreamContract {
       return [su, { ...s, startTime: s.startTime + shift, cliffTime: s.cliffTime + shift, endTime: s.endTime + shift, pausedAt: null }] as const;
     });
     return this.carry(next, REDEEMER.Resume, from, until, treasury);
+  }
+
+  /**
+   * Give streams to a new sender (a script credential): an organisation whose admins changed hands its streams to its
+   * new treasury. Only the sender changes; the current sender authorizes, as for a pause.
+   */
+  handover(list: StreamUtxo[], toScriptHash: string, from: number, until: number, treasury?: Treasury): Promise<BuiltTx> {
+    const next = list.map((su) => [su, { ...su.stream, senderKeyHash: toScriptHash, senderIsScript: true as const }] as const);
+    return this.carry(next, handoverRedeemer(toScriptHash), from, until, treasury);
   }
 
   private burn(names: string[]) {

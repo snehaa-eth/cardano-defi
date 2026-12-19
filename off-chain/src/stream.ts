@@ -8,6 +8,7 @@ import {
   conStr0,
   conStr1,
   conStr2,
+  conStr,
   conStr3,
   deserializeAddress,
   deserializeDatum,
@@ -466,6 +467,8 @@ export const REDEEMER = {
   Pause: conStr2([]),
   Resume: conStr3([]),
 };
+/** Handover { to }: constructor 4, `to` a script credential (an organisation's new treasury). */
+export const handoverRedeemer = (scriptHash: string) => conStr(4, [conStr1([byteString(scriptHash)])]);
 
 const mintStreams = (seed: UTxO, count: number) =>
   conStr0([outputReference(seed.input.txHash, seed.input.outputIndex), integer(count)]);
@@ -503,6 +506,8 @@ export type Treasury = {
   collateral: UTxO;
   /** A proposal's deadline (POSIX ms): the validity upper bound, unless the parts already set one. */
   validUntil?: number;
+  /** Where the change goes: the treasury itself, unless the team is moving to a new one. */
+  changeAddress?: string;
 };
 
 /** Options of the sender actions (Cancel, Pause, Resume). */
@@ -768,7 +773,7 @@ export class StreamContract {
         collateralReturn({ address: treasury.collateral.output.address }),
       ],
       {
-        payer: { changeAddress: treasury.address, utxos: [] },
+        payer: { changeAddress: treasury.changeAddress ?? treasury.address, utxos: [] },
         extraKeyWitnesses: treasury.threshold,
         topUpCollateral: false,
       },
@@ -888,6 +893,16 @@ export class StreamContract {
       return [su, { ...su.stream, pausedAt: at }] as const;
     });
     return this.carry(next, REDEEMER.Pause, from, until, options);
+  }
+
+  /**
+   * Give streams to a new sender (a script credential): an organisation whose admins changed hands its streams to its
+   * new treasury. Only the sender changes; the current sender authorizes, as for a pause.
+   */
+  async handover(streams: StreamUtxo | StreamUtxo[], toScriptHash: string, from: number, until: number, options: SenderOptions = {}): Promise<BuiltTx> {
+    const list = Array.isArray(streams) ? streams : [streams];
+    const next = list.map((su) => [su, { ...su.stream, senderKeyHash: toScriptHash, senderIsScript: true as const }] as const);
+    return this.carry(next, handoverRedeemer(toScriptHash), from, until, options);
   }
 
   /** Restart at `from`: each schedule moves out by the time paused. */

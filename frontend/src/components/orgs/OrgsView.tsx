@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
 import h from "@/components/dashboard/Hero.module.css";
 import { Water } from "@/components/motion/Water";
@@ -10,7 +11,7 @@ import { Empty, Notice } from "@/components/region/Region";
 import c from "@/components/streams/Create.module.css";
 import { shortAddress } from "@/lib/format";
 import { NETWORKS } from "@/lib/networks";
-import { myOrgs, type OrgView } from "@/lib/orgClient";
+import { acceptInvite, myInvites, myOrgs, type OrgView, type TeamInvite } from "@/lib/orgClient";
 import { useStore } from "@/lib/store";
 import o from "./Orgs.module.css";
 import { TeamLogo } from "./TeamDetails";
@@ -51,17 +52,42 @@ export function OrgsView() {
   const session = useOrgSession();
   const [orgs, setOrgs] = useState<OrgView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-
+  const [invites, setInvites] = useState<TeamInvite[]>([]);
+  const [joining, setJoining] = useState<string | null>(null);
+  const router = useRouter();
   useEffect(() => {
-    if (!session.keys?.length) return;
+    if (!session.keys?.length) return setInvites([]);
     let live = true;
-    myOrgs(network)
-      .then((x) => live && setOrgs(x))
-      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
+    myInvites(network).then((x) => live && setInvites(x), () => live && setInvites([]));
     return () => {
       live = false;
     };
   }, [network, session.keys]);
+  const join = async (id: string) => {
+    setJoining(id);
+    setError(null);
+    try {
+      await acceptInvite(id);
+      window.dispatchEvent(new Event("hf:teams"));
+      router.push(`/teams/${id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setJoining(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!session.keys?.length) return;
+    let live = true;
+    // The connected wallet's teams only: another wallet signed in earlier in this browser keeps its own list.
+    const key = session.mine?.keyHash;
+    myOrgs(network)
+      .then((x) => live && setOrgs(key ? x.filter((o) => o.admins.some((a) => a.keyHash === key)) : x))
+      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      live = false;
+    };
+  }, [network, session.keys, session.mine?.keyHash]);
 
   return (
     <main className={`${r.page} ${c.page}`}>
@@ -79,6 +105,21 @@ export function OrgsView() {
             </button>
           </p>
           {error && <p className={o.error}>{error}</p>}
+          {invites.map((inv) => {
+            // Only the invited wallet can join: switch to it if another one is connected.
+            return (
+              <section key={inv.orgId} className={o.inviteCard} aria-label={`Invite to ${inv.name}`}>
+                <span>
+                  <b>You&apos;re invited to {inv.name}</b>
+                  <br />
+                  {inv.invitedBy ? `${inv.invitedBy} added you as an admin` : "You were added as an admin"} · {inv.threshold} of {inv.admins} sign each payment
+                </span>
+                <Button glyph="→" busy={joining === inv.orgId} disabled={joining !== null} onClick={() => void join(inv.orgId)}>
+                  Join
+                </Button>
+              </section>
+            );
+          })}
           {orgs?.length === 0 && (
             <Empty action={<Link href="/teams/new">Create one →</Link>}>
               No teams on {NETWORKS[network].label} yet. Create one, or open an invite link an admin sent you.
@@ -94,7 +135,7 @@ export function OrgsView() {
                   </span>
                   {org.description && <span className={o.orgDesc}>{org.description}</span>}
                   <span className={o.chip}>
-                    {org.threshold} of {org.admins.length} admins sign
+                    {org.movedTo ? "Moved to a new treasury" : `${org.threshold} of ${org.admins.length} admins sign`}
                   </span>
                   <span className={o.mono}>{shortAddress(org.address)}</span>
                   <span className={o.muted}>

@@ -183,3 +183,24 @@
 .ringText strong { font-size: 22px; line-height: 1; letter-spacing: -0.03em; }
 .ringText span { font-size: 12px; color: var(--hf-muted, #6e726e); margin-left: 1px; }
 .approverAddr { font-family: var(--ah-font-mono, ui-monospace, monospace); font-size: 11px; }
+
+/* A team whose admins changed: its funds moved to a new treasury. */
+.moved { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; padding: 16px 20px; border-radius: 20px; background: var(--hf-yellow, #fbe74e); color: #0f0f0f; font-size: 14px; line-height: 1.45; }
+.movedGo { font-weight: 700; color: #0f0f0f; white-space: nowrap; }
+/* Teams that list this wallet as an admin who hasn't joined yet. */
+.inviteCard { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; padding: 18px 22px; border-radius: 20px; background: var(--hf-mint, #c8ebcf); color: #0f0f0f; }
+.inviteCard b { font-size: 17px; }
+
+/* The bell in the top bar: saved notifications. */
+.bellWrap { position: relative; }
+.bell { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; background: #eef0ec; color: #0f0f0f; cursor: pointer; }
+.bell:hover { background: #e3e6e0; }
+.bell:focus-visible { outline: 2px solid #0f0f0f; outline-offset: 2px; }
+.bellCount { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #0f0f0f; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.bellMenu { position: absolute; right: 0; top: 52px; z-index: 50; width: min(360px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; padding: 12px; border-radius: 20px; background: #fff; box-shadow: 0 18px 50px -12px rgb(15 15 15 / 0.35); }
+.bellHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 6px 10px; }
+.bellList { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.bellItem { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 10px 12px; border: 0; border-radius: 14px; background: none; color: #0f0f0f; font: inherit; font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer; }
+.bellItem:hover { background: #f3f4f0; }
+.bellItem[data-unread] { background: #fdf3a6; }
+.bellItem[data-unread]:hover { background: #fbe74e; }

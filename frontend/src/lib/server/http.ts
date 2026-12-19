@@ -36,11 +36,30 @@ export async function handle(run: () => Promise<Response>): Promise<Response> {
   }
 }
 
+/** The largest request body the team API reads: a proposal's transaction and params fit well inside it. */
+const MAX_BODY = 200_000;
+
 export async function body<T>(req: Request): Promise<Partial<T>> {
-  return ((await req.json().catch(() => ({}))) ?? {}) as Partial<T>;
+  const text = await req.text().catch(() => "");
+  if (text.length > MAX_BODY) throw new HttpError(413, "That request is too large.");
+  try {
+    return ((text ? JSON.parse(text) : {}) ?? {}) as Partial<T>;
+  } catch {
+    return {};
+  }
 }
 
 /** The proven keys of this browser, or 401. */
+/**
+ * The keys a list shows: the connected wallet's alone when the app names it (another wallet signed in earlier in this
+ * browser keeps its own teams), else every proven key.
+ */
+export async function listedKeys(): Promise<ProvenKey[]> {
+  const keys = await provenKeys();
+  const acting = (await headers()).get(ACTING_KEY_HEADER);
+  return acting ? keys.filter((k) => k.keyHash === acting) : keys;
+}
+
 /** The header naming which of the session's keys is acting: the connected wallet's. */
 export const ACTING_KEY_HEADER = "x-team-key";
 

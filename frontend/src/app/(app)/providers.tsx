@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { WalletModal } from "@/components/modal/WalletModal";
 import { Celebrate } from "@/components/motion/Celebrate";
 import { LiveTab } from "@/components/motion/LiveTab";
+import { InvitePopup } from "@/components/orgs/InvitePopup";
 import { StoreProvider } from "@/lib/store";
 
 /**
@@ -17,6 +18,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <WalletModal />
       <LiveTab />
       <Celebrate />
+      <InvitePopup />
     </StoreProvider>
   );
 }

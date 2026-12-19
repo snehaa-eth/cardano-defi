@@ -95,7 +95,8 @@ export function Sidebar() {
   }, [toActive]);
 
   const logOut = () => {
-    if (wallet) disconnect();
+    // Always, even with no wallet connected now: a Teams sign-in can outlive the wallet connection.
+    disconnect();
     router.push("/");
   };
 

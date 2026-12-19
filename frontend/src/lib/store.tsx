@@ -9,7 +9,7 @@ import type { ActionLog, Extra } from "./live";
 import { DEFAULT_NETWORK, ENABLED_NETWORKS, isNetwork, NETWORKS, type Network } from "./networks";
 import { feeOn, withdrawable, type Stream, type StreamToken, type Token } from "./stream";
 import { TOKEN_INFO, zeroBalances } from "./tokens";
-import { myOrgs } from "./orgClient";
+import { myOrgs, signOut as signOutOfTeams } from "./orgClient";
 import { alreadyEnabled, connectWallet, type WalletRead, type WalletSession } from "./wallet";
 
 /**
@@ -547,6 +547,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       },
       disconnect: () => {
+        // Log out means nothing of this wallet stays on screen: its streams, its teams' streams, and the Teams
+        // sign-in (a cookie that would otherwise keep every team and proposal readable in this browser).
+        reading.current++;
+        setStreams([]);
+        extras.current.clear();
+        utxos.current = new Map();
+        setLastTx(null);
+        void signOutOfTeams().catch(() => undefined);
         registerSelf(null);
         setWallet(null);
         setWalletNetwork(null);

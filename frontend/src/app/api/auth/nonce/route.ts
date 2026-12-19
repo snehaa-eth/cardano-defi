@@ -1,10 +1,15 @@
-import { body, handle, str } from "@/lib/server/http";
+import { body, handle, HttpError, str } from "@/lib/server/http";
 import { issueNonce } from "@/lib/server/session";
 
 /** POST { address } → { message }: the one-time text this wallet signs with CIP-30 signData to prove its key. */
 export function POST(req: Request) {
   return handle(async () => {
     const { address } = await body<{ address: string }>(req);
-    return Response.json({ message: await issueNonce(str(address, "address")) });
+    try {
+      return Response.json({ message: await issueNonce(str(address, "address")) });
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw new HttpError(400, e instanceof Error ? e.message : "That isn't a wallet address.");
+    }
   });
 }

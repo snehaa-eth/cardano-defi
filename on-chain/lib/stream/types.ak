@@ -52,6 +52,10 @@ pub type StreamRedeemer {
   Cancel
   Pause
   Resume
+  /// The sender gives the stream to a new sender (`to`), and changes nothing
+  /// else: the team that replaces a treasury whose admins changed, say.
+  /// Last, so the others keep their constructor numbers.
+  Handover { to: Credential }
 }
 
 pub type NftRedeemer {

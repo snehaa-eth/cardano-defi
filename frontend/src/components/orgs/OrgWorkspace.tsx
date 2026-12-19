@@ -12,10 +12,11 @@ import r from "@/components/region/Region.module.css";
 import { Empty, Notice } from "@/components/region/Region";
 import c from "@/components/streams/Create.module.css";
 import type { StreamUtxo } from "@/lib/contract";
-import { amt, countdown, dayMonthYear, shortAddress } from "@/lib/format";
+import { amt, countdown, dayMonthYear, looksLikeAddress, shortAddress, tryRaw } from "@/lib/format";
+import { createOrg as createOrgPure, MAX_ADMINS, MIN_ADMINS, warnings } from "@/lib/org";
 import { NETWORKS, txUrl } from "@/lib/networks";
 import { checkOrgTx } from "@/lib/orgCheck";
-import { actionFromParams, buildAction, orgStreams, type Built, type OrgAction } from "@/lib/orgActions";
+import { actionFromParams, buildAction, describeAction, orgStreams, type Built, type OrgAction } from "@/lib/orgActions";
 import {
   getOrg,
   inviteLink,
@@ -34,7 +35,7 @@ import {
 import { useNow, useStore, type WalletTools } from "@/lib/store";
 import { StreamRow } from "@/components/streams/StreamList";
 import sl from "@/components/streams/Streams.module.css";
-import { testTicker, tokenOf } from "@/lib/tokens";
+import { testTicker, tokenOf, type Token } from "@/lib/tokens";
 import { NewStreamForm, treasuryBalances } from "./NewStreamForm";
 import o from "./Orgs.module.css";
 import { WARNING_TEXT } from "./NewOrgView";
@@ -53,6 +54,8 @@ const KIND_TITLE: Record<ProposalView["kind"], string> = {
   resume: "Resume",
   cancel: "Cancel",
   withdraw: "Withdraw to the treasury",
+  transfer: "Send from the treasury",
+  migrate: "Change admins",
 };
 const STATUS: Record<ProposalView["status"], [string, string]> = {
   awaiting_signatures: ["Awaiting signatures", o.chipWarn],
@@ -117,6 +120,28 @@ function balanceLabel(unit: string, network: OrgView["network"]): string | null 
   if (unit === "lovelace") return "ada";
   const t = tokenOf(unit.slice(0, 56), unit.slice(56));
   return t ? testTicker(t, network) : null;
+}
+
+/**
+ * The proposal's kind as its action (the params every admin's browser checks the transaction against) says, not as
+ * the server's field says.
+ */
+function kindOf(p: ProposalView): ProposalView["kind"] {
+  try {
+    const a = actionFromParams(p.params);
+    return a.kind === "create" && a.streams.length > 1 ? "batch" : a.kind;
+  } catch {
+    return p.kind;
+  }
+}
+
+/** What a proposal does, written from its checked action. The proposer's own text is never shown as fact. */
+function describe(p: ProposalView, org: OrgView): string {
+  try {
+    return describeAction(actionFromParams(p.params), org);
+  } catch {
+    return "This proposal wasn't made in the app, so it can't be described or checked. Don't sign it.";
+  }
 }
 
 /** Error text from anything thrown. */
@@ -200,9 +225,15 @@ export function OrgWorkspace({ id }: { id: string }) {
 
   /** Read a proposal's transaction and check it is the action it says it is; throws why not. */
   const verify = useCallback(
-    async (unsignedTx: string, params: Record<string, unknown>) => {
+    async (unsignedTx: string, params: Record<string, unknown>, proposer: string) => {
       if (!org || !tools) throw new Error("Connect a wallet first.");
-      await checkOrgTx(await tools.contract(), org, org.network, unsignedTx, actionFromParams(params));
+      const contract = await tools.contract();
+      // The inputs and collateral, read from the chain: only the treasury, the named streams, and the proposer's own collateral.
+      const resolve = async (refs: { txHash: string; outputIndex: number }[]) => {
+        const byTx = await Promise.all([...new Set(refs.map((r) => r.txHash))].map((h) => contract.input.provider.fetchUTxOs(h).catch(() => [])));
+        return byTx.flat();
+      };
+      await checkOrgTx(contract, org, org.network, unsignedTx, actionFromParams(params), Date.now(), { proposer, resolve });
     },
     [org, tools?.keyHash],
   );
@@ -210,7 +241,7 @@ export function OrgWorkspace({ id }: { id: string }) {
     if (!org || !tools || wrongNetwork) return;
     for (const p of list) {
       if (!OPEN.includes(p.status) || !p.unsignedTx || checks[p.id]) continue;
-      verify(p.unsignedTx, p.params).then(
+      verify(p.unsignedTx, p.params, p.createdBy).then(
         () => setChecks((x) => ({ ...x, [p.id]: "ok" })),
         (e) => setChecks((x) => ({ ...x, [p.id]: msg(e) })),
       );
@@ -239,7 +270,7 @@ export function OrgWorkspace({ id }: { id: string }) {
     setError(null);
     try {
       const { built, rebuild } = review;
-      await verify(built.unsignedTx, built.params as Record<string, unknown>);
+      await verify(built.unsignedTx, built.params as Record<string, unknown>, tools.keyHash);
       const signed = await tools.signTx(built.unsignedTx);
       await requireSignedBy(org, built.unsignedTx, signed, tools.keyHash);
       if (rebuild) await rebuildProposal(org.id, rebuild, { unsignedTx: built.unsignedTx, summary: built.summary, signed });
@@ -299,6 +330,21 @@ export function OrgWorkspace({ id }: { id: string }) {
         </div>
       </header>
 
+      {org?.movedTo && (
+        <section className={o.moved}>
+          <span>
+            <b>This team moved to a new treasury</b> when its admins changed. Its money and its streams are there now.
+          </span>
+          <Link href={`/teams/${org.movedTo}`} className={o.movedGo}>
+            Open the new team →
+          </Link>
+        </section>
+      )}
+      {org?.movedFrom && !org.movedTo && (
+        <p className={o.muted}>
+          This team took over from <Link href={`/teams/${org.movedFrom}`}>its earlier treasury</Link> when its admins changed.
+        </p>
+      )}
       {error && <Notice>{error}</Notice>}
       {org && wrongNetwork && <Notice>This team is on {NETWORKS[org.network].label}: switch the app (and your wallet) to it to build or sign.</Notice>}
       {org && tools && !admin && <Notice>The connected wallet isn't one of this team's admins: you can look, but not propose or sign.</Notice>}
@@ -311,7 +357,7 @@ export function OrgWorkspace({ id }: { id: string }) {
       )}
 
       <div className={o.tabs} role="tablist">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !(org?.movedTo && t === "New stream")).map((t) => (
           <button key={t} type="button" role="tab" className={o.tab} aria-selected={tab === t} onClick={() => setTab(t)}>
             {t}
             {t === "Proposals" && open.length > 0 && <span className={o.count}>{open.length}</span>}
@@ -329,7 +375,8 @@ export function OrgWorkspace({ id }: { id: string }) {
       )}
 
       {org && selected && (
-        <Modal label="Proposal" title={KIND_TITLE[selected.kind]} wide onClose={() => setOpenId(null)}>
+        <Modal label="Proposal" title={KIND_TITLE[kindOf(selected)]} wide onClose={() => setOpenId(null)}>
+          {error && <Notice>{error}</Notice>}
           <ProposalCard
             p={selected}
             org={org}
@@ -341,7 +388,7 @@ export function OrgWorkspace({ id }: { id: string }) {
               act(`sign:${selected.id}`, async () => {
                 if (!tools || !selected.unsignedTx) return;
                 // Never sign on the summary's word: the transaction itself must be the action.
-                await verify(selected.unsignedTx, selected.params);
+                await verify(selected.unsignedTx, selected.params, selected.createdBy);
                 const signed = await tools.signTx(selected.unsignedTx);
                 await requireSignedBy(org, selected.unsignedTx, signed, tools.keyHash);
                 await signProposal(org.id, selected.id, signed);
@@ -349,7 +396,11 @@ export function OrgWorkspace({ id }: { id: string }) {
             }
             onSubmit={() => act(`submit:${selected.id}`, () => submitProposal(org.id, selected.id))}
             onDecline={() => act(`decline:${selected.id}`, () => declineProposal(org.id, selected.id))}
-            onClose={() => act(`close:${selected.id}`, () => closeProposal(org.id, selected.id))}
+            onClose={() => {
+              const signedBy = selected.signedBy.length;
+              if (signedBy > 0 && !window.confirm(`Withdraw this proposal? Its ${signedBy} signature${signedBy > 1 ? "s" : ""} will be thrown away, and it can't be sent.`)) return;
+              void act(`close:${selected.id}`, () => closeProposal(org.id, selected.id));
+            }}
             onRebuild={() => {
               setOpenId(null);
               void build(actionFromParams(selected.params), selected.id);
@@ -360,7 +411,7 @@ export function OrgWorkspace({ id }: { id: string }) {
 
       {org && tab === "Treasury" && (
         <>
-          <TreasuryTab org={org} balance={balance} />
+          <TreasuryTab org={org} balance={balance} canAct={Boolean(me && !wrongNetwork)} busy={busy === "build"} onPropose={(a) => void build(a)} />
           <TeamDetailsCard org={org} canEdit={Boolean(session.mine && org.admins.some((a) => session.keys?.some((k) => k.keyHash === a.keyHash)))} onSaved={setOrg} />
         </>
       )}
@@ -369,7 +420,7 @@ export function OrgWorkspace({ id }: { id: string }) {
         <StreamsTab org={org} streams={streams} canAct={Boolean(me && !wrongNetwork)} busy={busy === "build"} onReload={() => void loadStreams()} onPropose={(a) => void build(a)} />
       )}
 
-      {org && tab === "New stream" &&
+      {org && !org.movedTo && tab === "New stream" &&
         (me && !wrongNetwork ? (
           <NewStreamForm org={org} tools={tools!} busy={busy === "build"} balances={tokenBalances} onPropose={(a) => void build(a)} />
         ) : (
@@ -380,10 +431,14 @@ export function OrgWorkspace({ id }: { id: string }) {
 
       {review && (
         <Modal label="Review" title={review.rebuild ? "Rebuild and sign" : "Review and sign"} onClose={() => setReview(null)}>
+          {error && <Notice>{error}</Notice>}
           <pre className={o.summary}>{review.built.summary}</pre>
           <p className={ms.note}>
-            Your wallet signs as one of the {org?.threshold} admins needed and puts up a 5-ada collateral UTxO (it is only taken if the transaction fails
-            on chain, which the builder checks first). The others then sign from their own browsers.
+            Your wallet signs as one of the {org?.threshold} admins needed.
+            {review.built.kind === "transfer" || (review.built.kind === "migrate" && !(review.built.params as { ids?: string[] }).ids?.length)
+              ? ""
+              : " It also puts up a 5-ada collateral, taken only if the transaction failed on chain, which the app checks first."}{" "}
+            The others then sign from their own browsers.
           </p>
           <div className={ms.actions}>
             <Button kind="outline" size="small" onClick={() => setReview(null)}>
@@ -525,13 +580,13 @@ function ProposalTile({ p, org, now, mine, onOpen }: { p: ProposalView; org: Org
   const left = (Date.parse(p.validUntil) - now) / 1000;
   const yourTurn = openNow && mine !== null && org.admins.some((a) => a.keyHash === mine) && !signed.has(mine) && !declined.has(mine);
   const tone = p.status === "ready" ? "ready" : p.status === "awaiting_signatures" || p.status === "submitting" ? "on" : p.status === "declined" || p.status === "expired" || p.status === "stale" ? "bad" : "idle";
-  const { line, more } = gist(p.summary);
+  const { line, more } = gist(describe(p, org));
   return (
     <button type="button" className={`${o.tile} ${yourTurn ? o.tileYou : ""}`} onClick={onOpen}>
       <span className={o.tileTop}>
         <SignatureRing have={p.signedBy.length} need={org.threshold} tone={tone} />
         <span className={o.tileHead}>
-          <span className={o.tileKind}>{KIND_TITLE[p.kind]}</span>
+          <span className={o.tileKind}>{KIND_TITLE[kindOf(p)]}</span>
           <span className={`${o.chip} ${cls}`}>{label}</span>
         </span>
       </span>
@@ -602,7 +657,7 @@ function ProposalCard({
           {openNow && <span className={o.chip}>{left > 0 ? `Expires in ${countdown(left)}` : "Expired"}</span>}
         </span>
       </div>
-      <pre className={o.summary}>{p.summary}</pre>
+      <pre className={o.summary}>{describe(p, org)}</pre>
       {openNow && check && (
         <p className={check === "ok" ? o.checkOk : o.checkBad} role={check === "ok" ? undefined : "alert"}>
           {check === "ok" ? "✓ Checked: the transaction itself does what this summary says, and nothing else." : `⚠ ${check}`}
@@ -622,7 +677,7 @@ function ProposalCard({
         )}
         {(openNow || p.status === "expired" || p.status === "stale") && mine === p.createdBy && (
           <Button size="small" kind="outline" busy={busy === `close:${p.id}`} disabled={busy !== null} onClick={onClose}>
-            Close
+            Withdraw proposal
           </Button>
         )}
         {openNow && (
@@ -660,7 +715,8 @@ function ProposalCard({
   );
 }
 
-function TreasuryTab({ org, balance }: { org: OrgView; balance: Balances }) {
+function TreasuryTab({ org, balance, canAct, busy, onPropose }: { org: OrgView; balance: Balances; canAct: boolean; busy: boolean; onPropose: (a: OrgAction) => void }) {
+  const [modal, setModal] = useState<"send" | "admins" | null>(null);
   const [invite, setInvite] = useState<Record<string, string>>({});
   const balances = balance.list;
   const err = balances ? null : balance.error;
@@ -701,8 +757,43 @@ function TreasuryTab({ org, balance }: { org: OrgView; balance: Balances }) {
               {WARNING_TEXT[w]}
             </p>
           ))}
+          {canAct && (
+            <div className={o.actions}>
+              <Button size="small" glyph="→" disabled={busy || !balances?.length} onClick={() => setModal("send")}>
+                Send money
+              </Button>
+              {!org.movedTo && (
+                <Button size="small" kind="outline" disabled={busy} onClick={() => setModal("admins")}>
+                  Change admins
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
+      {modal === "send" && balances && (
+        <SendMoney
+          org={org}
+          balances={balances}
+          busy={busy}
+          onClose={() => setModal(null)}
+          onPropose={(a) => {
+            setModal(null);
+            onPropose(a);
+          }}
+        />
+      )}
+      {modal === "admins" && (
+        <ChangeAdmins
+          org={org}
+          busy={busy}
+          onClose={() => setModal(null)}
+          onPropose={(a) => {
+            setModal(null);
+            onPropose(a);
+          }}
+        />
+      )}
       <div className={o.tableWrap}>
         <table className={o.table}>
           <thead>
@@ -721,6 +812,7 @@ function TreasuryTab({ org, balance }: { org: OrgView; balance: Balances }) {
                 <td>{a.joined ? <span className={`${o.chip} ${o.chipReady}`}>Joined</span> : <span className={`${o.chip} ${o.chipWarn}`}>Invited</span>}</td>
                 <td>
                   {!a.joined &&
+                    !org.movedTo &&
                     (invite[a.keyHash] ? (
                       <Button size="small" kind="outline" onClick={() => void navigator.clipboard.writeText(invite[a.keyHash]!)}>
                         Copy new link
@@ -897,7 +989,7 @@ function HistoryTab({ org, list }: { org: OrgView; list: ProposalView[] }) {
           p.declinedBy.map((k) => org.admins.find((a) => a.keyHash === k)?.address ?? k).join(" "),
           p.submittedTxHash ?? "",
           p.submittedTxHash ? txUrl(org.network, p.submittedTxHash) : "",
-          p.summary,
+          describe(p, org),
         ]
           .map(cell)
           .join(","),
@@ -936,9 +1028,9 @@ function HistoryTab({ org, list }: { org: OrgView; list: ProposalView[] }) {
                 <tr key={p.id}>
                   <td>{dayMonthYear(Math.floor(Date.parse(p.createdAt) / 1000))}</td>
                   <td>{KIND_TITLE[p.kind]}</td>
-                  <td title={p.summary}>
-                    {gist(p.summary).line}
-                    {gist(p.summary).more > 0 && <span className={o.muted}> + {gist(p.summary).more} more</span>}
+                  <td title={describe(p, org)}>
+                    {gist(describe(p, org)).line}
+                    {gist(describe(p, org)).more > 0 && <span className={o.muted}> + {gist(describe(p, org)).more} more</span>}
                   </td>
                   <td className={o.mono}>
                     {p.signedBy.length}/{org.threshold}
@@ -1017,5 +1109,122 @@ function BalanceChips({ org, balance }: { org: OrgView; balance: Balances }) {
       ))}
       {list.length === 0 && <span className={o.muted}>· empty, fund it from Treasury</span>}
     </span>
+  );
+}
+
+/** Money out of the treasury: to whom, which token, how much. Becomes a proposal like any other. */
+function SendMoney({ org, balances, busy, onClose, onPropose }: { org: OrgView; balances: [string, bigint][]; busy: boolean; onClose: () => void; onPropose: (a: OrgAction) => void }) {
+  const choices = balances.flatMap(([unit, q]) => {
+    const t = unit === "lovelace" ? ("ADA" as Token) : tokenOf(unit.slice(0, 56), unit.slice(56));
+    return t ? [{ t, q }] : [];
+  });
+  const [token, setToken] = useState<Token>(choices.find((x) => x.t !== "ADA")?.t ?? "ADA");
+  const [to, setTo] = useState("");
+  const [amount, setAmount] = useState("");
+  const raw = tryRaw(amount);
+  const have = choices.find((x) => x.t === token)?.q ?? 0n;
+  const problem =
+    !looksLikeAddress(to, org.network === "mainnet") ? `Paste a ${NETWORKS[org.network].label} wallet address.` :
+    to === org.address ? "That's the treasury itself." :
+    raw === null || raw <= 0n ? "Enter an amount." :
+    raw > have ? `The treasury has ${amt(have, "headline")} ${token === "ADA" ? "ada" : testTicker(token, org.network)}.` : null;
+  return (
+    <Modal label={org.name} title="Send money" onClose={onClose}>
+      <label className={c.field}>
+        <span className="ah-label">To</span>
+        <input className={`${c.input} ${c.mono}`} value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="addr_test1…" spellCheck={false} />
+      </label>
+      <div className={o.threshold} role="group" aria-label="Token">
+        {choices.map(({ t, q }) => (
+          <Button key={t} size="small" kind={token === t ? "ticket" : "outline"} aria-pressed={token === t} onClick={() => setToken(t)}>
+            {t === "ADA" ? "ada" : testTicker(t, org.network)} · {amt(q, "headline")}
+          </Button>
+        ))}
+      </div>
+      <label className={c.field}>
+        <span className="ah-label">Amount</span>
+        <input className={c.input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
+      </label>
+      <p className={o.muted}>
+        {org.threshold} of {org.admins.length} admins must sign before it leaves.
+        {token !== "ADA" && " About 1.5 ada goes with a token, as Cardano requires."}
+      </p>
+      {problem && (to || amount) && <p className={o.error}>{problem}</p>}
+      <div className={ms.actions}>
+        <Button glyph="→" busy={busy} disabled={Boolean(problem) || busy} onClick={() => raw && onPropose({ kind: "transfer", to, token, amount: raw })}>
+          Review
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * New admins or a new threshold. On Cardano the admins are the treasury's address, so this moves everything to a new
+ * treasury: one proposal the current admins sign.
+ */
+function ChangeAdmins({ org, busy, onClose, onPropose }: { org: OrgView; busy: boolean; onClose: () => void; onPropose: (a: OrgAction) => void }) {
+  const [admins, setAdmins] = useState(org.admins.map((a) => ({ address: a.address, label: a.label ?? "" })));
+  const [threshold, setThreshold] = useState(org.threshold);
+  const n = admins.length;
+  const m = Math.min(threshold, n);
+  let problem: string | null = null;
+  let next: string | null = null;
+  try {
+    const made = createOrgPure({ name: org.name, admins: admins.map((a) => a.address), threshold: m, network: org.network });
+    next = made.address;
+    if (next === org.address) problem = "Nothing changes yet: add or remove someone, or change the number.";
+  } catch (e) {
+    problem = msg(e);
+  }
+  const warn = warnings(m, n);
+  const set = (i: number, patch: Partial<{ address: string; label: string }>) => setAdmins((rows) => rows.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+  return (
+    <Modal label={org.name} title="Change admins" wide onClose={onClose}>
+      <div className={c.field}>
+        {admins.map((a, i) => (
+          <div key={i} className={o.adminRow}>
+            <input className={`${c.input} ${c.mono}`} value={a.address} onChange={(e) => set(i, { address: e.target.value.trim() })} placeholder="addr_test1…" spellCheck={false} aria-label={`Admin ${i + 1} address`} />
+            <input className={c.input} value={a.label} onChange={(e) => set(i, { label: e.target.value })} placeholder="Name" aria-label={`Admin ${i + 1} name`} />
+            <button type="button" className={c.splitRemove} onClick={() => setAdmins((rows) => rows.filter((_, j) => j !== i))} disabled={n <= MIN_ADMINS} aria-label={`Remove admin ${i + 1}`}>
+              ×
+            </button>
+          </div>
+        ))}
+        {n < MAX_ADMINS && (
+          <button type="button" className={o.tab} style={{ alignSelf: "flex-start" }} onClick={() => setAdmins((rows) => [...rows, { address: "", label: "" }])}>
+            + Add admin
+          </button>
+        )}
+      </div>
+      <div className={o.threshold} role="group" aria-label="Signatures needed">
+        {Array.from({ length: n }, (_, i) => i + 1).map((k) => (
+          <Button key={k} size="small" kind={m === k ? "ticket" : "outline"} aria-pressed={m === k} onClick={() => setThreshold(k)}>
+            {k} of {n}
+          </Button>
+        ))}
+      </div>
+      {warn.map((w) => (
+        <p key={w} className={o.warn}>
+          {WARNING_TEXT[w]}
+        </p>
+      ))}
+      <p className={o.warn}>
+        On Cardano the admins are part of the treasury&apos;s address, so this moves the money and every stream the team sends to a new treasury. Streams keep
+        their amounts, recipients and dates; the new admins can pause and cancel them. {org.threshold} of {org.admins.length} current admins sign it. New
+        admins then join from their Teams page.
+      </p>
+      {problem && <p className={o.error}>{problem}</p>}
+      <div className={ms.actions}>
+        <Button
+          glyph="→"
+          busy={busy}
+          disabled={Boolean(problem) || busy}
+          onClick={() => onPropose({ kind: "migrate", admins: admins.map((a) => ({ address: a.address, ...(a.label.trim() ? { label: a.label.trim().slice(0, 40) } : {}) })), threshold: m, keep: 0n })}
+        >
+          Review
+        </Button>
+      </div>
+    </Modal>
   );
 }

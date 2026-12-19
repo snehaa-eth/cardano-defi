@@ -15,8 +15,8 @@ use stream/helpers.{
   user_name,
 }
 use stream/types.{
-  BurnNfts, Cancel, MintStreams, NftRedeemer, Pause, Resume, StreamDatum,
-  StreamRedeemer, StreamState, Withdraw,
+  BurnNfts, Cancel, Handover, MintStreams, NftRedeemer, Pause, Resume,
+  StreamDatum, StreamRedeemer, StreamState, Withdraw,
 }
 
 // The stream validator: a deposit that accrues to its recipient by the second.
@@ -185,6 +185,15 @@ validator stream(treasury: Address, fee_bps: Int) {
             in_qty,
           )
         }
+        // The sender hands the stream to a new sender. Only the sender
+        // changes: the deposit, the schedule, the pause and the holder stay,
+        // so what the holder earned and will earn is untouched. Never to the
+        // stream script itself, which could then never act as its sender.
+        Handover { to } -> and {
+            sender_ok(),
+            to != Script(policy),
+            carry(StreamDatum { ..d, sender: to }, in_qty),
+          }
       }
     }
   }
@@ -2558,6 +2567,204 @@ test key_sender_ignores_a_treasury_input() fail {
   // A key sender is still a signature: spending some script's input instead
   // authorizes nothing.
   let d = base()
+  let now = t0 + 10 * day
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stream_input(0, d, d.amount), org_input(org_hash)],
+      [continuation(StreamDatum { ..d, paused_at: Some(now) }, d.amount)],
+      now - 600_000,
+      now,
+      recipient_key,
+    ),
+  )
+}
+
+// ---- handing a stream to a new sender ----
+// A team whose admins change gets a new treasury (the script is the address).
+// Handover lets the old treasury give its running streams to the new one in
+// the same transaction, so the new admins can pause and cancel them.
+
+const new_org_hash = #"88888888888888888888888888888888888888888888888888888888"
+
+fn handover_tx(
+  d: StreamDatum,
+  next: StreamDatum,
+  qty: Int,
+  spent: List<Input>,
+  signer: ByteArray,
+) -> Transaction {
+  let now = t0 + 10 * day
+  tx(
+    [stream_input(0, d, d.amount), ..spent],
+    [continuation(next, qty)],
+    now - 600_000,
+    now,
+    signer,
+  )
+}
+
+test org_hands_a_stream_to_its_new_treasury() {
+  let d = org(base())
+  let to = Script(new_org_hash)
+  run(
+    d,
+    Handover { to },
+    0,
+    handover_tx(
+      d,
+      StreamDatum { ..d, sender: to },
+      d.amount,
+      [org_input(org_hash)],
+      recipient_key,
+    ),
+  )
+}
+
+test key_sender_hands_over_with_its_signature() {
+  let d = base()
+  let to = Script(new_org_hash)
+  run(
+    d,
+    Handover { to },
+    0,
+    handover_tx(d, StreamDatum { ..d, sender: to }, d.amount, [], sender_key),
+  )
+}
+
+test handover_keeps_a_pause() {
+  let d = org(StreamDatum { ..base(), paused_at: Some(t0 + 5 * day) })
+  let to = Script(new_org_hash)
+  run(
+    d,
+    Handover { to },
+    0,
+    handover_tx(
+      d,
+      StreamDatum { ..d, sender: to },
+      d.amount,
+      [org_input(org_hash)],
+      recipient_key,
+    ),
+  )
+}
+
+test handover_without_the_sender_fails() fail {
+  let d = org(base())
+  let to = Script(new_org_hash)
+  run(
+    d,
+    Handover { to },
+    0,
+    handover_tx(d, StreamDatum { ..d, sender: to }, d.amount, [], recipient_key),
+  )
+}
+
+test handover_by_another_treasury_fails() fail {
+  let d = org(base())
+  let to = Script(new_org_hash)
+  run(
+    d,
+    Handover { to },
+    0,
+    handover_tx(
+      d,
+      StreamDatum { ..d, sender: to },
+      d.amount,
+      [org_input(new_org_hash)],
+      recipient_key,
+    ),
+  )
+}
+
+test handover_taking_funds_fails() fail {
+  let d = org(base())
+  let to = Script(new_org_hash)
+  run(
+    d,
+    Handover { to },
+    0,
+    handover_tx(
+      d,
+      StreamDatum { ..d, sender: to },
+      d.amount - 1,
+      [org_input(org_hash)],
+      recipient_key,
+    ),
+  )
+}
+
+test handover_changing_the_schedule_fails() fail {
+  let d = org(base())
+  let to = Script(new_org_hash)
+  run(
+    d,
+    Handover { to },
+    0,
+    handover_tx(
+      d,
+      StreamDatum { ..d, sender: to, end_time: d.end_time + day },
+      d.amount,
+      [org_input(org_hash)],
+      recipient_key,
+    ),
+  )
+}
+
+test handover_to_another_sender_than_named_fails() fail {
+  let d = org(base())
+  run(
+    d,
+    Handover { to: Script(new_org_hash) },
+    0,
+    handover_tx(
+      d,
+      StreamDatum { ..d, sender: VerificationKey(recipient_key) },
+      d.amount,
+      [org_input(org_hash)],
+      recipient_key,
+    ),
+  )
+}
+
+test handover_to_the_stream_script_fails() fail {
+  let d = org(base())
+  let to = Script(script_hash)
+  run(
+    d,
+    Handover { to },
+    0,
+    handover_tx(
+      d,
+      StreamDatum { ..d, sender: to },
+      d.amount,
+      [org_input(org_hash)],
+      recipient_key,
+    ),
+  )
+}
+
+test new_treasury_pauses_after_handover() {
+  let d = StreamDatum { ..base(), sender: Script(new_org_hash) }
+  let now = t0 + 10 * day
+  run(
+    d,
+    Pause,
+    0,
+    tx(
+      [stream_input(0, d, d.amount), org_input(new_org_hash)],
+      [continuation(StreamDatum { ..d, paused_at: Some(now) }, d.amount)],
+      now - 600_000,
+      now,
+      recipient_key,
+    ),
+  )
+}
+
+test old_treasury_cant_pause_after_handover() fail {
+  let d = StreamDatum { ..base(), sender: Script(new_org_hash) }
   let now = t0 + 10 * day
   run(
     d,

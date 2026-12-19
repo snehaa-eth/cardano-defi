@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
 import a from "./AppShell.module.css";
+import { NotificationBell } from "@/components/orgs/NotificationBell";
 import { ConnectControl } from "./ConnectControl";
 import { FaucetButton } from "./FaucetButton";
 import { WorkspaceSwitch } from "@/components/orgs/WorkspaceSwitch";
@@ -48,6 +49,7 @@ export function Topbar() {
       <div className={a.topActions}>
         <WorkspaceSwitch />
         {!under(pathname, "/dashboard") && <FaucetButton />}
+        <NotificationBell />
         <ConnectControl />
       </div>
     </header>

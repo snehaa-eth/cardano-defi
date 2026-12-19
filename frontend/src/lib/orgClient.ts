@@ -24,8 +24,11 @@ export type OrgView = {
   admins: OrgAdminView[];
   warnings: OrgWarning[];
   createdAt: string;
+  /** Set once the admins changed: the team's new treasury, a team of its own. */
+  movedTo: string | null;
+  movedFrom: string | null;
 };
-export type ProposalKind = "create" | "batch" | "split" | "pause" | "resume" | "cancel" | "withdraw";
+export type ProposalKind = "create" | "batch" | "split" | "pause" | "resume" | "cancel" | "withdraw" | "transfer" | "migrate";
 export type ProposalStatus = "awaiting_signatures" | "ready" | "submitting" | "submitted" | "confirmed" | "expired" | "stale" | "rebuilt" | "declined" | "closed";
 export type ProposalView = {
   id: string;
@@ -98,6 +101,25 @@ export const closeProposal = async (orgId: string, id: string) => (await call<{ 
 /** Open proposals this browser's signed-in wallets still have to answer. */
 export const waitingForMe = async (network: Network) =>
   (await call<{ waiting: { orgId: string; orgName: string; proposalId: string }[] }>("GET", `/api/teams/waiting?network=${network}`)).waiting;
+/** Teams that list one of this browser's signed-in wallets as an admin who hasn't joined yet. */
+export type TeamInvite = { orgId: string; name: string; threshold: number; admins: number; invitedBy: string | null };
+export const myInvites = async (network: Network) => (await call<{ invites: TeamInvite[] }>("GET", `/api/teams/invites?network=${network}`)).invites;
+/** Join a team that lists the connected wallet as an admin: no link needed once the wallet is signed in. */
+export const acceptInvite = async (orgId: string) => (await call<{ org: OrgView }>("POST", `/api/teams/${orgId}/accept`)).org;
+/** Saved notifications of the connected (signed-in) wallet. */
+export type TeamNotification = {
+  id: string;
+  network: Network;
+  kind: "invite" | "sign" | "sent" | "moved";
+  orgId: string;
+  orgName: string;
+  proposalId: string | null;
+  text: string;
+  createdAt: string;
+  read: boolean;
+};
+export const notifications = async (network: Network) => (await call<{ notifications: TeamNotification[] }>("GET", `/api/notifications?network=${network}`)).notifications;
+export const markNotificationsRead = (ids: string[] | "all") => call("POST", "/api/notifications", ids === "all" ? { all: true } : { ids });
 /** A link straight to one proposal, to send to the other admins. */
 export const proposalLink = (orgId: string, id: string) => `${window.location.origin}/teams/${orgId}?p=${encodeURIComponent(id)}`;
 /** Change the team's name or details (any joined admin). */

@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { waitingForMe } from "@/lib/orgClient";
+import { myInvites, waitingForMe } from "@/lib/orgClient";
 import { useStore } from "@/lib/store";
 
 type Waiting = Awaited<ReturnType<typeof waitingForMe>>;
@@ -18,12 +18,18 @@ export function useNeedsYou(): Waiting {
   useEffect(() => {
     if (network === "mainnet") return setList([]);
     let live = true;
-    const read = () => waitingForMe(network).then((w) => live && setList(w), () => live && setList([]));
+    // Proposals to sign, and teams to join: both wait for this person.
+    const read = () =>
+      Promise.all([waitingForMe(network).catch(() => []), myInvites(network).catch(() => [])]).then(
+        ([w, inv]) => live && setList([...w, ...inv.map((i) => ({ orgId: i.orgId, orgName: i.name, proposalId: "" }))]),
+      );
+    window.addEventListener("hf:teams", read);
     read();
     const t = setInterval(read, 60_000);
     return () => {
       live = false;
       clearInterval(t);
+      window.removeEventListener("hf:teams", read);
     };
   }, [network, pathname]);
   return list;

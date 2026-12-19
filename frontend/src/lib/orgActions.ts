@@ -1,15 +1,15 @@
 "use client";
 
-import type { BuiltTx, UTxO } from "@meshsdk/core";
+import { output, spend, validity, type BuiltTx, type UTxO } from "@meshsdk/core";
 import { DEADLINE_MS } from "./deadlines";
 import { accrued, feeOn as feeAt, lockedIn, type StreamContract, type StreamUtxo, type Treasury } from "./contract";
 import { amt, dayMonthYear, shortAddress } from "./format";
-import { pickCollateral, selectTreasuryUtxos, STREAM_LOVELACE } from "./org";
+import { createOrg, pickCollateral, selectTreasuryUtxos, STREAM_LOVELACE } from "./org";
 import type { OrgView, ProposalKind } from "./orgClient";
 import { jsonable, type NewOrgStream, type OrgAction } from "./orgParams";
 import type { WalletTools } from "./store";
 import { feeOn } from "./stream";
-import { testTicker, tokenUnit } from "./tokens";
+import { testTicker, tokenUnit, unitString } from "./tokens";
 
 /**
  * Org actions as proposals: each builds the unsigned transaction in the proposer's browser (the treasury pays, the
@@ -101,6 +101,8 @@ export async function buildAction(org: OrgView, tools: WalletTools, action: OrgA
     return { unsignedTx: built.tx, summary, kind: action.kind === "create" && action.streams.length > 1 ? "batch" : action.kind, params: jsonable(action) };
   }
 
+  if (action.kind === "transfer" || action.kind === "migrate") return buildMove(org, c, action, until, deadline, pickCollateral(await tools.utxos()));
+
   // Actions on existing streams.
   const pool = all ?? (await c.streams());
   const list = action.ids.map((id) => {
@@ -155,6 +157,79 @@ export async function buildAction(org: OrgView, tools: WalletTools, action: OrgA
   return { unsignedTx: built.tx, summary, kind: action.kind, params: jsonable(action) };
 }
 
+/** Ada a token output carries (its min-ada), taken from the treasury with the token. */
+export const TOKEN_OUTPUT_LOVELACE = 1_500_000n;
+/** Streams one change of admins can hand over: each runs the stream script, which costs size and execution. */
+const MAX_HANDOVER = 8;
+/** Inputs one transaction can spend from the treasury and still fit (each costs bytes and a fee). */
+const MAX_MOVE_INPUTS = 120;
+
+/** Money out of the treasury, or the whole treasury to a new one. Native script only: no collateral, no Plutus. */
+export async function buildMove(
+  org: OrgView,
+  c: StreamContract,
+  action: Extract<import("./orgParams").OrgAction, { kind: "transfer" | "migrate" }>,
+  until: number,
+  deadline: string,
+  /** The proposer's collateral: needed only when streams are handed over (the stream script runs). */
+  collateralUtxo?: UTxO,
+): Promise<Built> {
+  const n = org.network;
+  const all: UTxO[] = await c.input.provider.fetchAddressUTxOs(org.address);
+  const spendAll = (utxos: UTxO[]) => utxos.map((utxo) => spend.native({ utxo, script: org.scriptCbor }));
+  const pay = { payer: { changeAddress: org.address, utxos: [] }, extraKeyWitnesses: org.threshold };
+  let built: BuiltTx;
+  let lines: string[];
+  if (action.kind === "transfer") {
+    if (action.to === org.address) throw new Error("That's the treasury's own address.");
+    const unit = unitString(action.token, n);
+    const t = action.token === "ADA" ? "ada" : testTicker(action.token, n);
+    const value: Record<string, bigint> = action.token === "ADA" ? { lovelace: action.amount } : { [unit]: action.amount, lovelace: TOKEN_OUTPUT_LOVELACE };
+    built = await c.builder.build([...spendAll(selectTreasuryUtxos(all, value)), output({ address: action.to, value }), validity({ until })], pay);
+    lines = [
+      `Send ${amt(action.amount, "ledger")} ${t} from the treasury to ${action.to}.`,
+      ...(action.token === "ADA" ? [] : [`${amt(TOKEN_OUTPUT_LOVELACE, "ledger")} ada goes with it (Cardano's minimum for an output holding a token).`]),
+      "Everything else stays in the treasury.",
+    ];
+  } else {
+    // Validates the new admins and threshold the same way creating a team does.
+    const next = createOrg({ name: org.name, admins: action.admins.map((a) => a.address), threshold: action.threshold, network: n });
+    if (next.address === org.address) throw new Error("Nothing changes: these are the team's admins and threshold already.");
+    if (all.length === 0) throw new Error("The treasury is empty: there is nothing to move.");
+    if (all.length > MAX_MOVE_INPUTS) throw new Error(`The treasury holds ${all.length} separate amounts, more than one transaction can move (${MAX_MOVE_INPUTS}).`);
+    // Every stream the old treasury still sends goes to the new one too: the new admins pause and cancel it from now on.
+    const streams = (await c.streams()).filter((su) => su.stream.senderIsScript && su.stream.senderKeyHash === org.scriptHash);
+    if (streams.length > MAX_HANDOVER) throw new Error(`The team sends ${streams.length} streams; one change can hand over ${MAX_HANDOVER}. Cancel the ones that are done, then try again.`);
+    action = { ...action, keep: 0n, ids: streams.map((su) => su.stream.nft) };
+    if (streams.length === 0) {
+      built = await c.builder.build([...spendAll(all), validity({ until })], { ...pay, payer: { changeAddress: next.address, utxos: [] } });
+    } else {
+      if (!collateralUtxo) throw new Error("Your wallet needs a UTxO of 5 ada or more holding only ada, for the collateral. Send yourself 5 ada and try again.");
+      const from = Math.floor(Date.now() / 1000) * 1000 - 60_000;
+      built = await c.handover(streams, next.scriptHash, from, until, {
+        scriptCbor: org.scriptCbor,
+        scriptHash: org.scriptHash,
+        address: org.address,
+        threshold: org.threshold,
+        utxos: all,
+        collateral: collateralUtxo,
+        changeAddress: next.address,
+      });
+    }
+    const names = action.admins.map((a) => a.label || shortAddress(a.address));
+    lines = [
+      `Change the team to ${action.threshold} of ${action.admins.length}: ${names.join(", ")}.`,
+      `A different set of admins is a different treasury address, so everything in this treasury (ada, tokens and any Stream NFTs it holds) moves to the new one: ${next.address}.`,
+      ...(action.ids?.length
+        ? [`The ${action.ids.length} stream${action.ids.length > 1 ? "s" : ""} this team sends move${action.ids.length > 1 ? "" : "s"} to the new admins too: same amounts, recipients and dates; only who can pause and cancel changes.`]
+        : []),
+      "After it lands, admins who are new to the team join from the invite in their Teams page.",
+    ];
+  }
+  const summary = [...lines, `Network fee ${amt(built.fee, "ledger")} ada, from the treasury.`, deadline].join("\n");
+  return { unsignedTx: built.tx, summary, kind: action.kind, params: jsonable(action) };
+}
+
 /** A test token's ticker from its hex name (tUSDM…), else the hex. */
 function testTokenName(hexName: string): string {
   try {
@@ -165,3 +240,47 @@ function testTokenName(hexName: string): string {
 }
 
 export { actionFromParams, type NewOrgStream, type OrgAction } from "./orgParams";
+
+/**
+ * A proposal's action in words, for admins to read before signing. Written from the action alone (what the transaction
+ * was checked against), so a proposer can't describe one thing and propose another.
+ */
+export function describeAction(action: OrgAction, org: Pick<OrgView, "network" | "name"> & Partial<Pick<OrgView, "admins">>): string {
+  const n = org.network;
+  const tick = (t: import("./tokens").Token) => (t === "ADA" ? "ada" : testTicker(t, n));
+  const date = (s: number) => dayMonthYear(s);
+  switch (action.kind) {
+    case "create":
+      return [
+        `${action.streams.length === 1 ? "Pay one person" : `Pay ${action.streams.length} people`}, streamed from ${date(action.start)} to ${date(action.end)}${action.cliff > action.start ? `, nothing before ${date(action.cliff)}` : ""}:`,
+        ...action.streams.map((s) => `• ${amt(s.amount, "ledger")} ${tick(action.token)} to ${s.recipient} (“${s.name}”)`),
+        `From ${org.name}'s treasury. 1% of each withdrawal goes to the protocol fee.`,
+      ].join("\n");
+    case "split":
+      return [
+        `Split ${amt(action.total, "ledger")} ${tick(action.token)} ${action.recipients.length} ways, streamed from ${date(action.start)} to ${date(action.end)}:`,
+        ...action.recipients.map((r) => `• ${r.shareBps / 100}% to ${r.address}`),
+      ].join("\n");
+    case "pause":
+    case "resume":
+    case "cancel":
+    case "withdraw": {
+      const verb = { pause: "Pause", resume: "Resume", cancel: "Cancel", withdraw: "Withdraw to the treasury from" }[action.kind];
+      const tail = action.kind === "pause" || action.kind === "cancel" ? " It takes effect at the proposal's deadline, and the recipient keeps what they earned by then." : "";
+      return `${verb} ${action.ids.length} stream${action.ids.length > 1 ? "s" : ""}: ${action.ids.map((id) => id.slice(0, 8)).join(", ")}.${tail}`;
+    }
+    case "transfer":
+      return `Send ${amt(action.amount, "ledger")} ${tick(action.token)} from ${org.name}'s treasury to ${action.to}.`;
+    case "migrate": {
+      const now = new Set((org.admins ?? []).map((a) => a.address));
+      const next = new Set(action.admins.map((a) => a.address));
+      const removed = (org.admins ?? []).filter((a) => !next.has(a.address));
+      return [
+        `Change ${org.name} to ${action.threshold} of ${action.admins.length} admins:`,
+        ...action.admins.map((a) => `• ${now.size && !now.has(a.address) ? "NEW " : ""}${a.address}${a.label ? ` (named “${a.label}” by the proposer)` : ""}`),
+        ...(removed.length ? [`Removed: ${removed.map((a) => a.address).join(", ")}`] : []),
+        `Everything in the treasury moves to the new admins' treasury${action.ids?.length ? `, and its ${action.ids.length} stream${action.ids.length > 1 ? "s" : ""} with it: only who can pause and cancel them changes` : ""}.`,
+      ].join("\n");
+    }
+  }
+}

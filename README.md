@@ -114,9 +114,9 @@ as a beta until its streams are migrated; see [Mainnet (beta)](#mainnet-beta).
 
 | | Value |
 |---|---|
-| Stream script hash | `40190a3e2e4c84fd1b6b25a1c15eba64da351302ce80c9edfd39bb58` |
-| Stream NFT policy ID | `40190a3e2e4c84fd1b6b25a1c15eba64da351302ce80c9edfd39bb58` (the same script mints the NFTs) |
-| Stream script address | `addr_test1wpqpjz379exgflgmdvj6rs27hfjd5dgnqt8gpj0dl5umkkqd4wk6v` |
+| Stream script hash | `9d17646e079995c5eb6ef516f25c406044d986386a80ba26f672d320` |
+| Stream NFT policy ID | `9d17646e079995c5eb6ef516f25c406044d986386a80ba26f672d320` (the same script mints the NFTs) |
+| Stream script address | `addr_test1wzw3werwq7vet30tdm63dujugpsyfkvx8p4gpw3x7eedxgqstm559` |
 | Treasury (receives the fee) | `addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl` |
 | Protocol fee | 100 bps (1%) of every withdrawal |
 | Test token policy (tUSDM, tUSDCx, tDJED, tiUSD) | `d0e8da5e2bf496457281e83925b573a861d29d08be8a7dd6bc788b7d` |
@@ -128,7 +128,7 @@ as a beta until its streams are migrated; see [Mainnet (beta)](#mainnet-beta).
 
 Explorers:
 
-- Script address on [Preview](https://preview.cardanoscan.io/address/addr_test1wpqpjz379exgflgmdvj6rs27hfjd5dgnqt8gpj0dl5umkkqd4wk6v) and [Preprod](https://preprod.cardanoscan.io/address/addr_test1wpqpjz379exgflgmdvj6rs27hfjd5dgnqt8gpj0dl5umkkqd4wk6v).
+- Script address on [Preview](https://preview.cardanoscan.io/address/addr_test1wzw3werwq7vet30tdm63dujugpsyfkvx8p4gpw3x7eedxgqstm559) and [Preprod](https://preprod.cardanoscan.io/address/addr_test1wzw3werwq7vet30tdm63dujugpsyfkvx8p4gpw3x7eedxgqstm559).
 - Treasury on [Preview](https://preview.cardanoscan.io/address/addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl) and [Preprod](https://preprod.cardanoscan.io/address/addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl).
 
 A Plutus validator has no separate deploy transaction: its script is attached to every transaction that uses it. Here

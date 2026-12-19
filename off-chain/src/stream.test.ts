@@ -19,8 +19,8 @@ import {
 const DEPLOYED = {
   treasury:
     "addr_test1qpeuecd2d0pk4uaw6u2vupa7lu9c8f0qjwpw244xtvlv7j0kc92th8q6s9d3dum97q00westv2p9g753dwpmstrcumksx4qfhl",
-  hash: "40190a3e2e4c84fd1b6b25a1c15eba64da351302ce80c9edfd39bb58",
-  address: "addr_test1wpqpjz379exgflgmdvj6rs27hfjd5dgnqt8gpj0dl5umkkqd4wk6v",
+  hash: "9d17646e079995c5eb6ef516f25c406044d986386a80ba26f672d320",
+  address: "addr_test1wzw3werwq7vet30tdm63dujugpsyfkvx8p4gpw3x7eedxgqstm559",
 };
 
 const day = 86_400_000n;
